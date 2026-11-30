@@ -15,6 +15,12 @@
       "subtitle": "The Full Rules",
       "pdf": "assets/pdf/rulebook.pdf",
       "color": "#2f4a3a"
+    },
+    {
+      "title": "Outgunned Core Rules",
+      "subtitle": "The Core Rulebook",
+      "pdf": "assets/pdf/corebook.pdf",
+      "color": "#2a3a55"
     }
   ],
   "pack": [

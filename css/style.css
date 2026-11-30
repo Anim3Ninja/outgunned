@@ -158,7 +158,10 @@ body.viewing .stage { filter: blur(3px) brightness(.55); }
 .fx { position: fixed; inset: 0; pointer-events: none; z-index: 30; }
 .grain { background: var(--noise); opacity: .16; mix-blend-mode: overlay; }
 .vignette { background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(0,0,0,.55) 100%); }
-.sound { position: fixed; left: 14px; bottom: 14px; z-index: 40; font-family: var(--type); font-size: 13px; background: rgba(20,10,4,.75); color: #e9d9ae; border: 1px solid #6b4a2a; border-radius: 3px; padding: 5px 10px; cursor: pointer; }
+.toolbar { position: fixed; left: 14px; bottom: 14px; z-index: 40; display: flex; gap: 8px; align-items: center; }
+.sound { font-family: var(--type); font-size: 13px; background: rgba(20,10,4,.75); color: #e9d9ae; border: 1px solid #6b4a2a; border-radius: 3px; padding: 5px 10px; cursor: pointer; text-decoration: none; display: inline-block; }
+.sound[hidden] { display: none; }
+.sound:hover, .sound:focus-visible { border-color: var(--brass); color: #ffe7a8; }
 .sound[aria-pressed="true"] { border-color: var(--brass); color: #ffe7a8; }
 .hint { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 40; margin: 0; font-family: var(--type); font-size: 14px; color: #e9d9ae; text-shadow: 0 1px 4px #000; opacity: .9; text-align: center; padding: 0 10px; transition: opacity 1s; }
 .hint.gone { opacity: 0; pointer-events: none; }
@@ -363,9 +366,12 @@ body:has(.stage[data-scene="photo"]) .vignette { background: radial-gradient(ell
 /* nth-of-type(1)=Quickstart (lower books), (2)=full rulebook (top book) */
 .stage[data-scene="photo"] .book:nth-of-type(1) { clip-path: polygon(21px 128px, 408px 128px, 399px 239px, 43px 239px); }
 .stage[data-scene="photo"] .book:nth-of-type(2) { clip-path: polygon(8px 43px, 70px 8px, 398px 40px, 422px 68px, 408px 122px, 25px 74px); }
+/* (3)=Outgunned Core Rules (the green book between the top book and the lower books) */
+.stage[data-scene="photo"] .book:nth-of-type(3) { clip-path: polygon(26px 77px, 406px 123px, 404px 128px, 22px 128px); }
 .stage[data-scene="photo"] .bk-label { display: block; position: absolute; z-index: 2; pointer-events: none; font-family: var(--type); font-size: 14px; background: #ecdfb9; color: var(--ink); padding: 3px 11px 2px; border-left: 3px solid var(--red); box-shadow: 0 3px 6px rgba(0,0,0,.55); white-space: nowrap; transform: rotate(-2deg); }
 .stage[data-scene="photo"] .bk-label.l1 { left: 190px; top: 178px; }
 .stage[data-scene="photo"] .bk-label.l2 { left: 150px; top: 76px; }
+.stage[data-scene="photo"] .bk-label.l3 { left: 60px; top: 112px; }
 .stage[data-scene="photo"] .books-tag { display: none; }
 
 /* title plate */

@@ -10,9 +10,18 @@
         {
           "src": "assets/characters/arthur-blackwood/photo-1.jpg",
           "title": "Watching a Suspect — London, 1934"
+        },
+        {
+          "src": "assets/characters/arthur-blackwood/photo-2.jpg",
+          "title": "Examining the Scene — London, Night"
         }
       ],
-      "documents": [],
+      "documents": [
+        {
+          "src": "assets/characters/arthur-blackwood/doc-1.jpg",
+          "title": "Confidential Scotland Yard Medical Report"
+        }
+      ],
       "backstory": "assets/characters/arthur-blackwood/backstory.txt",
       "assessment": "assets/characters/arthur-blackwood/recruitment.txt",
       "sheet": "assets/characters/arthur-blackwood/sheet.pdf",
@@ -267,7 +276,12 @@
           "title": "Aviation Charity Gala — New York, 1934"
         }
       ],
-      "documents": [],
+      "documents": [
+        {
+          "src": "assets/characters/walter-pritchard/doc-1.jpg",
+          "title": "Transport Pilot’s Licence and Identification Card — 1932, Renewed 1934"
+        }
+      ],
       "backstory": "assets/characters/walter-pritchard/backstory.txt",
       "assessment": "assets/characters/walter-pritchard/recruitment.txt",
       "sheet": "assets/characters/walter-pritchard/sheet.pdf",

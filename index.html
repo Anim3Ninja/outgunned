@@ -61,7 +61,12 @@
 <div class="fx grain" aria-hidden="true"></div>
 <div class="fx vignette" aria-hidden="true"></div>
 
-<button id="soundBtn" class="sound" aria-pressed="false" aria-label="Typewriter sound off" title="Typewriter sound">♪ <span>sound off</span></button>
+<div class="toolbar">
+  <button id="soundBtn" class="sound" aria-pressed="false" aria-label="Typewriter sound off" title="Typewriter sound">♪ <span>sound off</span></button>
+  <button id="musicBtn" class="sound" aria-pressed="false" aria-label="Background music off" title="Background music" hidden>♫ <span>music off</span></button>
+  <a id="creditsBtn" class="sound" href="credits.html" title="Sources and credits">© <span>credits</span></a>
+</div>
+<audio id="bgMusic" src="assets/audio/pathfinder.mp3" loop preload="none"></audio>
 <p class="hint" id="hint">Click the typewriter, the letter, the files and the books.</p>
 
 <div id="float" hidden></div>

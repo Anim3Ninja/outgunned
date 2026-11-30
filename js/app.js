@@ -56,6 +56,38 @@
   });
   paintSound();
 
+  /* ================= background music ================= */
+  /* "Pathfinder" by Scott Buckley (CC BY 4.0) - credited on credits.html. File: assets/audio/pathfinder.mp3 */
+  (() => {
+    const a = $('#bgMusic'), b = $('#musicBtn');
+    if (!a || !b) return;
+    let want = false;
+    try { want = localStorage.getItem('caseOfficeMusic') === '1'; } catch {}
+    a.volume = 0.3;
+    const paint = () => {
+      const playing = !a.paused;
+      b.setAttribute('aria-pressed', playing);
+      b.setAttribute('aria-label', playing ? 'Background music on' : 'Background music off');
+      $('span', b).textContent = playing ? 'music on' : 'music off';
+    };
+    const save = (v) => { try { localStorage.setItem('caseOfficeMusic', v ? '1' : '0'); } catch {} };
+    const start = () => a.play().then(paint, paint);
+    /* show the button only if the track is actually there */
+    a.addEventListener('error', () => { b.hidden = true; });
+    a.addEventListener('loadedmetadata', () => { b.hidden = false; });
+    a.addEventListener('pause', paint); a.addEventListener('play', paint);
+    a.load();
+    b.addEventListener('click', () => {
+      if (a.paused) { want = true; save(true); start(); } else { want = false; save(false); a.pause(); }
+    });
+    /* browsers block autoplay: if music was on last visit, resume on the first click or key press */
+    if (want) {
+      const go = () => { removeEventListener('pointerdown', go); removeEventListener('keydown', go); if (want && a.paused) start(); };
+      addEventListener('pointerdown', go); addEventListener('keydown', go);
+    }
+    paint();
+  })();
+
   /* ================= scene decoration ================= */
   function buildScene() {
     // dust motes drifting in the lamp light
