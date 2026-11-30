@@ -378,12 +378,14 @@ body:has(.stage[data-scene="photo"]) .vignette { background: radial-gradient(ell
 .stage[data-scene="photo"] .plate { left: 150px; top: 20px; bottom: auto; transform: none; z-index: 7; font-size: 13px; padding: 5px 20px 4px; }
 
 /* ===== handout drawers (photo scene) ===== */
-.o-cab { display: none; }
+.o-cab, .o-cab2 { display: none; }
+.stage[data-scene="photo"] .o-cab2 { display: block; left: 0; top: 0; width: 150px; height: 900px; z-index: 5; pointer-events: none; }
 .stage[data-scene="photo"] .o-cab { display: block; left: 1129px; top: 0; width: 141px; height: 900px; z-index: 5; pointer-events: none; }
-.o-cab .drawer { position: absolute; left: 0; width: 100%; border: 0; padding: 0; background: rgba(255,214,130,0); cursor: pointer; outline: none; pointer-events: auto; border-radius: 3px; transition: background .2s, box-shadow .2s; }
-.o-cab .drawer:hover, .o-cab .drawer:focus-visible { background: rgba(255,214,130,.2); box-shadow: 0 0 14px rgba(255,214,130,.55), inset 0 0 0 1px rgba(255,226,160,.6); }
-.o-cab .dlabel { position: absolute; left: 100%; top: 50%; transform: translate(10px,-50%) rotate(-1.5deg); font-family: var(--type); font-size: 14px; white-space: nowrap; color: var(--ink); background: #f6ebc9; padding: 3px 10px 2px; border-left: 3px solid var(--red); box-shadow: 0 3px 6px rgba(0,0,0,.5); opacity: 0; transition: opacity .15s; pointer-events: none; }
-.o-cab .drawer:hover .dlabel, .o-cab .drawer:focus-visible .dlabel { opacity: 1; }
+.o-cab .drawer, .o-cab2 .drawer { position: absolute; left: 0; width: 100%; border: 0; padding: 0; background: rgba(255,214,130,0); cursor: pointer; outline: none; pointer-events: auto; border-radius: 3px; transition: background .2s, box-shadow .2s; }
+.o-cab .drawer:hover, .o-cab .drawer:focus-visible, .o-cab2 .drawer:hover, .o-cab2 .drawer:focus-visible { background: rgba(255,214,130,.2); box-shadow: 0 0 14px rgba(255,214,130,.55), inset 0 0 0 1px rgba(255,226,160,.6); }
+.o-cab .dlabel, .o-cab2 .dlabel { position: absolute; left: 100%; top: 50%; transform: translate(10px,-50%) rotate(-1.5deg); font-family: var(--type); font-size: 14px; white-space: nowrap; color: var(--ink); background: #f6ebc9; padding: 3px 10px 2px; border-left: 3px solid var(--red); box-shadow: 0 3px 6px rgba(0,0,0,.5); opacity: 0; transition: opacity .15s; pointer-events: none; }
+.o-cab .drawer:hover .dlabel, .o-cab .drawer:focus-visible .dlabel, .o-cab2 .drawer:hover .dlabel, .o-cab2 .drawer:focus-visible .dlabel { opacity: 1; }
+.stage[data-scene="photo"] .o-cab2 .tag { left: 6px; top: 206px; bottom: auto; transform: rotate(-2deg); }
 .stage[data-scene="photo"] .o-cab .tag { left: 0; top: 222px; bottom: auto; transform: rotate(-2deg); }
 .drawer-card { width: min(820px, 96vw); height: min(640px, 86vh); background: linear-gradient(170deg, #c9a45e, #b08a45); border: 2px solid #5a3b17; border-radius: 6px; box-shadow: var(--shadow); padding: 18px 20px 20px; display: flex; flex-direction: column; }
 .drawer-card h2 { margin: 0 0 4px; font-family: var(--disp); letter-spacing: .12em; text-transform: uppercase; font-size: 19px; color: #2a170c; padding-right: 34px; }
@@ -407,3 +409,27 @@ body:has(.stage[data-scene="photo"]) .vignette { background: radial-gradient(ell
 .sheet-bar { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; padding: 8px 14px; background: #2a170c; font-family: var(--type); font-size: 13px; color: #f1ddb0; }
 .sheet-bar span { flex: 1; letter-spacing: .06em; text-transform: uppercase; }
 .sheet-bar a { color: #e6c47a; }
+
+
+/* ============ DIRECTOR'S KEYPAD (brass combination plate) ============ */
+.keypad-card { position: relative; width: min(330px, 92vw); padding: 20px 22px 24px; text-align: center; border: 2px solid #4a2f12; border-radius: 8px; box-shadow: var(--shadow), inset 0 0 0 5px rgba(255,235,170,.16), inset 0 0 26px rgba(60,35,10,.5);
+  background:
+    radial-gradient(circle at 13px 13px, #f6e2a4 0 2px, #7a5622 3px 4px, transparent 5px),
+    radial-gradient(circle at calc(100% - 13px) 13px, #f6e2a4 0 2px, #7a5622 3px 4px, transparent 5px),
+    radial-gradient(circle at 13px calc(100% - 13px), #f6e2a4 0 2px, #7a5622 3px 4px, transparent 5px),
+    radial-gradient(circle at calc(100% - 13px) calc(100% - 13px), #f6e2a4 0 2px, #7a5622 3px 4px, transparent 5px),
+    linear-gradient(160deg, #cfa95e, #a8803c 55%, #bd9549); }
+.keypad-card.shake { animation: kpshake .45s; }
+@keyframes kpshake { 12%, 88% { transform: translateX(-4px); } 25%, 75% { transform: translateX(7px); } 38%, 62% { transform: translateX(-9px); } 50% { transform: translateX(9px); } }
+.kp-stamp { display: inline-block; margin: 0 0 6px; padding: 1px 12px 0; font-family: var(--type); font-size: 12px; letter-spacing: .24em; color: var(--red); border: 2px solid var(--red); transform: rotate(-4deg); opacity: .9; }
+.keypad-card h2 { margin: 2px 0; font-family: var(--disp); font-size: 21px; letter-spacing: .13em; text-transform: uppercase; color: #2a170c; }
+.kp-sub { margin: 0 0 12px; font-family: var(--type); font-size: 13px; color: #3d2710; }
+.kp-window { display: flex; justify-content: center; gap: 8px; width: fit-content; margin: 0 auto 8px; padding: 10px; background: #17100a; border-radius: 4px; box-shadow: inset 0 3px 9px #000, 0 1px 0 rgba(255,235,170,.5); }
+.kp-window span { width: 50px; height: 64px; border-radius: 3px; font-family: var(--type); font-size: 40px; line-height: 64px; color: var(--ink); background: linear-gradient(#f1e5c6, #d6c48c); box-shadow: inset 0 0 9px rgba(80,50,15,.55); }
+.kp-msg { min-height: 20px; margin: 4px 0 10px; font-family: var(--type); font-size: 13px; letter-spacing: .14em; color: #3d2710; }
+.kp-msg.bad { color: #8a1c14; font-weight: 700; } .kp-msg.good { color: #1f4a22; font-weight: 700; }
+.kp-keys { display: grid; grid-template-columns: repeat(3, 64px); gap: 11px; justify-content: center; }
+.kp-keys button { height: 58px; border-radius: 50%; border: 2px solid #3a2410; cursor: pointer; font-family: var(--type); font-size: 24px; color: #1f130a; background: radial-gradient(circle at 35% 30%, #fff6d8, #e6d4a0 60%, #c4ad72); box-shadow: 0 4px 0 #4a3015, 0 6px 8px rgba(0,0,0,.45); transition: transform .06s, box-shadow .06s; }
+.kp-keys button:active { transform: translateY(3px); box-shadow: 0 1px 0 #4a3015, 0 2px 4px rgba(0,0,0,.4); }
+.kp-keys button:focus-visible { outline: 2px solid #fff3c4; outline-offset: 2px; }
+.kp-keys .fn { font-size: 11px; letter-spacing: .06em; color: #ead9a8; background: radial-gradient(circle at 35% 30%, #5a3a1c, #2a170c); }

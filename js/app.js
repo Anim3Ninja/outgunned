@@ -331,9 +331,9 @@
 
   /* ================= HANDOUT DRAWERS ================= */
   let handouts = null;
-  async function openDrawer(i, from) {
-    if (!handouts) handouts = await fetch('data/handouts.json').then((r) => r.json()).catch(() => ({ drawers: [] }));
-    const dr = handouts.drawers || []; if (!dr[i]) return;
+  async function openDrawer(i, from, list) {
+    if (!list && !handouts) handouts = await fetch('data/handouts.json').then((r) => r.json()).catch(() => ({ drawers: [] }));
+    const dr = list || (handouts.drawers || []); if (!dr[i]) return;
     let at = i;
     const card = el('div', 'card drawer-card', `<button class="x" aria-label="Close the drawer">×</button><h2></h2><div class="dtabs"></div><div class="dbody"></div>`);
     const draw = () => {
@@ -346,7 +346,7 @@
       if (!items.length) { body.innerHTML = '<p class="empty"><b>THIS DRAWER IS EMPTY</b><br>Nothing has been filed here yet.</p>'; return; }
       const g = el('div', 'gallery docs');
       items.forEach((it) => {
-        const kind = isPdf(it.src) ? 'PDF' : /\.txt$/i.test(it.src) ? 'TXT' : '';
+        const kind = it.kind === 'pdf' || isPdf(it.src) ? 'PDF' : it.kind === 'img' ? '' : /\.txt$/i.test(it.src) ? 'TXT' : '';
         const f = el('figure'); f.tabIndex = 0; f.setAttribute('role', 'button'); f.setAttribute('aria-label', `View: ${it.title}`);
         f.innerHTML = `<div class="pic${kind ? ' kind' : ''}">${kind ? kind : `<img loading="lazy" src="${esc(it.src)}" alt="${esc(it.title)}">`}</div><figcaption>${esc(it.title)}</figcaption>`;
         const open = async () => {
@@ -516,10 +516,10 @@
   function openBook(bk, from) { return openPdf(bk.title, bk.pdf, from); }
   async function openPdf(title, pdf, from) {
     const card = el('div', 'card pdf-card');
-    card.innerHTML = `<button class="x" aria-label="Close">×</button><div class="pdf-head"><h2>${esc(title)}</h2><a target="_blank" rel="noopener" href="${esc(pdf)}">Open in new tab ↗</a><a download href="${esc(pdf)}">Download</a></div><div class="pdf-body" style="flex:1;display:flex;min-height:0"></div><p class="pdf-note">If it doesn’t show (some phones can’t display PDFs here), use “Open in new tab”.</p>`;
+    card.innerHTML = `<button class="x" aria-label="Close">×</button><div class="pdf-head"><h2>${esc(title)}</h2><a target="_blank" rel="noopener" href="${esc(pdf)}">Open in new tab ↗</a><a download${pdf.startsWith('blob:') ? `="${esc(title)}.pdf"` : ''} href="${esc(pdf)}">Download</a></div><div class="pdf-body" style="flex:1;display:flex;min-height:0"></div><p class="pdf-note">If it doesn’t show (some phones can’t display PDFs here), use “Open in new tab”.</p>`;
     const body = $('.pdf-body', card);
     let ok = true;
-    try { const r = await fetch(pdf, { method: 'HEAD' }); ok = r.ok; } catch { ok = true; }
+    if (!pdf.startsWith('blob:')) { try { const r = await fetch(pdf, { method: 'HEAD' }); ok = r.ok; } catch { ok = true; } }
     if (ok) body.innerHTML = `<iframe title="${esc(title)}" src="${esc(pdf)}" style="flex:1"></iframe>`;
     else body.innerHTML = `<p class="empty"><b>NOT YET SHELVED</b><br>This hasn’t been added to the office yet.</p>`;
     openView({ from, card, rot: 3 });
@@ -528,6 +528,73 @@
   /* ================= boot ================= */
   $('#letterBtn').addEventListener('click', openLetter);
   $('#newsBtn').addEventListener('click', openNotice);
+  /* ================= DIRECTOR'S CABINET: coded drawers ================= */
+  /* The files are encrypted (AES-GCM, key from the code) so the code and the contents are not in the page source. */
+  let dirData = null;
+  const unb64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+  async function unlockDirector(code) {
+    if (!(window.crypto && crypto.subtle)) return 'nosecure';
+    const meta = await fetch('data/director.json', { cache: 'no-cache' }).then((r) => r.json());
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: unb64(meta.salt), iterations: meta.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    let manifest;
+    try { manifest = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(meta.iv) }, key, unb64(meta.ct)))); }
+    catch { return false; }
+    const drawers = [];
+    for (const d of manifest.drawers) {
+      const items = [];
+      for (const it of d.items) {
+        const buf = new Uint8Array(await (await fetch(it.f)).arrayBuffer());
+        const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12));
+        items.push({ title: it.title, kind: it.kind, src: URL.createObjectURL(new Blob([plain], { type: it.mime })) });
+      }
+      drawers.push({ title: d.title, items });
+    }
+    dirData = { drawers };
+    return true;
+  }
+  function openKeypad(from, idx) {
+    let code = '', busy = false, fails = 0;
+    const keys = ['1','2','3','4','5','6','7','8','9','CLEAR','0','ENTER'].map((k) => `<button type="button" data-k="${k}" class="${k.length > 1 ? 'fn' : ''}" aria-label="${k.length > 1 ? k.toLowerCase() : 'digit ' + k}">${k}</button>`).join('');
+    const card = el('div', 'card keypad-card', `<button class="x" aria-label="Close the keypad">×</button><span class="kp-stamp">RESTRICTED</span><h2>Director’s Files</h2><p class="kp-sub">Enter the three-figure code</p><div class="kp-window" aria-live="polite"><span></span><span></span><span></span></div><p class="kp-msg" role="status">&nbsp;</p><div class="kp-keys">${keys}</div>`);
+    const win = $$('.kp-window span', card), msg = $('.kp-msg', card);
+    const paint = () => win.forEach((w, i) => { w.textContent = code[i] || ''; });
+    const say = (t, cls) => { msg.textContent = t || '\u00a0'; msg.className = 'kp-msg' + (cls ? ' ' + cls : ''); };
+    async function submit() {
+      if (busy || code.length < 3) return;
+      busy = true; say('CHECKING…');
+      let ok = false;
+      try { ok = await unlockDirector(code); } catch { ok = 'error'; }
+      if (ok === true) {
+        say('ACCESS GRANTED', 'good');
+        setTimeout(() => { closeTop(); setTimeout(() => openDrawer(idx, from, dirData.drawers), reduced ? 0 : 520); }, reduced ? 200 : 650);
+        return;
+      }
+      if (ok === 'nosecure') say('NEEDS A SECURE (https) PAGE', 'bad');
+      else if (ok === 'error') say('COULD NOT READ THE FILES', 'bad');
+      else {
+        fails++; say(fails >= 3 ? 'LOCKED OUT — WAIT A MOMENT' : 'ACCESS DENIED', 'bad');
+        card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+      }
+      code = ''; paint();
+      setTimeout(() => { busy = false; if (ok !== true) say(''); }, fails >= 3 ? 3000 : 900);
+    }
+    const press = (k) => {
+      if (busy) return; tick(true);
+      if (k === 'CLEAR') code = '';
+      else if (k === 'ENTER') return submit();
+      else if (code.length < 3) code += k;
+      paint(); say('');
+      if (code.length === 3) setTimeout(submit, 220);
+    };
+    $$('.kp-keys button', card).forEach((b) => b.addEventListener('click', () => press(b.dataset.k)));
+    card.addEventListener('keydown', (e) => {
+      if (/^[0-9]$/.test(e.key)) { e.preventDefault(); press(e.key); }
+      else if (e.key === 'Backspace') { e.preventDefault(); if (!busy) { code = code.slice(0, -1); paint(); } }
+    });
+    openView({ from, card, rot: -3 });
+  }
+  $$('.o-cab2 .drawer').forEach((b) => b.addEventListener('click', () => { const i = +b.dataset.i; return dirData ? openDrawer(i, b, dirData.drawers) : openKeypad(b, i); }));
   $$('.o-cab .drawer').forEach((b) => b.addEventListener('click', () => openDrawer(+b.dataset.i, b)));
   $('.env').style.setProperty('--me', homog(300, 190, LETTER_QUAD));
   $('#stackBtn').addEventListener('click', () => { if (chars.length) openDossier(); });
