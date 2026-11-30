@@ -133,7 +133,7 @@
     stage.dataset.mode = 'wide'; stage.dataset.scene = 'photo';
     const portrait = vw / vh < 0.9;
     const hint = $('#hint');
-    if (hint && !hint.classList.contains('gone')) hint.textContent = portrait ? 'Turn your device sideways for a bigger desk.' : 'Click the newspaper, the letter, the files, the books and the cabinet drawers.';
+    if (hint && !hint.classList.contains('gone') && !hint.dataset.rot) hint.textContent = portrait ? 'Turn your device sideways for a bigger desk.' : 'Click the newspaper, the letter, the files, the books and the cabinet drawers.';
     const s = Math.min(Math.max(vw / W, vh / H), vw / (0.84 * W));
     viewport.style.height = vh + 'px';
     stage.style.width = W + 'px'; stage.style.height = H + 'px';
@@ -528,6 +528,139 @@
   /* ================= boot ================= */
   $('#letterBtn').addEventListener('click', openLetter);
   $('#newsBtn').addEventListener('click', openNotice);
+  /* ================= LITTLE NOVELTIES (nothing here matters) ================= */
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  const pt = (e, b) => { if (e && e.clientX) return [e.clientX, e.clientY]; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  const actx = () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); return ac; } catch { return null; } };
+  let toastEl = null, toastT = 0;
+  function toast(html, x, y, ms = 3600) {
+    if (!toastEl) { toastEl = el('div', 'nv-toast'); toastEl.setAttribute('role', 'status'); document.body.appendChild(toastEl); }
+    toastEl.innerHTML = html; toastEl.classList.remove('on'); toastEl.style.left = '0px'; toastEl.style.top = '0px';
+    const w = toastEl.offsetWidth, h = toastEl.offsetHeight;
+    toastEl.style.left = Math.min(Math.max(x - w / 2, 8), innerWidth - w - 8) + 'px';
+    toastEl.style.top = (y - h - 20 < 8 ? y + 24 : y - h - 20) + 'px';
+    void toastEl.offsetWidth; toastEl.classList.add('on');
+    clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), ms);
+  }
+  const sayAt = (btn, lines, ms) => btn.addEventListener('click', (e) => { const [x, y] = pt(e, btn); tick(true); toast(esc(pick(lines)), x, y, ms); });
+  const stageXY = (cx, cy) => { const r = stage.getBoundingClientRect(), k = r.width / 1600; return [(cx - r.left) / k, (cy - r.top) / k]; };
+
+  // lamp
+  const lampdim = $('#lampdim');
+  $('#nvLamp').addEventListener('click', () => { tick(true); lampdim.classList.toggle('on'); });
+
+  // bottles, paintings
+  sayAt($('#nvBottles'), ['Empty. It has been for some time.', 'A cork, a label and a lingering regret.', 'Not that one. The other one. Also empty.', 'Two fingers’ worth of something. Not for you.'], 3400);
+  sayAt($('#nvArtS'), ['“The Grand Canal”, after Canaletto. A copy, and not a good one.', '“A View of Venice”. The frame is worth more than the canvas.'], 4200);
+  sayAt($('#nvArtL'), ['“Parkland with a Distant Hall”, oil on canvas, unsigned. It came with the lease.', '“A Country Seat”. Nobody in the office has ever been there.'], 4200);
+
+  // telephone: rings now and then; click to answer
+  const phone = $('#nvPhone');
+  const OPERATOR = ['“Number, please?”', '“Hold the line, please. Hold the line.”', '“I’m sorry, caller. That line is engaged.”', '“Cairo exchange. One moment.”', '“Trunk call for you. No, wait. Not for you.”', '“There’s a gentleman here who says you’ll know him. He won’t say who.”', '“I’m putting you through. …I’m sorry. I’ve put you through to the sea.”', '“You’re through. …Hello? …Hello?”'];
+  let ringing = false, ringTimers = [];
+  function ringBell() {
+    if (!soundOn) return; const a = actx(); if (!a) return; const t0 = a.currentTime;
+    const out = a.createGain(); out.gain.value = 0; out.connect(a.destination);
+    [400, 450].forEach((f) => { const o = a.createOscillator(); o.type = 'sine'; o.frequency.value = f; o.connect(out); o.start(t0); o.stop(t0 + 1.2); });
+    const lfo = a.createOscillator(), depth = a.createGain(); lfo.frequency.value = 22; depth.gain.value = 0.05; lfo.connect(depth); depth.connect(out.gain); lfo.start(t0); lfo.stop(t0 + 1.2);
+    [[0, .4], [.6, 1]].forEach(([s0, e0]) => { out.gain.setValueAtTime(.07, t0 + s0); out.gain.setValueAtTime(0, t0 + e0); });
+  }
+  function stopRinging() { ringing = false; ringTimers.forEach(clearTimeout); ringTimers = []; phone.classList.remove('ringing'); }
+  function startRinging() {
+    if (document.hidden || document.body.classList.contains('viewing') || ringing) return;
+    ringing = true; phone.classList.add('ringing');
+    for (let i = 0; i < 3; i++) ringTimers.push(setTimeout(ringBell, i * 2600));
+    ringTimers.push(setTimeout(stopRinging, 3 * 2600 + 600));
+  }
+  const scheduleRing = (min, max) => setTimeout(() => { startRinging(); scheduleRing(90000, 210000); }, min + Math.random() * (max - min));
+  scheduleRing(40000, 90000);
+  phone.addEventListener('click', (e) => {
+    const was = ringing; stopRinging(); tick(true); const [x, y] = pt(e, phone);
+    toast(esc(was ? pick(OPERATOR) : pick(['The line is dead. Perhaps it only rings when it wants to.', 'No one is calling. Yet.', ...OPERATOR])), x, y, 4200);
+  });
+
+  // pipe smoke
+  $('#nvPipe').addEventListener('click', () => {
+    tick(true); if (reduced) return;
+    const layer = $('.novel-layer');
+    for (let i = 0; i < 7; i++) setTimeout(() => {
+      const sm = el('span', 'smoke'); sm.style.left = (252 + Math.random() * 14) + 'px'; sm.style.top = (462 + Math.random() * 6) + 'px'; sm.style.setProperty('--dx', (Math.random() * 60 - 20) + 'px');
+      layer.appendChild(sm); setTimeout(() => sm.remove(), 3500);
+    }, i * 320);
+  });
+
+  // hourglass
+  $('#nvHour').addEventListener('click', (e) => {
+    const [x, y] = pt(e, $('#nvHour')); tick(true);
+    const svg = '<span class="hg-wrap" style="display:block"><svg class="hg" viewBox="0 0 40 58" aria-hidden="true"><defs><clipPath id="hgt"><path d="M7 5 H33 L21 25 H19 Z"/></clipPath><clipPath id="hgb"><path d="M19 33 H21 L33 53 H7 Z"/></clipPath></defs><g clip-path="url(#hgt)"><rect class="sand top" x="5" y="5" width="30" height="20"/></g><g clip-path="url(#hgb)"><rect class="sand bot" x="5" y="33" width="30" height="20"/></g><line class="stream" x1="20" y1="25" x2="20" y2="52"/><path class="frame" d="M7 5 H33 M7 53 H33 M7 5 L19 25 L19 33 L7 53 M33 5 L21 25 L21 33 L33 53"/></svg></span>';
+    toast(svg + '<small>Time is running.</small>', x, y, 7600);
+  });
+
+  // plate: stamp it
+  const plate = $('.plate');
+  if (plate) {
+    plate.removeAttribute('aria-hidden'); plate.setAttribute('role', 'button'); plate.tabIndex = 0; plate.setAttribute('aria-label', 'Stamp the paper');
+    const STAMPS = ['CONFIDENTIAL', 'RECEIVED', 'URGENT', 'DESTROY AFTER READING', 'APPROVED', 'NOT FOR CIRCULATION'];
+    const stamps = [];
+    const press = (e) => {
+      const [cx, cy] = pt(e, plate); const [sx, sy] = stageXY(cx, cy);
+      const st = el('div', 'stamp', pick(STAMPS)); st.style.left = (sx + Math.random() * 60 + 20) + 'px'; st.style.top = (sy + 70 + Math.random() * 40) + 'px'; st.style.setProperty('--r', (Math.random() * 24 - 12).toFixed(1) + 'deg');
+      stage.appendChild(st); stamps.push(st);
+      const a = actx(); if (soundOn && a) { const t = a.currentTime, o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(48, t + .12); g.gain.setValueAtTime(.45, t); g.gain.exponentialRampToValueAtTime(.001, t + .2); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + .22); }
+      setTimeout(() => st.classList.add('gone'), 5200); setTimeout(() => st.remove(), 6500);
+      while (stamps.length > 5) stamps.shift().remove();
+    };
+    plate.addEventListener('click', press);
+    plate.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(e); } });
+  }
+
+  // tear-off calendar (starts on 18 October 1934, the date of Harcourt's contract)
+  const cal = $('#nvCal'); let calN = 0;
+  const SAYINGS = ['Mind the step.', 'Tea at four.', 'Post early.', 'Keep your powder dry.', 'Look before you leap.', 'A stitch in time.', 'Pack a spare.', 'Trust, but verify.', 'Never wire in anger.', 'Carry a torch.', 'Fine at Cairo.', 'Hat. Coat. Go.'];
+  function paintCal() {
+    const d = new Date(1934, 9, 18 + calN);
+    $('.cal-month', cal).textContent = d.toLocaleString('en-GB', { month: 'long' }).toUpperCase() + ' ' + d.getFullYear();
+    $('.cal-day', cal).textContent = d.getDate();
+    $('.cal-dow', cal).textContent = d.toLocaleString('en-GB', { weekday: 'long' });
+    $('.cal-note', cal).textContent = SAYINGS[(calN * 5 + d.getDate()) % SAYINGS.length];
+  }
+  paintCal();
+  cal.addEventListener('click', () => {
+    tick(true);
+    if (!reduced) { const old = $('.cal-sheet', cal).cloneNode(true); old.classList.add('torn'); cal.appendChild(old); setTimeout(() => old.remove(), 800); }
+    calN++; paintCal();
+  });
+
+  // crumpled telegrams: a random vague one each click
+  let telegrams = null, bag = [];
+  const PLACES = ['LUXOR', 'ALEXANDRIA', 'PORT SAID', 'KHARTOUM', 'MANAUS', 'BELIZE', 'MÉRIDA', 'CADIZ', 'VALLETTA', 'ISTANBUL', 'LISBON', 'ASWAN'];
+  $('#nvPaper').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    if (!telegrams) {
+      const t = await fetchText('data/telegrams.txt');
+      telegrams = (t || '').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+      if (!telegrams.length) telegrams = ['Nothing to report stop the paper is blank stop'];
+    }
+    if (!bag.length) { bag = telegrams.map((_, i) => i).sort(() => Math.random() - 0.5); }
+    const body = telegrams[bag.pop()];
+    const html = esc(body.toUpperCase()).replace(/\[SMUDGED\]|▒+/g, '<span class="blot"></span>');
+    const h = 1 + Math.floor(Math.random() * 12), m = String(Math.floor(Math.random() * 60)).padStart(2, '0');
+    const card = el('div', 'card telegram-card', `<button class="x" aria-label="Close the telegram">×</button><div class="tg-head"><span>POST OFFICE TELEGRAMS</span><i>★</i></div><div class="tg-meta"><span>Handed in at <b>${esc(pick(PLACES))}</b></span><span>${h}.${m} ${Math.random() < .5 ? 'A.M.' : 'P.M.'}</span><span>No. ${100 + Math.floor(Math.random() * 900)}</span></div><p class="tg-body">${html}</p><div class="tg-foot">found screwed up, smoothed out</div>`);
+    openView({ from: btn, card, rot: (Math.random() * 6 - 3) });
+  });
+
+  // the line at the top changes now and then
+  (() => {
+    const hint = $('#hint'); if (!hint) return;
+    const LINES = ['PLEASE DO NOT DISTURB THE PAPER BALLS', 'THE TELEPHONE IS SAID TO RING FOR THE RIGHT CALLER', 'WEATHER: FINE AT CAIRO. ELSEWHERE, UNCERTAIN.', 'HAVE YOU TRIED THE LAMP?', 'SPOTTED: A PIPE, SUSPICIOUSLY WARM', 'TEA STOCKS HOLD STEADY. NERVES DO NOT.', 'THE DRAWERS ARE NOT ALL FOR YOU', 'LOCAL MAN FINDS DESK; DESK FINDS HIM', 'AIRSHIPS A PASSING FANCY, SAYS MAN IN AIRSHIP'];
+    let i = 0;
+    setInterval(() => {
+      if (hint.classList.contains('gone') || innerWidth / innerHeight < 0.9 || document.hidden) return;
+      hint.style.opacity = 0;
+      setTimeout(() => { hint.dataset.rot = '1'; hint.textContent = LINES[i++ % LINES.length]; hint.style.opacity = ''; }, 600);
+    }, 11000);
+  })();
+
   /* ================= DIRECTOR'S CABINET: coded drawers ================= */
   /* The files are encrypted (AES-GCM, key from the code) so the code and the contents are not in the page source. */
   let dirData = null;
