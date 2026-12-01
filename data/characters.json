@@ -288,6 +288,64 @@
       "number": 10,
       "short": "Pritchard",
       "blurb": "Walter Pritchard is 26 in 1934, a Detroit-born air-racing champion, aircraft designer and one of the most recognisable faces in American aviation. He’s tall and athletic, with flowing beach-blond hair and a small, carefully kept moustache."
+    },
+    {
+      "slug": "isobel-macrae",
+      "name": "Dr. Isobel MacRae",
+      "role": "Expedition Physician",
+      "tagline": "",
+      "portrait": "assets/characters/isobel-macrae/portrait.jpg",
+      "photos": [
+        {
+          "src": "assets/characters/isobel-macrae/photo-1.jpg",
+          "title": "Graduation Day — Edinburgh, 1933"
+        },
+        {
+          "src": "assets/characters/isobel-macrae/photo-2.jpg",
+          "title": "A Night in Leith Casualty — 1934"
+        }
+      ],
+      "documents": [
+        {
+          "src": "assets/characters/isobel-macrae/doc-1.jpg",
+          "title": "Edinburgh Degree and Hospital Reference — 1933 and 1934"
+        }
+      ],
+      "backstory": "assets/characters/isobel-macrae/backstory.txt",
+      "assessment": "assets/characters/isobel-macrae/recruitment.txt",
+      "sheet": "assets/characters/isobel-macrae/sheet.pdf",
+      "number": 11,
+      "short": "MacRae",
+      "blurb": "Isobel MacRae is 23 in 1934, a Hebridean doctor from Stornoway who has spent a year as a house surgeon in a Leith casualty ward. She’s tall, freckled and plain-spoken."
+    },
+    {
+      "slug": "ned-harrow",
+      "name": "Edward “Ned” Harrow",
+      "role": "Demolitions and Excavation Specialist",
+      "tagline": "",
+      "portrait": "assets/characters/ned-harrow/portrait.jpg",
+      "photos": [
+        {
+          "src": "assets/characters/ned-harrow/photo-1.jpg",
+          "title": "Dust and Mates — Kalgoorlie, 1931"
+        },
+        {
+          "src": "assets/characters/ned-harrow/photo-2.jpg",
+          "title": "A Lesson in Fuses — Aswan, 1933"
+        }
+      ],
+      "documents": [
+        {
+          "src": "assets/characters/ned-harrow/doc-1.jpg",
+          "title": "Blasting Certificate and Quarry Reference — 1932 and 1934"
+        }
+      ],
+      "backstory": "assets/characters/ned-harrow/backstory.txt",
+      "assessment": "assets/characters/ned-harrow/recruitment.txt",
+      "sheet": "assets/characters/ned-harrow/sheet.pdf",
+      "number": 12,
+      "short": "Harrow",
+      "blurb": "Ned Harrow is 24 in 1934, a very tall Australian from the Kalgoorlie goldfields who has been blasting hard rock since he was a teenager. He now works at a granite quarry in Aswan."
     }
   ],
   "_help": "Edit role (job title) and blurb (brief description) for each character. 'sheet' can be an image or PDF path. Roles here are provisional guesses from the file names."

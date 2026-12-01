@@ -1,0 +1,5 @@
+{
+  "_help": "Shown when a player clicks the hourglass. next is a local date and time: YYYY-MM-DDTHH:MM (UK time). Delete the next line or leave it blank to hide the notice.",
+  "next": "",
+  "note": ""
+}

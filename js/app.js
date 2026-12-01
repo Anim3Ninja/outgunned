@@ -133,7 +133,7 @@
     stage.dataset.mode = 'wide'; stage.dataset.scene = 'photo';
     const portrait = vw / vh < 0.9;
     const hint = $('#hint');
-    if (hint && !hint.classList.contains('gone') && !hint.dataset.rot) hint.textContent = portrait ? 'Turn your device sideways for a bigger desk.' : 'Click the newspaper, the letter, the files, the books and the cabinet drawers.';
+    if (hint && !hint.classList.contains('gone') && !hint.dataset.rot) hint.textContent = portrait ? 'Turn your device sideways for a bigger desk.' : 'Click the newspaper, the letter, the files, the books, the shelf and the cabinet drawers.';
     const s = Math.min(Math.max(vw / W, vh / H), vw / (0.84 * W));
     viewport.style.height = vh + 'px';
     stage.style.width = W + 'px'; stage.style.height = H + 'px';
@@ -346,7 +346,7 @@
       if (!items.length) { body.innerHTML = '<p class="empty"><b>THIS DRAWER IS EMPTY</b><br>Nothing has been filed here yet.</p>'; return; }
       const g = el('div', 'gallery docs');
       items.forEach((it) => {
-        const kind = it.kind === 'pdf' || isPdf(it.src) ? 'PDF' : it.kind === 'img' ? '' : /\.txt$/i.test(it.src) ? 'TXT' : '';
+        const kind = it.kind === 'pdf' || isPdf(it.src) ? 'PDF' : it.kind === 'img' ? '' : /\.txt$/i.test(it.src) || it.kind === 'txt' ? 'TXT' : '';
         const f = el('figure'); f.tabIndex = 0; f.setAttribute('role', 'button'); f.setAttribute('aria-label', `View: ${it.title}`);
         f.innerHTML = `<div class="pic${kind ? ' kind' : ''}">${kind ? kind : `<img loading="lazy" src="${esc(it.src)}" alt="${esc(it.title)}">`}</div><figcaption>${esc(it.title)}</figcaption>`;
         const open = async () => {
@@ -593,7 +593,8 @@
   $('#nvHour').addEventListener('click', (e) => {
     const [x, y] = pt(e, $('#nvHour')); tick(true);
     const svg = '<span class="hg-wrap" style="display:block"><svg class="hg" viewBox="0 0 40 58" aria-hidden="true"><defs><clipPath id="hgt"><path d="M7 5 H33 L21 25 H19 Z"/></clipPath><clipPath id="hgb"><path d="M19 33 H21 L33 53 H7 Z"/></clipPath></defs><g clip-path="url(#hgt)"><rect class="sand top" x="5" y="5" width="30" height="20"/></g><g clip-path="url(#hgb)"><rect class="sand bot" x="5" y="33" width="30" height="20"/></g><line class="stream" x1="20" y1="25" x2="20" y2="52"/><path class="frame" d="M7 5 H33 M7 53 H33 M7 5 L19 25 L19 33 L7 53 M33 5 L21 25 L21 33 L33 53"/></svg></span>';
-    toast(svg + '<small>Time is running.</small>', x, y, 7600);
+    const sl = (window.CaseOffice && window.CaseOffice.sessionHtml && window.CaseOffice.sessionHtml()) || '';
+    toast(svg + '<small>Time is running.</small>' + sl, x, y, sl ? 9000 : 7600);
   });
 
   // plate: stamp it
@@ -652,7 +653,7 @@
   // the line at the top changes now and then
   (() => {
     const hint = $('#hint'); if (!hint) return;
-    const LINES = ['PLEASE DO NOT DISTURB THE PAPER BALLS', 'THE TELEPHONE IS SAID TO RING FOR THE RIGHT CALLER', 'WEATHER: FINE AT CAIRO. ELSEWHERE, UNCERTAIN.', 'HAVE YOU TRIED THE LAMP?', 'SPOTTED: A PIPE, SUSPICIOUSLY WARM', 'TEA STOCKS HOLD STEADY. NERVES DO NOT.', 'THE DRAWERS ARE NOT ALL FOR YOU', 'LOCAL MAN FINDS DESK; DESK FINDS HIM', 'AIRSHIPS A PASSING FANCY, SAYS MAN IN AIRSHIP'];
+    const LINES = ['PLEASE DO NOT DISTURB THE PAPER BALLS', 'THE TELEPHONE IS SAID TO RING FOR THE RIGHT CALLER', 'WEATHER: FINE AT CAIRO. ELSEWHERE, UNCERTAIN.', 'HAVE YOU TRIED THE LAMP?', 'SPOTTED: A PIPE, SUSPICIOUSLY WARM', 'TEA STOCKS HOLD STEADY. NERVES DO NOT.', 'THE DRAWERS ARE NOT ALL FOR YOU', 'LOCAL MAN FINDS DESK; DESK FINDS HIM', 'AIRSHIPS A PASSING FANCY, SAYS MAN IN AIRSHIP', 'NEED TO ROLL? THE PENS KNOW THE ODDS', 'THE LEDGER ON THE SHELF WANTS YOUR NAME', 'THE STRONG ROOM OPENS FOR THE RIGHT NUMBER', 'THE BASKET IS NOT AS EMPTY AS IT LOOKS', 'SOMEONE HAS LEFT THEIR COAT. AGAIN.'];
     let i = 0;
     setInterval(() => {
       if (hint.classList.contains('gone') || innerWidth / innerHeight < 0.9 || document.hidden) return;
@@ -733,7 +734,11 @@
   $('#stackBtn').addEventListener('click', () => { if (chars.length) openDossier(); });
   buildScene();
 
-  Promise.all([
+  const CO = window.CaseOffice = Object.assign(window.CaseOffice || {}, {
+    $, $$, el, esc, pick, pt, tick, toast, actx, fetchText, openView, closeTop, openDrawer, lightbox, stageXY, reduced,
+    soundOn: () => soundOn, chars: () => chars, stage,
+  });
+  CO.ready = Promise.all([
     fetch('data/site.json').then((r) => r.json()).catch(() => ({})),
     fetch('data/characters.json').then((r) => r.json()).catch(() => ({ characters: [] })),
   ]).then(([s, d]) => {

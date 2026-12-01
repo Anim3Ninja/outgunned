@@ -1,0 +1,7 @@
+{
+  "_help": "Casting book. Leave url empty for a private, on-device book. After setting up the Google Sheet and Apps Script (see the setup notes), paste the web app URL into url, and put the same table word into tableWord. This word only stops casual spam; it is visible to anyone who views the page source.",
+  "casting": {
+    "url": "https://script.google.com/macros/s/AKfycbyFJxZfgOI4EuBIoiFslFmqNOTIPKg_DtDtPSgs4jqkZ7ZAob_dqCNpOkiIGwhJxoAl/exec",
+    "tableWord": "sphinx"
+  }
+}

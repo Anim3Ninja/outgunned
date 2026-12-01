@@ -19,6 +19,8 @@ $map = @{
   "Shenanigans O'Lier"                 = 'shenanigans-olier'
   'Sophie Whitfield'                   = 'sophie-whitfield'
   'Walter Pritchard'                   = 'walter-pritchard'
+  'Dr Isobel MacRae'                   = 'isobel-macrae'
+  'Edward Ned Harrow'                  = 'ned-harrow'
 }
 
 function Read-Text($path) {

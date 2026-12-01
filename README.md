@@ -24,6 +24,14 @@ to publish whichever desk image you use.
 | Adventurer sheets | `assets/characters/<name>/sheet.pdf` (fillable PDF) |
 | Rulebook PDFs | `assets/pdf/quickstart.pdf`, `assets/pdf/rulebook.pdf` |
 | Site title / year | `data/site.json` |
+| Casting book (left shelf) | `data/config.json`: leave `url` empty for a private on-device book, or paste the Google Apps Script web app URL (and table word) to share it. Setup steps are in `GM Notes/Casting book/SETUP.txt` |
+| Next session date (hourglass) | `data/session.json`: `next` as `YYYY-MM-DDTHH:MM`, optional `note`. Blank hides it |
+| Case files (green cabinets) | `data/casefiles.json`: tabs of items, same format as handouts. Files in `assets/casefiles/` |
+| Strong Room door (act-by-act handouts) | Encrypted bundles in `data/door.json` and `assets/door/`, each opened by its own number. Ask Claude to build or replace them |
+
+## Things to find
+The dice (the pens on the desk), the casting book (red ledger on the shelf), the case files, the strong room door and the notebook
+(toolbar) are labelled when you hover. Everything else is for players to discover.
 
 ## Preview locally
     python -m http.server 8000

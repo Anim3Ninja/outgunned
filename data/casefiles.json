@@ -1,0 +1,8 @@
+{
+  "_help": "The green filing cabinets. Add recaps and who's who cards as you go. Each item: {\"title\":\"...\",\"src\":\"assets/casefiles/recaps/session-1.txt\"}. Text, PDF and image files all work. Put the files in assets/casefiles/.",
+  "drawers": [
+    { "title": "Session Recaps", "items": [] },
+    { "title": "Who's Who", "items": [] },
+    { "title": "Places", "items": [] }
+  ]
+}
