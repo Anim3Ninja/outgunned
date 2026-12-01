@@ -279,7 +279,7 @@
         else if (firsts >= 2) stamp = ['contested', 'Contested'];
         else if (wants.length) stamp = ['wanted', 'Requested'];
         const tr = el('tr');
-        tr.innerHTML = `<td><div class="who"><img src="${esc(c.portrait)}" alt=""><span><b>${esc(c.name)}</b><small>${esc(c.role || '')}</small></span></div></td>
+        tr.innerHTML = `<td><div class="who"><img src="${esc(c.portrait.replace(/portrait\.jpg$/, 'thumb.jpg'))}" alt="" loading="lazy" width="34" height="34" onerror="this.onerror=null;this.src='${esc(c.portrait)}'"><span><b>${esc(c.name)}</b><small>${esc(c.role || '')}</small></span></div></td>
           <td class="names">${wants.length ? wants.map((w) => `<span class="${w.me ? 'me' : ''}">${esc(w.name)}<sup>${w.rank === 1 ? '1st' : w.rank === 2 ? '2nd' : '3rd'}</sup></span>`).join('') : '<span class="nobody">nobody yet</span>'}</td>
           <td><span class="cast-stamp ${stamp[0]}">${esc(stamp[1])}</span></td>`;
         body.appendChild(tr);
