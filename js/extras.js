@@ -377,16 +377,19 @@
     for (const b of doorMeta.bundles || []) {
       if (doorOpen.some((o) => o.id === b.salt)) continue;
       const r = await tryBundle(code, b);
-      if (r) { doorOpen.push(r); const saved = store.get('caseOfficeDoor', []); if (!saved.includes(code)) { saved.push(code); store.set('caseOfficeDoor', saved); } return r; }
+      if (r) { doorOpen.push(r); return r; }
     }
     return false;
   }
+  function lockDoor() {
+    doorOpen.forEach((o) => o.drawers.forEach((d) => d.items.forEach((it) => { try { URL.revokeObjectURL(it.src); } catch {} })));
+    doorOpen.length = 0;
+    try { store.set('caseOfficeDoor', []); } catch {}
+  }
   let doorBusy = false;
   async function openDoor(from) {
-    // quietly re-open anything this browser has unlocked before
-    if (!doorMeta && window.crypto && crypto.subtle) {
-      for (const c of store.get('caseOfficeDoor', [])) { try { await tryDoorCode(c); } catch {} }
-    }
+    // the door never remembers a code: every visit starts locked, and any code saved by an older version is wiped
+    lockDoor();
     let code = '', fails = 0;
     const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'CLEAR', '0', 'ENTER'].map((k) => `<button type="button" data-k="${k}" class="${k.length > 1 ? 'fn' : ''}" aria-label="${k.length > 1 ? k.toLowerCase() : 'digit ' + k}">${k}</button>`).join('');
     const card = el('div', 'card door-card', `<button class="x" aria-label="Close the door">×</button><span class="kp-stamp">LOCKED</span><h2>The Strong Room</h2><p class="dsub">A heavy door, a brass wheel and a keypad. The Director will give you a number when the time comes.</p><ul class="door-open"></ul><div class="kp-window" aria-live="polite"><span></span><span></span><span></span><span></span><span></span><span></span></div><p class="kp-msg" role="status">&nbsp;</p><div class="kp-keys">${keys}</div>`);
@@ -425,7 +428,7 @@
       else if (e.key === 'Enter' && !e.target.closest('.kp-keys')) { e.preventDefault(); submit(); }
     });
     paintList();
-    openView({ from, card, rot: -3 });
+    openView({ from, card, rot: -3, onClose: lockDoor });
   }
   $('#nvDoor').addEventListener('click', (e) => { tick(true); openDoor(e.currentTarget); });
 
