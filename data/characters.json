@@ -346,6 +346,35 @@
       "number": 12,
       "short": "Harrow",
       "blurb": "Ned Harrow is 24 in 1934, a very tall Australian from the Kalgoorlie goldfields who has been blasting hard rock since he was a teenager. He now works at a granite quarry in Aswan."
+    },
+    {
+      "slug": "charlie-ashby",
+      "name": "Charlie Ashby",
+      "role": "Quartermaster and Procurer",
+      "tagline": "",
+      "portrait": "assets/characters/charlie-ashby/portrait.jpg",
+      "photos": [
+        {
+          "src": "assets/characters/charlie-ashby/photo-1.jpg",
+          "title": "The Chandler’s Doorstep — Redcliffe, Bristol, 1928"
+        },
+        {
+          "src": "assets/characters/charlie-ashby/photo-2.jpg",
+          "title": "Dockside Business — Port Said, 1932"
+        }
+      ],
+      "documents": [
+        {
+          "src": "assets/characters/charlie-ashby/doc-1.jpg",
+          "title": "Warrant for Inquiry, Withdrawn — Port Said, 1930"
+        }
+      ],
+      "backstory": "assets/characters/charlie-ashby/backstory.txt",
+      "assessment": "assets/characters/charlie-ashby/recruitment.txt",
+      "sheet": "assets/characters/charlie-ashby/sheet.pdf",
+      "number": 13,
+      "short": "Ashby",
+      "blurb": "Charlie Ashby is 31 in 1934. A slight, quick-handed fixer from Bristol who has spent eight years on the Port Said waterfront finding, borrowing and otherwise acquiring things for people who did not ask where they came from."
     }
   ],
   "_help": "Edit role (job title) and blurb (brief description) for each character. 'sheet' can be an image or PDF path. Roles here are provisional guesses from the file names."
