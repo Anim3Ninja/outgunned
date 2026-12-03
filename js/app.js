@@ -332,7 +332,7 @@
   /* ================= HANDOUT DRAWERS ================= */
   let handouts = null;
   async function openDrawer(i, from, list) {
-    if (!list && !handouts) handouts = await fetch('data/handouts.json').then((r) => r.json()).catch(() => ({ drawers: [] }));
+    if (!list && !handouts) handouts = await fetch('data/handouts.json', { cache: 'no-cache' }).then((r) => r.json()).catch(() => ({ drawers: [] }));
     const dr = list || (handouts.drawers || []); if (!dr[i]) return;
     let at = i;
     const card = el('div', 'card drawer-card', `<button class="x" aria-label="Close the drawer">×</button><h2></h2><div class="dtabs"></div><div class="dbody"></div>`);
@@ -739,8 +739,8 @@
     soundOn: () => soundOn, chars: () => chars, stage,
   });
   CO.ready = Promise.all([
-    fetch('data/site.json').then((r) => r.json()).catch(() => ({})),
-    fetch('data/characters.json').then((r) => r.json()).catch(() => ({ characters: [] })),
+    fetch('data/site.json', { cache: 'no-cache' }).then((r) => r.json()).catch(() => ({})),
+    fetch('data/characters.json', { cache: 'no-cache' }).then((r) => r.json()).catch(() => ({ characters: [] })),
   ]).then(([s, d]) => {
     site = Object.assign(site, s); chars = d.characters || [];
     $('#plateTitle').textContent = (site.title || 'The Case Office').toUpperCase();
