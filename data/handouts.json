@@ -25,6 +25,16 @@
       "id": "props",
       "title": "Props and Visual Aids",
       "items": []
+    },
+    {
+      "id": "player-aids",
+      "title": "Player Aids",
+      "items": [
+        {
+          "title": "The Traveller's Companion: Prices, Travel and Kit, 1934",
+          "src": "assets/handouts/player-aids/1934_Prices_Travel_and_Kit.pdf"
+        }
+      ]
     }
   ]
 }
