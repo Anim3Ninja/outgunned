@@ -7,7 +7,7 @@
   <meta name="description" content="Character files, rules and notices for our Outgunned Adventure game.">
   <link rel="preload" href="assets/fonts/special-elite-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/style.css?v=5">
-  <link rel="stylesheet" href="css/extras.css?v=5">
+  <link rel="stylesheet" href="css/extras.css?v=6">
 </head>
 <body>
 <div id="viewport">
@@ -96,8 +96,14 @@
 <div class="toolbar">
   <button id="soundBtn" class="sound" aria-pressed="false" aria-label="Typewriter sound off" title="Typewriter sound">♪ <span>sound off</span></button>
   <button id="musicBtn" class="sound" aria-pressed="false" aria-label="Background music off" title="Background music" hidden>♫ <span>music off</span></button>
+  <button id="playlistBtn" class="sound" aria-expanded="false" aria-controls="playlistPanel" title="Listen to the game playlist on Spotify">♫ <span>playlist</span></button>
   <button id="notesBtn" class="sound" aria-label="Open your notebook" title="Your private notebook (kept on this device)">✎ <span>notebook</span></button>
   <a id="creditsBtn" class="sound" href="credits.html" title="Sources and credits">© <span>credits</span></a>
+</div>
+<div class="pl-panel" id="playlistPanel" role="region" aria-label="Game playlist on Spotify" hidden>
+  <div class="pl-head"><span>The Stone of the Nile: playlist</span><button class="pl-x" type="button" aria-label="Hide the playlist">×</button></div>
+  <iframe title="Spotify playlist: Stone of the Nile" data-src="https://open.spotify.com/embed/playlist/1xOEfbfpsFHmurhLKmPiAm?utm_source=generator&amp;theme=0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+  <p class="pl-note">Sign in to Spotify in this browser to hear full tracks; otherwise you get 30-second previews. Track titles may spoil the story, so peek only if you dare.</p>
 </div>
 <audio id="bgMusic" src="assets/audio/pathfinder.mp3" loop preload="none"></audio>
 <p class="hint" id="hint">Click the newspaper, the letter, the files, the books, the shelf and the cabinet drawers.</p>
@@ -107,5 +113,6 @@
 <noscript><p style="position:fixed;inset:0;display:grid;place-items:center;color:#eee;background:#222;padding:2rem;text-align:center">This page needs JavaScript to open the desk.</p></noscript>
 <script src="js/app.js?v=5"></script>
 <script src="js/extras.js?v=5"></script>
+<script src="js/playlist.js?v=1"></script>
 </body>
 </html>

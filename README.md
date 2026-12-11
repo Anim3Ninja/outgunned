@@ -28,6 +28,7 @@ to publish whichever desk image you use.
 | Next session date (hourglass) | `data/session.json`: `next` as `YYYY-MM-DDTHH:MM`, optional `note`. Blank hides it |
 | Case files (green cabinets) | `data/casefiles.json`: tabs of items, same format as handouts. Files in `assets/casefiles/` |
 | Strong Room door (act-by-act handouts) | Encrypted bundles in `data/door.json` and `assets/door/`, each opened by its own number. Ask Claude to build or replace them |
+| Spotify playlist (toolbar ♫ button) | the playlist id is in `index.html` (`data-src` of the iframe inside `#playlistPanel`). The playlist must be public on Spotify. `js/playlist.js` and the `.pl-panel` rules in `css/extras.css` |
 
 ## Things to find
 The dice (the pens on the desk), the casting book (red ledger on the shelf), the case files, the strong room door and the notebook
