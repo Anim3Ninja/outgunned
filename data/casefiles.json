@@ -1,8 +1,43 @@
 {
   "_help": "The green filing cabinets. Add recaps and who's who cards as you go. Each item: {\"title\":\"...\",\"src\":\"assets/casefiles/recaps/session-1.txt\"}. Text, PDF and image files all work. Put the files in assets/casefiles/.",
   "drawers": [
-    { "title": "Session Recaps", "items": [] },
-    { "title": "Who's Who", "items": [] },
-    { "title": "Places", "items": [] }
+    {
+      "title": "Session Recaps",
+      "items": []
+    },
+    {
+      "title": "Who's Who",
+      "items": [
+        {
+          "title": "Sir Reginald Harcourt",
+          "kind": "img",
+          "src": "assets/casefiles/whoswho/harcourt.jpg"
+        },
+        {
+          "title": "Dr Ulrich Vogel",
+          "kind": "img",
+          "src": "assets/casefiles/whoswho/vogel.jpg"
+        },
+        {
+          "title": "Miss Marsh",
+          "kind": "img",
+          "src": "assets/casefiles/whoswho/marsh.jpg"
+        },
+        {
+          "title": "Miss Penelope Fairchild",
+          "kind": "img",
+          "src": "assets/casefiles/whoswho/penny.jpg"
+        },
+        {
+          "title": "Mahmoud the Reis",
+          "kind": "img",
+          "src": "assets/casefiles/whoswho/mahmoud.jpg"
+        }
+      ]
+    },
+    {
+      "title": "Places",
+      "items": []
+    }
   ]
 }

@@ -348,7 +348,8 @@
       items.forEach((it) => {
         const kind = it.kind === 'pdf' || isPdf(it.src) ? 'PDF' : it.kind === 'img' ? '' : /\.txt$/i.test(it.src) || it.kind === 'txt' ? 'TXT' : '';
         const f = el('figure'); f.tabIndex = 0; f.setAttribute('role', 'button'); f.setAttribute('aria-label', `View: ${it.title}`);
-        f.innerHTML = `<div class="pic${kind ? ' kind' : ''}">${kind ? kind : `<img loading="lazy" src="${esc(it.src)}" alt="${esc(it.title)}">`}</div><figcaption>${esc(it.title)}</figcaption>`;
+        const cover = kind && it.cover ? it.cover : '';
+        f.innerHTML = `<div class="pic${kind && !cover ? ' kind' : ''}${cover ? ' hascover' : ''}">${kind && !cover ? kind : `<img loading="lazy" src="${esc(cover || it.src)}" alt="${esc(it.title)}">${cover ? `<span class="ptag">${kind}</span>` : ''}`}</div><figcaption>${esc(it.title)}</figcaption>`;
         const open = async () => {
           if (kind === 'PDF') openPdf(it.title, it.src, f);
           else if (kind === 'TXT') { const t = await fetchText(it.src); const L = renderLetter(t || ''); openView({ from: f, card: el('div', 'card letter-card', `<button class="x" aria-label="Close">×</button><article class="letter-paper">${L.head}${L.body}</article>`), rot: -3 }); }
@@ -680,7 +681,9 @@
       for (const it of d.items) {
         const buf = new Uint8Array(await (await fetch(it.f)).arrayBuffer());
         const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12));
-        items.push({ title: it.title, kind: it.kind, src: URL.createObjectURL(new Blob([plain], { type: it.mime })) });
+        let cover = '';
+        if (it.cf) { const cb = new Uint8Array(await (await fetch(it.cf)).arrayBuffer()); cover = URL.createObjectURL(new Blob([await crypto.subtle.decrypt({ name: 'AES-GCM', iv: cb.slice(0, 12) }, key, cb.slice(12))], { type: 'image/jpeg' })); }
+        items.push({ title: it.title, kind: it.kind, cover, src: URL.createObjectURL(new Blob([plain], { type: it.mime })) });
       }
       drawers.push({ title: d.title, items });
     }

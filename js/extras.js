@@ -365,7 +365,9 @@
       for (const it of d.items) {
         const buf = new Uint8Array(await (await fetch(it.f)).arrayBuffer());
         const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12));
-        items.push({ title: it.title, kind: it.kind, src: URL.createObjectURL(new Blob([plain], { type: it.mime })) });
+        let cover = '';
+        if (it.cf) { const cb = new Uint8Array(await (await fetch(it.cf)).arrayBuffer()); cover = URL.createObjectURL(new Blob([await crypto.subtle.decrypt({ name: 'AES-GCM', iv: cb.slice(0, 12) }, key, cb.slice(12))], { type: 'image/jpeg' })); }
+        items.push({ title: it.title, kind: it.kind, cover, src: URL.createObjectURL(new Blob([plain], { type: it.mime })) });
       }
       drawers.push({ title: d.title, items });
     }

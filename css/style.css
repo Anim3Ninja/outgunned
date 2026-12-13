@@ -500,3 +500,7 @@ body:has(.stage[data-scene="photo"]) .vignette { background: radial-gradient(ell
 .blot { display: inline-block; width: 3.4em; height: .9em; vertical-align: -.1em; margin: 0 .15em; border-radius: 45% 55% 50% 50% / 55% 45% 55% 45%; background: radial-gradient(circle at 40% 40%, #1a1510, #3a2f22 70%); filter: blur(.6px); }
 .tg-foot { margin-top: 14px; font-family: 'Hand', cursive; font-size: 17px; color: #5a4a38; text-align: right; }
 @media (prefers-reduced-motion: reduce) { .hg-wrap, .hg .top, .hg .bot, .smoke, .stamp, .cal-sheet.torn, .novel.ringing .ring-arcs path { animation: none !important; } }
+/* drawer covers: a designed cover stands in for the blank PDF sheet */
+.gallery .pic.hascover { position: relative; }
+.gallery .pic.hascover img { display: block; width: 100%; height: auto; }
+.gallery .pic.hascover .ptag { position: absolute; right: 10px; bottom: 10px; font-family: var(--type); font-size: 12px; letter-spacing: .14em; color: #8a2d22; background: rgba(251,245,227,.92); border: 1.5px solid #8a2d22; padding: 1px 6px 0; transform: rotate(-4deg); box-shadow: 0 1px 3px rgba(0,0,0,.3); }
