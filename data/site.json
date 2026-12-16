@@ -21,9 +21,20 @@
       "subtitle": "The Core Rulebook",
       "pdf": "assets/pdf/corebook.pdf",
       "color": "#2a3a55"
+    },
+    {
+      "title": "Outgunned Action Flicks",
+      "subtitle": "Volume 2",
+      "pdf": "assets/pdf/action-flicks-2.pdf",
+      "color": "#6b3a1c"
     }
   ],
   "pack": [
+    {
+      "title": "Pre-Game Player Pack",
+      "subtitle": "Welcome to Egypt, lines and veils, your questionnaire",
+      "pdf": "assets/pdf/pre-game-player-pack.pdf"
+    },
     {
       "title": "Blank Adventurer Sheet",
       "subtitle": "Print it or fill it in on screen",
@@ -33,6 +44,11 @@
       "title": "Travel Journal",
       "subtitle": "Your expedition notebook",
       "pdf": "assets/pdf/travel-journal.pdf"
+    },
+    {
+      "title": "Telegram to the Director",
+      "subtitle": "Answers, or lines and veils, in private",
+      "action": "telegram"
     }
   ]
 }

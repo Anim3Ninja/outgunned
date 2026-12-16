@@ -8,6 +8,7 @@
   <link rel="preload" href="assets/fonts/special-elite-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/style.css?v=5">
   <link rel="stylesheet" href="css/extras.css?v=6">
+  <link rel="stylesheet" href="css/telegram.css?v=1">
 </head>
 <body>
 <div id="viewport">
@@ -86,6 +87,9 @@
       <div class="books" id="books" role="group" aria-label="Rulebooks"></div>
     </div>
 
+    <!-- the telegram form on the desk (own layer so it sits above the newspaper) -->
+    <button class="novel tgram" id="nvTelegram" style="left:742px;top:648px;width:122px;height:80px" aria-label="A telegram form: send a private message to the Director"><span class="nvlabel">Send a telegram</span></button>
+
     <div class="plate" aria-hidden="true"><span id="plateTitle">THE CASE OFFICE</span><small id="plateYear">1934</small></div>
   </div>
 </div>
@@ -114,6 +118,7 @@
 <noscript><p style="position:fixed;inset:0;display:grid;place-items:center;color:#eee;background:#222;padding:2rem;text-align:center">This page needs JavaScript to open the desk.</p></noscript>
 <script src="js/app.js?v=5"></script>
 <script src="js/extras.js?v=5"></script>
+<script src="js/telegram.js?v=1"></script>
 <script src="js/playlist.js?v=1"></script>
 </body>
 </html>

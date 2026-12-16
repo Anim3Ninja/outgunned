@@ -320,8 +320,9 @@
     const card = el('div', 'card news-card', `<button class="x" aria-label="Close the newspaper">×</button><div class="sheet-paper"><div class="host"></div>${pack.length ? `<div class="pack"><div class="pack-title">Player’s pack</div></div>` : ''}</div>${txt ? '<span class="hint-skip">click or press space to skip the typing</span>' : ''}`);
     const pk = $('.pack', card);
     pack.forEach((p) => {
-      const b = el('button', 'pack-item', `<span><b>${esc(p.title)}</b><small>${esc(p.subtitle || '')}</small></span><em>OPEN PDF</em>`);
-      b.addEventListener('click', () => openPdf(p.title, p.pdf, b));
+      const b = el('button', 'pack-item', `<span><b>${esc(p.title)}</b><small>${esc(p.subtitle || '')}</small></span><em>${p.action === 'telegram' ? 'WRITE' : 'OPEN PDF'}</em>`);
+      if (p.action === 'telegram') b.addEventListener('click', () => { tick(true); window.CaseOffice && window.CaseOffice.openTelegram && window.CaseOffice.openTelegram(b, 'questions'); });
+      else b.addEventListener('click', () => openPdf(p.title, p.pdf, b));
       pk.appendChild(b);
     });
     const v = openView({ from: $('#newsBtn'), card, rot: 3, onClose: () => { if (activeTyping) activeTyping.stop(); } });

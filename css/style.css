@@ -363,13 +363,15 @@ body:has(.stage[data-scene="photo"]) .vignette { background: radial-gradient(ell
 }
 .stage[data-scene="photo"] .book::before, .stage[data-scene="photo"] .book::after, .stage[data-scene="photo"] .book i, .stage[data-scene="photo"] .book span { display: none; }
 .stage[data-scene="photo"] .book:hover, .stage[data-scene="photo"] .book:focus-visible { background: rgba(255,225,160,.20); outline: none; transform: none !important; }
-/* nth-of-type(1)=Quickstart (lower books), (2)=full rulebook (top book) */
-.stage[data-scene="photo"] .book:nth-of-type(1) { clip-path: polygon(21px 128px, 408px 128px, 399px 239px, 43px 239px); }
+/* nth-of-type(1)=Quickstart (upper half of the lower books), (2)=full rulebook (top book), (4)=Action Flicks 2 (lower half of the lower books) */
+.stage[data-scene="photo"] .book:nth-of-type(1) { clip-path: polygon(21px 128px, 408px 128px, 404px 184px, 32px 184px); }
+.stage[data-scene="photo"] .book:nth-of-type(4) { clip-path: polygon(32px 184px, 404px 184px, 399px 239px, 43px 239px); }
 .stage[data-scene="photo"] .book:nth-of-type(2) { clip-path: polygon(8px 43px, 70px 8px, 398px 40px, 422px 68px, 408px 122px, 25px 74px); }
 /* (3)=Outgunned Core Rules (the green book between the top book and the lower books) */
 .stage[data-scene="photo"] .book:nth-of-type(3) { clip-path: polygon(26px 77px, 406px 123px, 404px 128px, 22px 128px); }
 .stage[data-scene="photo"] .bk-label { display: block; position: absolute; z-index: 2; pointer-events: none; font-family: var(--type); font-size: 14px; background: #ecdfb9; color: var(--ink); padding: 3px 11px 2px; border-left: 3px solid var(--red); box-shadow: 0 3px 6px rgba(0,0,0,.55); white-space: nowrap; transform: rotate(-2deg); }
-.stage[data-scene="photo"] .bk-label.l1 { left: 190px; top: 178px; }
+.stage[data-scene="photo"] .bk-label.l1 { left: 190px; top: 146px; }
+.stage[data-scene="photo"] .bk-label.l4 { left: 200px; top: 204px; }
 .stage[data-scene="photo"] .bk-label.l2 { left: 150px; top: 76px; }
 .stage[data-scene="photo"] .bk-label.l3 { left: 60px; top: 112px; }
 .stage[data-scene="photo"] .books-tag { display: none; }
