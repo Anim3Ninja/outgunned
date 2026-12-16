@@ -5,7 +5,7 @@
     "tableWord": "sphinx"
   },
   "telegram": {
-    "url": "",
+    "url": "https://script.google.com/macros/s/AKfycbzjq29a6GApzfxcLsEf9CV8pMrU6o3_WwvMgVPZv0zxyMGHbMz3jUTXDap76u2QhbgLiA/exec",
     "tableWord": "sphinx"
   },
   "_help_telegram": "Telegram: after deploying GM Notes/Telegram/telegram.gs as a web app (see SETUP.txt), paste its web app URL into telegram.url. tableWord must match TABLE_WORD in the script. Leave url empty and the telegram just offers Copy."
