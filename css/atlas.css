@@ -23,18 +23,12 @@ body.lamp-off .cab-atlas:hover .at-book, body.lamp-off .cab-atlas:focus-visible 
 .atl-map.grab { cursor: grabbing; }
 .atl-map:focus-visible { border-color: #e9cf86; }
 .atl-stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
-.atl-img, .atl-svg { position: absolute; left: 0; top: 0; display: block; max-width: none; user-select: none; -webkit-user-drag: none; }
-.atl-svg { pointer-events: none; overflow: hidden; }
-.atl-svg.off { display: none; }
+.atl-svg { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.atl-img { position: absolute; left: 0; top: 0; display: block; max-width: none; user-select: none; -webkit-user-drag: none; }
 .atl-ctl { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; z-index: 3; }
 .atl-ctl button { appearance: none; min-width: 38px; height: 38px; padding: 0 8px; border: 1px solid #6e5224; border-radius: 6px; background: rgba(232,217,166,.94); color: #2a170c; font: 700 19px/1 var(--type); cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,.5); }
 .atl-ctl button:hover { background: #f5e8bb; } .atl-ctl button:focus-visible { outline: 2px solid #e9cf86; }
-.atl-ctl .atl-route { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
-.atl-ctl .atl-route[aria-pressed="true"] { background: #c0261b; color: #fff8e0; border-color: #7e1810; }
 .atl-load { position: absolute; left: 0; right: 0; top: 46%; text-align: center; margin: 0; font-family: var(--type); letter-spacing: .12em; color: #cdb987; pointer-events: none; }
 .atl-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; margin-top: 8px; min-height: 22px; }
 .atl-cap { margin: 0; font-family: var(--type); font-size: 11.5px; letter-spacing: .05em; color: #b9a572; }
-.atl-key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-family: var(--type); font-size: 12px; color: #ecdca6; }
-.atl-key span { display: inline-flex; align-items: center; gap: 6px; }
-.atl-key b { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: #c0261b; color: #fff8e0; font-size: 11px; }
 @media (max-width: 640px) { .atlas-card { width: 100vw; height: 92vh; padding: 10px 10px 8px; } .atl-head h2 { font-size: 15px; } .atl-sub { font-size: 11.5px; } }
