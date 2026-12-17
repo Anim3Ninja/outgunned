@@ -236,6 +236,23 @@
     finally { clearTimeout(t); }
   };
 
+  /* When a player signs the book, a telegram goes to the Director through the telegraph line (data/config.json -> telegram).
+     It is sent quietly in the background: if it fails the signing still stands and the player sees nothing different. */
+  async function wireTheDirector(cfg, v, again) {
+    try {
+      const t = (cfg && cfg.telegram) || {}, url = String(t.url || '').trim(); if (!url) return;
+      const nameOf = (slug) => { const c = CO.chars().find((x) => x.slug === slug); return c ? c.name : ''; };
+      const parts = [`${v.name} has selected ${nameOf(v.picks[0])} for option 1.`];
+      [1, 2].forEach((i) => { const n = nameOf(v.picks[i]); parts.push(n ? `${n} for option ${i + 1}.` : `Nobody for option ${i + 1}.`); });
+      if (v.note) parts.push(`Note: ${v.note}`);
+      const message = (again ? 'Changed choices. ' : '') + parts.join(' ');
+      const payload = { key: t.tableWord || '', kind: 'message', from: 'The Casting Book', player: v.name, fields: { message } };
+      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 20000);
+      try { await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload), signal: ctl.signal }); }
+      finally { clearTimeout(tm); }
+    } catch (e) { /* the signing has already worked; say nothing */ }
+  }
+
   async function openCasting(from) {
     const cfg = await cfgP, chars = CO.chars();
     const shared = !!String((cfg.casting && cfg.casting.url) || '').trim();
@@ -315,12 +332,16 @@
       e.preventDefault();
       const v = readForm(), bad = validate(v); if (bad) return say(bad, 'bad');
       const btn = $('button[type=submit]', form); btn.disabled = true; say('Signing…');
+      const hadSigned = !!(mine.name && mine.picks && mine.picks[0] && mine.signedOnce);
       mine = Object.assign(mine, v); store.set(MINE, mine);
       if (!shared) { say('Signed on this device. Use “Copy for the Director” to send it on.', 'good'); paintLedger(); btn.disabled = false; tick(true); return; }
       try {
         const j = await castApi(cfg, { action: 'sign', name: v.name, p1: v.picks[0], p2: v.picks[1], p3: v.picks[2], note: v.note, token: mine.token });
         if (!j || !j.ok) throw new Error((j && j.error) || 'The book would not take it.');
-        say('Signed. Good luck!', 'good'); tick(true); await refresh(true);
+        say('Signed. Good luck!', 'good'); tick(true);
+        mine.signedOnce = true; store.set(MINE, mine);
+        wireTheDirector(cfg, v, hadSigned);
+        await refresh(true);
       } catch (err) { say(err && err.message ? err.message : 'Could not reach the shared book. Try again.', 'bad'); }
       btn.disabled = false;
     });
