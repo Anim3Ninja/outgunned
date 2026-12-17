@@ -38,12 +38,21 @@
 
   /* ================= the handout drawers under the bunk ================= */
   let handouts = null;
-  const PAIRS = [[0, 1], [2, 3], [4, 5]];
+  /* Drawer A holds the player's pack and the rulebooks (built from data/site.json, the same lists the Office uses);
+     B holds Letters, Maps, Newspapers and Official Documents; C holds Props and Player Aids. */
+  const GROUPS = [['@pack', '@books'], [0, 1, 2, 3], [4, 5]];
+  let site = null;
   $$('[data-pair]').forEach((b) => b.addEventListener('click', async () => {
     tick(true);
     if (!handouts) handouts = await fetch('data/handouts.json', { cache: 'no-cache' }).then((r) => r.json()).catch(() => ({ drawers: [] }));
+    if (!site) site = await fetch('data/site.json', { cache: 'no-cache' }).then((r) => r.json()).catch(() => ({}));
     const all = handouts.drawers || [];
-    const list = PAIRS[+b.dataset.pair].map((i) => all[i]).filter(Boolean);
+    const make = (k) => {
+      if (k === '@pack') return { title: 'Player’s Pack', items: (site.pack || []).filter((p) => p.pdf).map((p) => ({ title: p.title, src: p.pdf, kind: 'pdf' })) };
+      if (k === '@books') return { title: 'Rulebooks', items: (site.books || []).filter((p) => p.pdf).map((p) => ({ title: p.title, src: p.pdf, kind: 'pdf' })) };
+      return all[k];
+    };
+    const list = GROUPS[+b.dataset.pair].map(make).filter(Boolean);
     if (!list.length) return;
     const first = list.findIndex((d) => (d.items || []).length);
     openDrawer(first < 0 ? 0 : first, b, list);
