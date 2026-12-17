@@ -9,7 +9,8 @@
   <link rel="stylesheet" href="css/style.css?v=5">
   <link rel="stylesheet" href="css/extras.css?v=6">
   <link rel="stylesheet" href="css/telegram.css?v=1">
-  <link rel="stylesheet" href="css/cabin.css?v=1">
+  <link rel="stylesheet" href="css/cabin.css?v=2">
+  <link rel="stylesheet" href="css/slide.css?v=1">
 </head>
 <body>
 <div id="viewport">
@@ -66,6 +67,8 @@
 <div class="fx grain" aria-hidden="true"></div>
 <div class="fx vignette" aria-hidden="true"></div>
 
+<input type="range" id="slideBar" class="slide-bar" min="0" max="1000" value="500" step="1" aria-label="Slide the room left and right">
+
 <div class="toolbar">
   <button id="soundBtn" class="sound" aria-pressed="false" aria-label="Typewriter sound off" title="Typewriter sound">♪ <span>sound off</span></button>
   <button id="musicBtn" class="sound" aria-pressed="false" aria-label="Background music off" title="Background music" hidden>♫ <span>music off</span></button>
@@ -90,6 +93,7 @@
 <script src="js/extras.js?v=6"></script>
 <script src="js/telegram.js?v=1"></script>
 <script src="js/playlist.js?v=1"></script>
-<script src="js/cabin.js?v=1"></script>
+<script src="js/cabin.js?v=2"></script>
+<script src="js/slide.js?v=1"></script>
 </body>
 </html>

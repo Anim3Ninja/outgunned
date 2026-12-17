@@ -86,3 +86,4 @@ html[data-page="cabin"] .o-cab2 .drawer { left: auto; }
 body.lamp-off .cab-tg .tg-sheet { filter: brightness(.5) saturate(.7) drop-shadow(0 2px 2px rgba(0,0,0,.6)); }
 body.lamp-off .cab-tg:hover .tg-sheet, body.lamp-off .cab-tg:focus-visible .tg-sheet { filter: brightness(.8) saturate(.8) drop-shadow(0 6px 8px rgba(0,0,0,.6)); }
 @media (prefers-reduced-motion: reduce) { .cab-tg .tg-sheet { transition: none; } }
+

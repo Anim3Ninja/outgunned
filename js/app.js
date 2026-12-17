@@ -133,7 +133,7 @@
     stage.dataset.mode = 'wide'; stage.dataset.scene = 'photo';
     const portrait = vw / vh < 0.9;
     const hint = $('#hint');
-    if (hint && !hint.classList.contains('gone') && !hint.dataset.rot) hint.textContent = portrait ? 'Turn your device sideways for a bigger desk.' : 'Click the newspaper, the letter, the files, the books, the shelf and the cabinet drawers.';
+    if (hint && !hint.classList.contains('gone') && !hint.dataset.rot) hint.textContent = portrait ? 'Slide the bar at the bottom to look around the office.' : 'Click the newspaper, the letter, the files, the books, the shelf and the cabinet drawers.';
     const s = Math.min(Math.max(vw / W, vh / H), vw / (0.84 * W));
     viewport.style.height = vh + 'px';
     stage.style.width = W + 'px'; stage.style.height = H + 'px';
