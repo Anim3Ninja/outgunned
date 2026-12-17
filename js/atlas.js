@@ -30,8 +30,8 @@
       </div>
       <div class="atl-foot"><p class="atl-cap"></p></div>`;
     const tabs = $('.atl-tabs', card), vp = $('.atl-map', card), stage = $('.atl-stage', card), img = $('.atl-img', card), svg = $('.atl-svg', card), sub = $('.atl-sub', card), cap = $('.atl-cap', card), loading = $('.atl-load', card);
-    const S = { s: 1, tx: 0, ty: 0, fit: 1, page: null, marks: [] };
-    const apply = () => { stage.style.transform = `translate(${S.tx}px,${S.ty}px) scale(${S.s})`; S.marks.forEach((m) => m.setAttribute('transform', `translate(${m._x} ${m._y}) scale(${1 / S.s})`)); };
+    const S = { s: 1, tx: 0, ty: 0, fit: 1, page: null, marks: [], lines: [] };
+    const apply = () => { stage.style.transform = `translate(${S.tx}px,${S.ty}px) scale(${S.s})`; S.marks.forEach((m) => m.setAttribute('transform', `translate(${m._x} ${m._y}) scale(${1 / S.s})${m._rot != null ? ` rotate(${m._rot})` : ''}`)); S.lines.forEach((l) => { l.setAttribute('stroke-width', (l._w / S.s).toFixed(3)); if (l._dash) l.setAttribute('stroke-dasharray', l._dash.map((v) => (v / S.s).toFixed(3)).join(' ')); }); };
     function clamp() {
       const p = S.page, vw = vp.clientWidth, vh = vp.clientHeight, w = p.w * S.s, h = p.h * S.s, keep = 80;
       S.tx = Math.min(vw - keep, Math.max(keep - w, S.tx)); S.ty = Math.min(vh - keep, Math.max(keep - h, S.ty));
@@ -51,21 +51,41 @@
     const svgEl = (n, a, parent) => { const e = document.createElementNS(NS, n); Object.keys(a).forEach((k) => e.setAttribute(k, a[k])); parent.appendChild(e); return e; };
     const myr = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI / 180) / 2));
     function drawLegs(p) {
-      svg.innerHTML = ''; S.marks = [];
+      svg.innerHTML = ''; S.marks = []; S.lines = [];
       const legs = (data.legs || []).filter((l) => l.page === p.id && ok(l));
       svg.style.display = legs.length ? '' : 'none'; if (!legs.length || !p.frame) return;
       const f = p.frame, [x0, y0, x1, y1] = f.neat, mx = (x1 - x0) / ((f.lon[1] - f.lon[0]) * Math.PI / 180), myk = (y1 - y0) / (myr(f.lat[1]) - myr(f.lat[0]));
       const pr = (lo, la) => [x0 + (lo - f.lon[0]) * Math.PI / 180 * mx, y1 - (myr(la) - myr(f.lat[0])) * myk];
       svg.setAttribute('viewBox', `0 0 ${p.w} ${p.h}`); svg.setAttribute('width', p.w); svg.setAttribute('height', p.h);
       const g = svgEl('g', {}, svg), lab = svgEl('g', {}, svg), seen = {};
-      const place = (name, pt, side, dy) => { if (!name || seen[name]) return; seen[name] = 1; const m = svgEl('g', {}, lab); m._x = pt[0]; m._y = pt[1]; S.marks.push(m);
-        svgEl('circle', { r: 7, fill: 'none', stroke: '#c0261b', 'stroke-width': 3 }, m);
-        const t = svgEl('text', { x: side === 'l' ? -14 : 14, y: 6 + (dy || 0), 'text-anchor': side === 'l' ? 'end' : 'start', 'font-size': 21, fill: '#1d2f86', 'font-family': 'Hand, "Segoe Script", cursive', 'paint-order': 'stroke', stroke: 'rgba(240,226,180,.85)', 'stroke-width': 4 }, m); t.textContent = name; };
+      const mark = (m, x, y) => { m._x = x; m._y = y; S.marks.push(m); };
+      const place = (name, pt, side, dy) => { if (!name || seen[name]) return; seen[name] = 1; const m = svgEl('g', {}, lab); mark(m, pt[0], pt[1]);
+        svgEl('circle', { r: 8, fill: 'none', stroke: '#c0261b', 'stroke-width': 3.5 }, m);
+        const t = svgEl('text', { x: side === 'l' ? -15 : 15, y: 6 + (dy || 0), 'text-anchor': side === 'l' ? 'end' : 'start', 'font-size': 22, fill: '#1d2f86', 'font-family': 'Hand, "Segoe Script", cursive', 'paint-order': 'stroke', stroke: 'rgba(240,226,180,.85)', 'stroke-width': 4 }, m); t.textContent = name; };
+      // a gentle hand-drawn curve through the points: each long hop gets a slight bow, then a Catmull-Rom spline joins them
+      const curve = (pts, bow) => {
+        const q = [pts[0]];
+        for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+          if (len > p.w * .018) q.push([(a[0] + b[0]) / 2 + (dy / len) * len * .045 * bow, (a[1] + b[1]) / 2 - (dx / len) * len * .045 * bow]);
+          q.push(b); }
+        let d = 'M' + q[0][0].toFixed(1) + ' ' + q[0][1].toFixed(1);
+        for (let i = 0; i < q.length - 1; i++) { const p0 = q[i - 1] || q[i], p1 = q[i], p2 = q[i + 1], p3 = q[i + 2] || q[i + 1];
+          d += ` C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)} ${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)} ${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`; }
+        return d;
+      };
       legs.forEach((l) => {
-        const pts = l.pts.map(([lo, la]) => pr(lo, la)), d = 'M' + pts.map((q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' L');
-        const line = svgEl('path', { d, fill: 'none', stroke: '#c0261b', 'stroke-width': l.kind === 'rail' ? 3.5 : 4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke', opacity: .92 }, g);
-        if (l.kind === 'rail') line.setAttribute('stroke-dasharray', '9 7');
-        place(l.from, pts[0], l.sideFrom || 'r', l.dyFrom); place(l.to, pts[pts.length - 1], l.side || 'r', l.dy);
+        const pts = l.pts.map(([lo, la]) => pr(lo, la));
+        const line = svgEl('path', { d: curve(pts, l.bow == null ? 1 : l.bow), fill: 'none', stroke: '#c0261b', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: .92 }, g);
+        line._w = l.kind === 'sea' ? 7 : 6; line._dash = l.kind === 'rail' ? [14, 10] : l.kind === 'air' ? [20, 12] : null; S.lines.push(line);
+        if (l.arrow) { const e = pts[pts.length - 1], b = pts[pts.length - 2], m = svgEl('g', {}, lab); mark(m, e[0], e[1]); m._rot = Math.atan2(e[1] - b[1], e[0] - b[0]) * 180 / Math.PI; svgEl('path', { d: 'M-22 -13 L0 0 L-22 13', fill: 'none', stroke: '#c0261b', 'stroke-width': 6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, m); }
+        if (l.note) { const n = pr(l.note.at[0], l.note.at[1]), m = svgEl('g', {}, lab); mark(m, n[0], n[1]);
+          const t = svgEl('text', { x: 0, y: 6, 'text-anchor': l.note.side === 'l' ? 'end' : 'start', 'font-size': 26, fill: '#1d2f86', 'font-family': 'Hand, "Segoe Script", cursive', 'paint-order': 'stroke', stroke: 'rgba(240,226,180,.6)', 'stroke-width': 3 }, m); t.textContent = l.note.text; }
+        if (!l.nomarks) { place(l.from, pts[0], l.sideFrom || 'r', l.dyFrom); place(l.to, pts[pts.length - 1], l.side || 'r', l.dy); }
+      });
+      (data.marks || []).filter((k) => k.page === p.id && ok(k)).forEach((k) => {
+        const pt = pr(k.at[0], k.at[1]), m = svgEl('g', {}, lab); mark(m, pt[0], pt[1]);
+        if (k.kind === 'x') svgEl('path', { d: 'M-13 -13 L13 13 M13 -13 L-13 13', stroke: '#c0261b', 'stroke-width': 6, 'stroke-linecap': 'round' }, m); else svgEl('circle', { r: 17, fill: 'none', stroke: '#c0261b', 'stroke-width': 5 }, m);
+        if (k.text) { const t = svgEl('text', { x: k.side === 'l' ? -24 : 24, y: 8 + (k.dy || 0), 'text-anchor': k.side === 'l' ? 'end' : 'start', 'font-size': 26, fill: '#1d2f86', 'font-family': 'Hand, "Segoe Script", cursive', 'paint-order': 'stroke', stroke: 'rgba(240,226,180,.6)', 'stroke-width': 3 }, m); t.textContent = k.text; }
       });
       apply();
     }
