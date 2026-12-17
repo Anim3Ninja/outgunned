@@ -1,0 +1,78 @@
+/* The Cabin (cabin.html): a second desk for the next part of the game. Layers on top of style.css / extras.css. */
+html[data-page="cabin"] .stage[data-scene="photo"] { background: #0b0907; }
+
+/* ---------- the room: painting with a hole at the porthole, sea behind it ---------- */
+.cab-img { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; object-fit: fill; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.cab-off { z-index: 3; }
+.cab-on { z-index: 4; opacity: 1; transition: opacity 1s ease; }
+body.lamp-off .cab-on { opacity: 0; }
+
+/* the porthole disc: centre (869, 193) in stage units, a little larger than the hole so the brass rim covers the edge */
+.cab-sea, .cab-glass { position: absolute; left: 774px; top: 98px; width: 190px; height: 190px; border-radius: 50%; overflow: hidden; pointer-events: none; }
+.cab-sea { z-index: 1; background: #05090c; }
+.cab-sea img { position: absolute; left: -12px; top: -12px; width: 214px; height: 214px; max-width: none; transform-origin: 50% 40%; animation: seaBob 16s ease-in-out infinite alternate; }
+.cab-sea::after { content: ''; position: absolute; inset: 0; border-radius: 50%;
+  background: linear-gradient(140deg, rgba(255,255,255,.16) 0, rgba(255,255,255,0) 34%), radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 62%, rgba(0,0,0,.5) 100%); }
+@keyframes seaBob { from { transform: scale(1.05) translate(-2px, 1px) rotate(-.5deg); } to { transform: scale(1.09) translate(3px, -2px) rotate(.6deg); } }
+/* lamp on: the glass only mirrors the room */
+.cab-glass { z-index: 2; opacity: 1; transition: opacity 1s ease;
+  background:
+    radial-gradient(circle at 24% 74%, rgba(255,196,120,.38) 0, rgba(255,190,110,.10) 15%, rgba(255,190,110,0) 32%),
+    linear-gradient(150deg, rgba(150,180,190,.20) 0, rgba(20,38,44,0) 38%),
+    radial-gradient(circle at 50% 46%, #102129 0, #0a161c 60%, #060d11 100%); }
+body.lamp-off .cab-glass { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .cab-sea img { animation: none; transform: scale(1.06); } .cab-on, .cab-glass { transition: none; } }
+
+/* dust in the lamplight */
+html[data-page="cabin"] .stage[data-scene="photo"] .dust.photo-only { display: block; left: 640px; top: 250px; width: 250px; height: 210px; z-index: 5; transition: opacity 1s ease; }
+body.lamp-off .dust.photo-only { opacity: 0; }
+
+/* ---------- hotspots ---------- */
+html[data-page="cabin"] .stage[data-scene="photo"] .novel-layer { z-index: 6; }
+html[data-page="cabin"] .stage[data-scene="photo"] .o-cab2 { display: block; left: 0; top: 0; width: 1600px; height: 900px; z-index: 6; pointer-events: none; }
+html[data-page="cabin"] .o-cab2 .drawer { left: auto; }
+.novel.cab { transition: background .2s, box-shadow .2s; }
+.novel.cab:hover, .novel.cab:focus-visible { background: rgba(255,214,130,.14); box-shadow: inset 0 0 0 1px rgba(255,226,160,.5), 0 0 16px rgba(255,214,130,.35); }
+#cabBlanket:hover, #cabBlanket:focus-visible { box-shadow: none; }
+.novel.cab .nvlabel { z-index: 8; }
+/* pinned portraits drawn on the two cork boards */
+.pinwall { position: absolute; inset: 6px 7px; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 3px 4px; justify-content: center; pointer-events: none; }
+.pinwall img { display: block; object-fit: cover; box-shadow: 0 1px 3px rgba(0,0,0,.6); border: 2px solid #f1e8cd; background: #f1e8cd; }
+.pinwall.small img { width: 27px; height: 33px; }
+.pinwall.big img { width: 38px; height: 46px; }
+.pinwall img:nth-child(3n+1) { transform: rotate(-4deg); } .pinwall img:nth-child(3n+2) { transform: rotate(3deg); } .pinwall img:nth-child(3n) { transform: rotate(-1deg); }
+
+/* ---------- the cork board card ---------- */
+.cork-card { width: min(760px, 96vw); max-height: 88vh; overflow: auto; padding: 22px 24px 26px; border: 10px solid #5a3b17; border-radius: 6px; box-shadow: var(--shadow), inset 0 0 26px rgba(40,20,5,.55);
+  background: radial-gradient(circle at 20% 15%, rgba(255,220,160,.18), transparent 55%), #b98a52; background-image: var(--noise), radial-gradient(circle at 20% 15%, rgba(255,220,160,.18), transparent 55%); background-blend-mode: multiply, normal; }
+.cork-card h2 { margin: 0 0 2px; font-family: var(--disp); text-transform: uppercase; letter-spacing: .14em; font-size: 20px; color: #2a170c; padding-right: 34px; }
+.cork-sub { margin: 0 0 16px; font-family: var(--type); font-size: 13px; color: #3c2610; }
+.cork-grid { display: flex; flex-wrap: wrap; gap: 22px 18px; justify-content: center; }
+.pin { position: relative; width: 138px; margin: 0; padding: 8px 8px 7px; background: #f3ead2; box-shadow: 0 5px 9px rgba(0,0,0,.5); border: 0; cursor: pointer; text-align: center; font-family: var(--type); color: var(--ink); transition: transform .18s, box-shadow .18s; }
+.pin::before { content: ''; position: absolute; left: 50%; top: -7px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff8b7a, #a3231a 60%, #5b0f0a); box-shadow: 0 3px 4px rgba(0,0,0,.55); }
+.pin:nth-child(3n+1) { transform: rotate(-2.2deg); } .pin:nth-child(3n+2) { transform: rotate(1.8deg); } .pin:nth-child(3n) { transform: rotate(-.8deg); }
+.pin:hover, .pin:focus-visible { transform: rotate(0) translateY(-5px) scale(1.04); box-shadow: 0 12px 16px rgba(0,0,0,.5); outline: none; }
+.pin img { display: block; width: 122px; height: 146px; object-fit: cover; background: #cdbf9b; filter: sepia(.22) saturate(.9); }
+.pin b { display: block; margin-top: 6px; font-size: 13px; font-weight: 400; line-height: 1.15; }
+.pin small { display: block; margin-top: 2px; font-size: 10.5px; letter-spacing: .06em; color: var(--ink-soft); text-transform: uppercase; }
+.cork-empty { font-family: var(--type); color: #3c2610; }
+
+/* ---------- NPC portfolio ---------- */
+.portfolio-card { width: min(720px, 96vw); max-height: 88vh; overflow: auto; background: linear-gradient(170deg, #d6b676, #bf9a55); border: 2px solid #5a3b17; border-radius: 6px; box-shadow: var(--shadow); padding: 22px 24px 24px; }
+.pf-in { display: flex; gap: 22px; align-items: flex-start; }
+.pf-photo { position: relative; flex: 0 0 240px; margin: 0; padding: 9px 9px 12px; background: #f3ead2; box-shadow: 0 6px 12px rgba(0,0,0,.45); transform: rotate(-1.5deg); }
+.pf-photo img { display: block; width: 100%; height: auto; filter: sepia(.2) saturate(.9); }
+.pf-text { flex: 1; min-width: 0; font-family: var(--type); color: #1d1710; }
+.pf-tab { margin: 0 0 4px; font-size: 11px; letter-spacing: .3em; color: var(--red); }
+.pf-text h2 { margin: 0 0 4px; font-family: var(--disp); font-size: 24px; letter-spacing: .04em; line-height: 1.1; }
+.pf-role { margin: 0 0 12px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: #4a3820; }
+.pf-blurb { margin: 0 0 12px; font-size: 15px; line-height: 1.55; }
+.pf-notes { margin: 0 0 12px; padding-left: 20px; font-family: 'Hand', cursive; font-size: 22px; line-height: 1.15; color: #1b2a5c; }
+.pf-photos { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.pf-photos figure { margin: 0; width: 104px; padding: 5px 5px 6px; background: #f3ead2; box-shadow: 0 3px 6px rgba(0,0,0,.4); cursor: pointer; font-size: 10.5px; text-align: center; transform: rotate(1.4deg); }
+.pf-photos figure:nth-child(2n) { transform: rotate(-1.6deg); }
+.pf-photos img { display: block; width: 100%; height: 96px; object-fit: cover; }
+@media (max-width: 640px) { .pf-in { flex-direction: column; align-items: center; } .pf-photo { flex-basis: auto; width: 200px; } }
+
+/* the close buttons sit inside these two cards, which clip anything that hangs outside */
+.cork-card > .x, .portfolio-card > .x { top: 6px; right: 6px; }

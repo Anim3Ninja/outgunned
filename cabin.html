@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en" data-page="cabin">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Cabin — Outgunned Adventure</title>
+  <meta name="description" content="Your cabin, your files and your belongings for our Outgunned Adventure game.">
+  <link rel="preload" href="assets/fonts/special-elite-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/style.css?v=5">
+  <link rel="stylesheet" href="css/extras.css?v=6">
+  <link rel="stylesheet" href="css/telegram.css?v=1">
+  <link rel="stylesheet" href="css/cabin.css?v=1">
+</head>
+<body>
+<div id="viewport">
+  <div id="stage" class="stage" data-mode="wide" data-scene="photo">
+
+    <!-- THE ROOM: the sea shows through a hole cut in the painting at the porthole -->
+    <div class="cab-sea" id="cabSea" aria-hidden="true"><img id="cabSeaImg" alt="" decoding="async"></div>
+    <div class="cab-glass" id="cabGlass" aria-hidden="true"></div>
+    <img class="cab-img cab-off" src="assets/cabin/cabin-lamp-off.webp" alt="" decoding="async" draggable="false" aria-hidden="true">
+    <img class="cab-img cab-on" src="assets/cabin/cabin-lamp-on.webp" alt="A cramped two-berth cabin, seen from the doorway, lit by a small oil lamp" decoding="async" draggable="false">
+    <div class="dust photo-only" id="dust2" aria-hidden="true"></div>
+
+    <!-- the writing desk's two locked drawers: the Director's files (same keypad and files as the Office cabinet) -->
+    <div class="obj o-cab2">
+      <button class="drawer" data-i="0" style="left:682px;top:441px;width:138px;height:38px" aria-label="Locked desk drawer: Director’s files"><span class="dlabel">Locked</span></button>
+      <button class="drawer" data-i="1" style="left:822px;top:441px;width:130px;height:38px" aria-label="Locked desk drawer: Director’s files"><span class="dlabel">Locked</span></button>
+    </div>
+
+    <!-- clickable parts of the cabin -->
+    <div class="novel-layer">
+      <button class="novel cab" id="cabBlanket" style="left:140px;top:66px;width:300px;height:392px;clip-path:polygon(1px 3px,111px 25px,281px 125px,293px 164px,224px 250px,147px 317px,111px 384px,66px 369px,75px 279px,32px 183px,1px 140px)" aria-label="The kicked-down blanket"></button>
+      <button class="novel cab" id="cabPillow" style="left:368px;top:402px;width:244px;height:57px" aria-label="The pillow on the neat bunk"></button>
+      <button class="novel cab" id="cabBoardL" style="left:338px;top:53px;width:144px;height:132px" aria-label="Cork board: the party"><span class="pinwall" id="wallL"></span><span class="nvlabel">The Party</span></button>
+      <button class="novel cab" id="cabBoardR" style="left:500px;top:53px;width:136px;height:132px" aria-label="Cork board: people you have met"><span class="pinwall" id="wallR"></span><span class="nvlabel">People You Have Met</span></button>
+      <button class="novel cab" id="cabLamp" style="left:700px;top:288px;width:70px;height:134px" aria-label="Oil lamp: switch the light on or off"><span class="nvlabel">Lamp</span></button>
+      <button class="novel cab" id="nvTelegram" style="left:776px;top:399px;width:176px;height:38px" aria-label="A telegram form: send a private message to the Director"><span class="nvlabel">Send a telegram</span></button>
+      <button class="novel cab" id="nvDoor" style="left:981px;top:407px;width:227px;height:258px" aria-label="The steamer trunk"
+        data-title="The Steamer Trunk" data-sub="A battered trunk with brass corners and a stiff brass lock. The Director will give you a number when the time comes."
+        data-turning="WORKING THE LOCK…" data-ok="THE LOCK CLICKS OPEN" data-fail="THE LOCK WON’T GIVE" data-jam="STUCK. WAIT A MOMENT"><span class="nvlabel">Steamer Trunk</span></button>
+      <button class="novel cab" id="cabDrawerA" data-pair="0" style="left:196px;top:703px;width:192px;height:197px" aria-label="Open the drawer: Letters and Telegrams, Maps and Plans"><span class="nvlabel">Letters &amp; Maps</span></button>
+      <button class="novel cab" id="cabDrawerB" data-pair="1" style="left:402px;top:622px;width:148px;height:191px" aria-label="Open the drawer: Newspapers and Clippings, Official Documents"><span class="nvlabel">Papers &amp; Documents</span></button>
+      <button class="novel cab" id="cabDrawerC" data-pair="2" style="left:531px;top:555px;width:96px;height:100px" aria-label="Open the drawer: Props and Visual Aids, Player Aids"><span class="nvlabel">Props &amp; Aids</span></button>
+      <button class="novel cab" id="cabCoat" style="left:1226px;top:28px;width:140px;height:425px" aria-label="Coat and hat on the hook: check the pockets"></button>
+      <button class="novel cab" id="cabTowel" style="left:1396px;top:170px;width:110px;height:245px" aria-label="The towel"></button>
+      <button class="novel cab" id="cabTap" style="left:1364px;top:378px;width:66px;height:60px" aria-label="The tap"></button>
+      <button class="novel cab" id="cabBasin" style="left:1268px;top:445px;width:210px;height:105px" aria-label="The wash basin"></button>
+    </div>
+  </div>
+</div>
+
+<!-- The shared scripts (js/app.js, js/extras.js) were written for the Case Office and expect its objects to exist.
+     The cabin does not use them, so they are parked here, hidden and inert. Do not delete. -->
+<div hidden aria-hidden="true" id="officeStubs">
+  <button id="letterBtn"></button><button id="newsBtn"></button><button id="nvLamp"></button><div id="lampdim"></div>
+  <button id="nvBottles"></button><button id="nvArtS"></button><button id="nvArtL"></button><button id="nvPhone"></button>
+  <button id="nvPipe"></button><button id="nvHour"></button><button id="nvPaper"></button><button id="nvKnock"></button>
+  <button id="nvBasketRim"></button><button id="nvBasketBody"></button><button id="nvCoat1"></button><button id="nvCoat2"></button>
+  <button id="cabGreen"></button><button id="castBook"></button>
+  <button class="novel cal" id="nvCal"><span class="cal-sheet"><span class="cal-month"></span><b class="cal-day"></b><span class="cal-dow"></span><i class="cal-note"></i></span></button>
+  <span class="env"></span><button id="stackBtn"></button><span id="stack"></span><span id="books"></span>
+  <span id="plateTitle"></span><span id="plateYear"></span>
+</div>
+
+<div class="fx grain" aria-hidden="true"></div>
+<div class="fx vignette" aria-hidden="true"></div>
+
+<div class="toolbar">
+  <button id="soundBtn" class="sound" aria-pressed="false" aria-label="Typewriter sound off" title="Typewriter sound">♪ <span>sound off</span></button>
+  <button id="musicBtn" class="sound" aria-pressed="false" aria-label="Background music off" title="Background music" hidden>♫ <span>music off</span></button>
+  <button id="playlistBtn" class="sound" aria-expanded="false" aria-controls="playlistPanel" title="Listen to the game playlist on Spotify">♫ <span>playlist</span></button>
+  <button id="notesBtn" class="sound" aria-label="Open your notebook" title="Your private notebook (kept on this device)">✎ <span>notebook</span></button>
+  <button id="dicePen" class="sound" aria-label="Roll the dice" title="Roll the dice">⚅ <span>dice</span></button>
+  <a id="alchemyBtn" class="sound" href="https://app.alchemyrpg.com/game/6b08595ac8fe2bd3aaf446de/play" target="_blank" rel="noopener noreferrer" title="Open the game table on Alchemy RPG (sign-in to Alchemy needed)">⚔ <span>play on Alchemy</span></a>
+  <a id="creditsBtn" class="sound" href="credits.html" title="Sources and credits">© <span>credits</span></a>
+</div>
+<div class="pl-panel" id="playlistPanel" role="region" aria-label="Game playlist on Spotify" hidden>
+  <div class="pl-head"><span>The Last Bequest: playlist</span><button class="pl-x" type="button" aria-label="Hide the playlist">×</button></div>
+  <iframe title="Spotify playlist: The Last Bequest" data-src="https://open.spotify.com/embed/playlist/1xOEfbfpsFHmurhLKmPiAm?utm_source=generator&amp;theme=0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+  <p class="pl-note">Sign in to Spotify in this browser to hear full tracks; otherwise you get 30-second previews. Track titles may spoil the story, so peek only if you dare.</p>
+</div>
+<audio id="bgMusic" src="assets/audio/pathfinder.mp3" loop preload="none"></audio>
+<p class="hint" id="hint" data-rot="1">Click the lamp, the trunk, the drawers and the cork boards.</p>
+
+<div id="float" hidden></div>
+
+<noscript><p style="position:fixed;inset:0;display:grid;place-items:center;color:#eee;background:#222;padding:2rem;text-align:center">This page needs JavaScript to open the cabin.</p></noscript>
+<script src="js/app.js?v=6"></script>
+<script src="js/extras.js?v=6"></script>
+<script src="js/telegram.js?v=1"></script>
+<script src="js/playlist.js?v=1"></script>
+<script src="js/cabin.js?v=1"></script>
+</body>
+</html>

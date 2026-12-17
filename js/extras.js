@@ -394,7 +394,8 @@
     lockDoor();
     let code = '', fails = 0;
     const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'CLEAR', '0', 'ENTER'].map((k) => `<button type="button" data-k="${k}" class="${k.length > 1 ? 'fn' : ''}" aria-label="${k.length > 1 ? k.toLowerCase() : 'digit ' + k}">${k}</button>`).join('');
-    const card = el('div', 'card door-card', `<button class="x" aria-label="Close the door">×</button><span class="kp-stamp">LOCKED</span><h2>The Strong Room</h2><p class="dsub">A heavy door, a brass wheel and a keypad. The Director will give you a number when the time comes.</p><ul class="door-open"></ul><div class="kp-window" aria-live="polite"><span></span><span></span><span></span><span></span><span></span><span></span></div><p class="kp-msg" role="status">&nbsp;</p><div class="kp-keys">${keys}</div>`);
+    const DD = ($('#nvDoor') && $('#nvDoor').dataset) || {}, DT = (k, d) => DD[k] || d; /* the cabin's trunk reuses this keypad with its own words (data-* on #nvDoor) */
+    const card = el('div', 'card door-card', `<button class="x" aria-label="Close the door">×</button><span class="kp-stamp">LOCKED</span><h2>${esc(DT('title', 'The Strong Room'))}</h2><p class="dsub">${esc(DT('sub', 'A heavy door, a brass wheel and a keypad. The Director will give you a number when the time comes.'))}</p><ul class="door-open"></ul><div class="kp-window" aria-live="polite"><span></span><span></span><span></span><span></span><span></span><span></span></div><p class="kp-msg" role="status">&nbsp;</p><div class="kp-keys">${keys}</div>`);
     const win = $$('.kp-window span', card), msg = $('.kp-msg', card), list = $('.door-open', card);
     const paint = () => win.forEach((w, i) => { w.textContent = code[i] ? '•' : ''; });
     const say = (t, cls) => { msg.textContent = t || ' '; msg.className = 'kp-msg' + (cls ? ' ' + cls : ''); };
@@ -405,15 +406,15 @@
     };
     async function submit() {
       if (doorBusy || code.length < 3) return;
-      doorBusy = true; say('TURNING THE WHEEL…');
+      doorBusy = true; say(DT('turning', 'TURNING THE WHEEL…'));
       let r = false; try { r = await tryDoorCode(code); } catch { r = 'error'; }
       if (r && r !== 'nosecure' && r !== 'error') {
-        say('THE LOCK TURNS', 'good'); paintList(); code = ''; paint(); tick(true);
+        say(DT('ok', 'THE LOCK TURNS'), 'good'); paintList(); code = ''; paint(); tick(true);
         setTimeout(() => { doorBusy = false; openDrawer(0, $('#nvDoor'), r.drawers); say(''); }, reduced ? 100 : 700); return;
       }
       if (r === 'nosecure') say('NEEDS A SECURE (https) PAGE', 'bad');
       else if (r === 'error') say('COULD NOT READ THE FILES', 'bad');
-      else { fails++; say(fails >= 3 ? 'JAMMED. WAIT A MOMENT' : 'THE WHEEL WON’T TURN', 'bad'); card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); }
+      else { fails++; say(fails >= 3 ? DT('jam', 'JAMMED. WAIT A MOMENT') : DT('fail', 'THE WHEEL WON’T TURN'), 'bad'); card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); }
       code = ''; paint();
       setTimeout(() => { doorBusy = false; say(''); }, fails >= 3 ? 3000 : 900);
     }

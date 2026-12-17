@@ -1,0 +1,35 @@
+{
+  "_help": "The cabin's right-hand cork board: the NPCs the party has met so far. Add an entry when the party meets someone (and delete one if you pinned it too soon). Each: {\"name\",\"role\",\"portrait\",\"blurb\"}, optional \"notes\": [\"short lines of what the party knows\"], optional \"photos\": [{\"src\",\"title\"}]. Portraits can be any image in assets/, e.g. assets/casefiles/whoswho/<name>.jpg. Keep it player-safe: anything here is visible to the whole table.",
+  "npcs": [
+    {
+      "name": "Sir Reginald Harcourt",
+      "role": "Financier and patron of the expedition",
+      "portrait": "assets/casefiles/whoswho/harcourt.jpg",
+      "blurb": "A wealthy British financier who is sponsoring and financing a private expedition to recover an antiquity long believed lost. Urbane, easy and well informed. He gathered the party for dinner at the Ritz Hotel in Cairo on 18 October 1934."
+    },
+    {
+      "name": "Miss Eleanor Marsh",
+      "role": "Sir Reginald’s private secretary",
+      "portrait": "assets/casefiles/whoswho/marsh.jpg",
+      "blurb": "Wrote the invitation letters to the expedition candidates and held the afternoon interviews at the Ritz. She waits by the door with a notebook at the dinner that evening."
+    },
+    {
+      "name": "Miss Penelope Fairchild",
+      "role": "Known as Penny",
+      "portrait": "assets/casefiles/whoswho/penny.jpg",
+      "blurb": "Arrived on Sir Reginald’s arm at the dinner at the Ritz Hotel, there to enjoy the evening."
+    },
+    {
+      "name": "Dr Ulrich Vogel",
+      "role": "German; on the party’s Who’s Who list",
+      "portrait": "assets/casefiles/whoswho/vogel.jpg",
+      "blurb": "His part in events is still to be learned."
+    },
+    {
+      "name": "Mahmoud the Reis",
+      "role": "Captain of the river steamer",
+      "portrait": "assets/casefiles/whoswho/mahmoud.jpg",
+      "blurb": "Reis (captain) of the small two-deck river steamer hired through Sir Reginald’s office. A grave, dry man in a faded blue gown and white turban, with perfect manners and a poor opinion of whatever lies upriver."
+    }
+  ]
+}

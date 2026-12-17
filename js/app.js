@@ -386,7 +386,7 @@
   let fileCard = null, coverOpen = false, pageToken = 0;
   const TABS = [['backstory', 'Backstory'], ['assessment', 'Recruitment Assessment'], ['photos', 'Photographs'], ['docs', 'Documents'], ['sheet', 'Character Sheet']];
 
-  function openDossier() {
+  function openDossier(fromEl) {
     const card = el('div', 'card file-card');
     card.innerHTML = `<button class="x" aria-label="Close the file">×</button>
       <div class="file-in">
@@ -402,7 +402,7 @@
     $('.close-cover', card).addEventListener('click', () => setCover(false));
     const stack = $('#stack'); stack.classList.add('lifted');
     const v = openView({
-      from: $(stage.dataset.scene === 'photo' ? '#stack .flat-folder' : '#stack .f0'), card, rot: -3, key: 'dossier',
+      from: fromEl || $(stage.dataset.scene === 'photo' ? '#stack .flat-folder' : '#stack .f0'), card, rot: -3, key: 'dossier',
       onClose: () => { renderStack(); stack.classList.remove('lifted'); prev.remove(); next.remove(); fileCard = null; },
     });
     v.wrap.append(prev, next);
@@ -569,6 +569,7 @@
   }
   function stopRinging() { ringing = false; ringTimers.forEach(clearTimeout); ringTimers = []; phone.classList.remove('ringing'); }
   function startRinging() {
+    if (document.documentElement.dataset.page === 'cabin') return; /* no telephone in the cabin */
     if (document.hidden || document.body.classList.contains('viewing') || ringing) return;
     ringing = true; phone.classList.add('ringing');
     for (let i = 0; i < 3; i++) ringTimers.push(setTimeout(ringBell, i * 2600));
@@ -654,7 +655,7 @@
 
   // the line at the top changes now and then
   (() => {
-    const hint = $('#hint'); if (!hint) return;
+    const hint = $('#hint'); if (!hint || document.documentElement.dataset.page === 'cabin') return; /* the cabin has its own lines (js/cabin.js) */
     const LINES = ['PLEASE DO NOT DISTURB THE PAPER BALLS', 'THE TELEPHONE IS SAID TO RING FOR THE RIGHT CALLER', 'WEATHER: FINE AT CAIRO. ELSEWHERE, UNCERTAIN.', 'HAVE YOU TRIED THE LAMP?', 'SPOTTED: A PIPE, SUSPICIOUSLY WARM', 'TEA STOCKS HOLD STEADY. NERVES DO NOT.', 'THE DRAWERS ARE NOT ALL FOR YOU', 'LOCAL MAN FINDS DESK; DESK FINDS HIM', 'AIRSHIPS A PASSING FANCY, SAYS MAN IN AIRSHIP', 'NEED TO ROLL? THE PENS KNOW THE ODDS', 'THE LEDGER ON THE SHELF WANTS YOUR NAME', 'THE STRONG ROOM OPENS FOR THE RIGHT NUMBER', 'THE BASKET IS NOT AS EMPTY AS IT LOOKS', 'SOMEONE HAS LEFT THEIR COAT. AGAIN.'];
     let i = 0;
     setInterval(() => {
@@ -741,6 +742,7 @@
   const CO = window.CaseOffice = Object.assign(window.CaseOffice || {}, {
     $, $$, el, esc, pick, pt, tick, toast, actx, fetchText, openView, closeTop, openDrawer, lightbox, stageXY, reduced,
     soundOn: () => soundOn, chars: () => chars, stage,
+    openDossierFor: (i, from) => { if (!chars.length) return; if (i != null && i >= 0 && i < chars.length) cur = i; openDossier(from); },
   });
   CO.ready = Promise.all([
     fetch('data/site.json', { cache: 'no-cache' }).then((r) => r.json()).catch(() => ({})),
