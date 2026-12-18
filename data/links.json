@@ -2,6 +2,14 @@
   "_help": "Links shown at the foot of the front page: label, desc (a sentence or a list of short paragraphs) and url. An entry with an empty url is hidden.",
   "links": [
     {
+      "label": "Join on Discord",
+      "url": "",
+      "desc": [
+        "Where we meet for the game itself. Our sessions are voiced in The Saloon Car, with chat channels for planning, telegrams, maps and your own private character channel.",
+        "Between sessions it is the place for questions, scheduling and in-character letters."
+      ]
+    },
+    {
       "label": "Play on Alchemy",
       "url": "https://app.alchemyrpg.com/game/6b08595ac8fe2bd3aaf446de/play",
       "desc": [
