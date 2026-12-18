@@ -32,6 +32,7 @@ to publish whichever desk image you use.
 | Next session date (hourglass) | `data/session.json`: `next` as `YYYY-MM-DDTHH:MM`, optional `note`. Blank hides it |
 | Case files (green cabinets) | `data/casefiles.json`: tabs of items, same format as handouts. Files in `assets/casefiles/` |
 | Strong Room door (act-by-act handouts) | Encrypted bundles in `data/door.json` and `assets/door/`, each opened by its own number. Ask Claude to build or replace them |
+| Links on the front page (Alchemy, Archivist) | `data/links.json` (`label`, `url`; an empty `url` hides the link) |
 | Act buttons on the front page | `data/acts.json` (`open`, `title`, `href` per act). Styling in `css/splash.css`, behaviour in `js/splash.js` |
 | Spotify playlist (toolbar ♫ button) | the playlist id is in `office.html` and `cabin.html` (`data-src` of the iframe inside `#playlistPanel`). The playlist must be public on Spotify. `js/playlist.js` and the `.pl-panel` rules in `css/extras.css` |
 

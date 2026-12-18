@@ -1,0 +1,22 @@
+{
+  "_help": "Links shown at the foot of the front page: label, desc (a sentence or a list of short paragraphs) and url. An entry with an empty url is hidden.",
+  "links": [
+    {
+      "label": "Play on Alchemy",
+      "url": "https://app.alchemyrpg.com/game/6b08595ac8fe2bd3aaf446de/play",
+      "desc": [
+        "The virtual tabletop where the game is played. Don't expect a grid and miniatures: our game is mostly theatre of the mind, played out in conversation, with Alchemy supplying the scene art, handouts, dice rolls and your character sheet.",
+        "When a map would help, the Director can put one up. Open it when the game starts."
+      ]
+    },
+    {
+      "label": "Join on Archivist",
+      "url": "https://app.myarchivist.ai/invite/join_cmxqqlkrl000007jmy6z5cftz_c9e108f2547be7e1b4865c69cfeda0d75d68fe65d3244d1fb56f74ebb0e1d8bd",
+      "desc": [
+        "The campaign journal: characters, places, factions and a recap of every session, so you can catch up between games.",
+        "Archivist uses AI. The voice chat during our sessions is recorded and transcribed, and the AI turns that transcript into session summaries and notes. AI summaries can contain mistakes, so the Director's word is final.",
+        "Anything you would rather not have recorded, or any concern about it, just tell the Director."
+      ]
+    }
+  ]
+}

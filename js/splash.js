@@ -22,6 +22,14 @@
     wire();
   }).catch(function () { /* keep the built-in markup */ });
 
+  // Outside links (Alchemy, Archivist) come from data/links.json; an entry with an empty url is not shown.
+  var lbox = document.getElementById('links');
+  if (lbox) fetch('data/links.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+    if (!d || !Array.isArray(d.links)) return;
+    var items = d.links.filter(function (l) { return l && l.url && l.label; });
+    lbox.innerHTML = items.map(function (l) { return '<a href="' + esc(l.url) + '" target="_blank" rel="noopener"><span class="lt">' + esc(l.label) + ' <span aria-hidden="true">\u2197</span></span>' + [].concat(l.desc || []).map(function (t) { return '<span class="ld">' + esc(t) + '</span>'; }).join('') + '</a>'; }).join('');
+  }).catch(function () {});
+
   // overarching background: one of these is picked at random each visit; whichever file exists is used (none = blurred office)
   var pics = [['bg-a', 'assets/scene/splash-bg.jpg'], ['bg-b', 'assets/scene/splash-bg-b.jpg']];
   (function pick(list) {
