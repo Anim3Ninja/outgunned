@@ -21,4 +21,35 @@
     }).join('');
     wire();
   }).catch(function () { /* keep the built-in markup */ });
+
+  // overarching background: one of these is picked at random each visit; whichever file exists is used (none = blurred office)
+  var pics = [['bg-a', 'assets/scene/splash-bg.jpg'], ['bg-b', 'assets/scene/splash-bg-b.jpg']];
+  (function pick(list) {
+    if (!list.length) return;
+    var i = Math.floor(Math.random() * list.length), p = list[i], img = new Image();
+    img.onload = function () { document.documentElement.classList.add('has-bg', p[0]); };
+    img.onerror = function () { list.splice(i, 1); pick(list); };
+    img.src = p[1];
+  })(pics.slice());
+  var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (still) return;
+  // a lantern glow that follows the pointer
+  var glow = document.getElementById('glow');
+  window.addEventListener('pointermove', function (e) { glow.style.setProperty('--gx', e.clientX + 'px'); glow.style.setProperty('--gy', e.clientY + 'px'); }, { passive: true });
+  // drifting dust in the light
+  var cv = document.getElementById('dust'), cx = cv.getContext('2d'), W = 0, H = 0, P = [], dpr = Math.min(window.devicePixelRatio || 1, 2);
+  function size() { W = cv.width = Math.floor(innerWidth * dpr); H = cv.height = Math.floor(innerHeight * dpr); }
+  function mote() { return { x: Math.random() * W, y: Math.random() * H, r: (Math.random() * 1.6 + .5) * dpr, vx: (Math.random() - .5) * .18 * dpr, vy: (-Math.random() * .22 - .04) * dpr, a: Math.random() * .5 + .15, t: Math.random() * 6.28 }; }
+  size(); for (var i = 0; i < 70; i++) P.push(mote());
+  window.addEventListener('resize', size);
+  (function tick() {
+    cx.clearRect(0, 0, W, H);
+    for (var i = 0; i < P.length; i++) {
+      var m = P[i]; m.t += .012; m.x += m.vx + Math.sin(m.t) * .15 * dpr; m.y += m.vy;
+      if (m.y < -10 || m.x < -10 || m.x > W + 10) { m.x = Math.random() * W; m.y = H + 10; }
+      var tw = .6 + .4 * Math.sin(m.t * 2.3);
+      cx.beginPath(); cx.fillStyle = 'rgba(255,214,140,' + (m.a * tw).toFixed(3) + ')'; cx.arc(m.x, m.y, m.r, 0, 6.2832); cx.fill();
+    }
+    if (!document.hidden) requestAnimationFrame(tick); else setTimeout(tick, 500);
+  })();
 })();
