@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sources and Credits — The Case Office</title>
+  <title>Sources and Credits — The Last Bequest</title>
   <link rel="stylesheet" href="css/style.css">
   <style>
     body { min-height: 100vh; padding: 28px 14px 60px; overflow: auto; }
@@ -19,10 +19,10 @@
   </style>
 </head>
 <body>
-<div style="max-width:640px;margin:0 auto"><a class="back" href="index.html">← Back to the office</a></div>
+<div style="max-width:640px;margin:0 auto"><a class="back" id="backLink" href="index.html">← Back to the acts</a></div>
 <main class="credits">
   <h1>Sources and Credits</h1>
-  <p class="sub">The Case Office · an Outgunned Adventure game table</p>
+  <p class="sub">The Last Bequest · an Outgunned Adventure game table</p>
 
   <h2>Music</h2>
   <p>“Pathfinder” by <a href="https://www.scottbuckley.com.au/" rel="noopener">Scott Buckley</a> — <a href="https://www.scottbuckley.com.au/2021/04/new-library-track-pathfinder/" rel="noopener">www.scottbuckley.com.au</a></p>
@@ -36,7 +36,12 @@
   <p>Outgunned, Outgunned Adventure and the Outgunned Core Rules are role-playing games by Two Little Mice. This site is a fan-made table aid for our game and is not an official product.</p>
 
   <h2>Typefaces</h2>
-  <p>Special Elite, IM Fell English, Caveat and Playfair Display, served from this site (originally from Google Fonts) under their open font licences.</p>
+  <p>Special Elite, IM Fell English, Caveat, Playfair Display and Alfa Slab One (the title lettering), served from this site (originally from Google Fonts) under their open font licences.</p>
 </main>
+<script>
+(function(){var r=document.referrer||"",a=document.getElementById("backLink");
+if(/cabin\.html/.test(r)){a.href="cabin.html";a.textContent="← Back to the cabin";}
+else if(/office\.html/.test(r)){a.href="office.html";a.textContent="← Back to the office";}})();
+</script>
 </body>
 </html>

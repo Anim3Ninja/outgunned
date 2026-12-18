@@ -1,0 +1,8 @@
+{
+  "_help": "Act selection on the front page. To open an act: set open to true and add its title. Leave the title out while an act is sealed, because anything in this file can be read by anyone who views the page source. Sealed acts show only a padlock.",
+  "acts": [
+    { "n": "I",   "open": true,  "title": "The Stone of the Nile", "href": "office.html" },
+    { "n": "II",  "open": false, "href": "cabin.html" },
+    { "n": "III", "open": false, "href": "" }
+  ]
+}

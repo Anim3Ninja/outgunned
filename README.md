@@ -1,4 +1,8 @@
-# The Case Office — Outgunned Adventure
+# The Last Bequest — Outgunned Adventure
+
+The front page (`index.html`) is a splash screen with one button per act. Act I leads to the office (`office.html`), Act II to the cabin (`cabin.html`). To open an act, edit `data/acts.json`: set `open` to `true` and add its `title`. Leave titles out while an act is sealed, because anything in the data files can be read from the page source.
+
+## The Case Office
 
 A 1930s office desk on screen: a newspaper holding the player's pack (notice, blank adventurer sheet, travel journal),
 the invitation letter in its envelope, a stack of character dossiers (portrait, backstory, recruitment assessment,
@@ -28,7 +32,8 @@ to publish whichever desk image you use.
 | Next session date (hourglass) | `data/session.json`: `next` as `YYYY-MM-DDTHH:MM`, optional `note`. Blank hides it |
 | Case files (green cabinets) | `data/casefiles.json`: tabs of items, same format as handouts. Files in `assets/casefiles/` |
 | Strong Room door (act-by-act handouts) | Encrypted bundles in `data/door.json` and `assets/door/`, each opened by its own number. Ask Claude to build or replace them |
-| Spotify playlist (toolbar ♫ button) | the playlist id is in `index.html` (`data-src` of the iframe inside `#playlistPanel`). The playlist must be public on Spotify. `js/playlist.js` and the `.pl-panel` rules in `css/extras.css` |
+| Act buttons on the front page | `data/acts.json` (`open`, `title`, `href` per act). Styling in `css/splash.css`, behaviour in `js/splash.js` |
+| Spotify playlist (toolbar ♫ button) | the playlist id is in `office.html` and `cabin.html` (`data-src` of the iframe inside `#playlistPanel`). The playlist must be public on Spotify. `js/playlist.js` and the `.pl-panel` rules in `css/extras.css` |
 
 ## Things to find
 The dice (the pens on the desk), the casting book (red ledger on the shelf), the case files, the strong room door and the notebook
@@ -36,7 +41,7 @@ The dice (the pens on the desk), the casting book (red ledger on the shelf), the
 
 ## Preview locally
     python -m http.server 8000
-then open http://localhost:8000 (opening index.html directly will not load the data files).
+then open http://localhost:8000 (opening a page directly will not load the data files).
 
 ## Publish on GitHub Pages
 Repo → Settings → Pages → Deploy from a branch → `main` / `(root)`.
