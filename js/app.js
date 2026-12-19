@@ -428,6 +428,7 @@
         <p class="no">FILE No. ${num} · ${esc(site.year || '')}</p>
         <h2>${esc(c.name)}</h2>
         <p class="role">${esc(c.role || 'Role to be assigned')}</p>
+        ${c.tagline ? `<p class="tagline">“${esc(c.tagline)}”</p>` : ''}
         <p class="blurb${c.blurb ? '' : ' blank'}">${esc(c.blurb || '[ Description to be filed. ]')}</p>
       </div>
       <div class="cover-stamp">CONFIDENTIAL</div>

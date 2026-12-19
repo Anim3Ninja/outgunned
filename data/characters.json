@@ -4,7 +4,7 @@
       "slug": "arthur-blackwood",
       "name": "Arthur Blackwood",
       "role": "Expedition Investigator",
-      "tagline": "",
+      "tagline": "Notices what doesn’t add up",
       "portrait": "assets/characters/arthur-blackwood/portrait.jpg",
       "photos": [
         {
@@ -33,7 +33,7 @@
       "slug": "jacques-moreau",
       "name": "Captain Jacques Moreau",
       "role": "Maritime Transport and Logistics",
-      "tagline": "",
+      "tagline": "Every harbour owes him a favour",
       "portrait": "assets/characters/jacques-moreau/portrait.jpg",
       "photos": [
         {
@@ -66,7 +66,7 @@
       "slug": "edward-pembroke",
       "name": "Edward Pembroke",
       "role": "Egyptologist and Academic Adviser",
-      "tagline": "",
+      "tagline": "Knows the dead better than the living",
       "portrait": "assets/characters/edward-pembroke/portrait.jpg",
       "photos": [
         {
@@ -91,7 +91,7 @@
       "slug": "evie-sullivan",
       "name": "Evelyn “Evie” Sullivan",
       "role": "Expedition Correspondent and Researcher",
-      "tagline": "",
+      "tagline": "Gets the story, whatever it costs",
       "portrait": "assets/characters/evie-sullivan/portrait.jpg",
       "photos": [
         {
@@ -124,7 +124,7 @@
       "slug": "jo-mercer",
       "name": "Josephine “Jo” Mercer",
       "role": "Motor Transport and Mechanical Support",
-      "tagline": "",
+      "tagline": "Talks to her truck, and it listens",
       "portrait": "assets/characters/jo-mercer/portrait.jpg",
       "photos": [
         {
@@ -153,7 +153,7 @@
       "slug": "charles-hargreaves",
       "name": "Major Charles Edmund Hargreaves",
       "role": "Expedition Security and Field Command",
-      "tagline": "",
+      "tagline": "Retired, but never off duty",
       "portrait": "assets/characters/charles-hargreaves/portrait.jpg",
       "photos": [
         {
@@ -182,7 +182,7 @@
       "slug": "margaret-ashford",
       "name": "Margaret Ashford",
       "role": "Security and Intelligence Adviser",
-      "tagline": "",
+      "tagline": "People tell her more than they meant to",
       "portrait": "assets/characters/margaret-ashford/portrait.jpg",
       "photos": [
         {
@@ -211,7 +211,7 @@
       "slug": "shenanigans-olier",
       "name": "Shenanigans O’Lier",
       "role": "Expedition Guide and Field Scout",
-      "tagline": "",
+      "tagline": "Amused just when you start to worry",
       "portrait": "assets/characters/shenanigans-olier/portrait.jpg",
       "photos": [
         {
@@ -240,7 +240,7 @@
       "slug": "sophie-whitfield",
       "name": "Sophie Whitfield",
       "role": "Manuscript and Inscriptions Specialist",
-      "tagline": "",
+      "tagline": "Reads what time tried to erase",
       "portrait": "assets/characters/sophie-whitfield/portrait.jpg",
       "photos": [
         {
@@ -264,7 +264,7 @@
       "slug": "walter-pritchard",
       "name": "Walter Pritchard",
       "role": "Expedition Pilot and Aerial Reconnaissance",
-      "tagline": "",
+      "tagline": "Keep looking up!",
       "portrait": "assets/characters/walter-pritchard/portrait.jpg",
       "photos": [
         {
@@ -293,7 +293,7 @@
       "slug": "isobel-macrae",
       "name": "Dr. Isobel MacRae",
       "role": "Expedition Physician",
-      "tagline": "",
+      "tagline": "Sit down before you fall down.",
       "portrait": "assets/characters/isobel-macrae/portrait.jpg",
       "photos": [
         {
@@ -322,7 +322,7 @@
       "slug": "ned-harrow",
       "name": "Edward “Ned” Harrow",
       "role": "Demolitions and Excavation Specialist",
-      "tagline": "",
+      "tagline": "Never lost a finger, never lost a stick",
       "portrait": "assets/characters/ned-harrow/portrait.jpg",
       "photos": [
         {
@@ -351,7 +351,7 @@
       "slug": "charlie-ashby",
       "name": "Charlie Ashby",
       "role": "Quartermaster and Procurer",
-      "tagline": "",
+      "tagline": "If you want something, you have to take it.",
       "portrait": "assets/characters/charlie-ashby/portrait.jpg",
       "photos": [
         {
