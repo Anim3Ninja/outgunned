@@ -618,11 +618,11 @@
     plate.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(e); } });
   }
 
-  // tear-off calendar (starts on 18 October 1934, the date of Harcourt's contract)
+  // tear-off calendar (starts on 4 October 1934, the date of Harcourt's contract)
   const cal = $('#nvCal'); let calN = 0;
   const SAYINGS = ['Mind the step.', 'Tea at four.', 'Post early.', 'Keep your powder dry.', 'Look before you leap.', 'A stitch in time.', 'Pack a spare.', 'Trust, but verify.', 'Never wire in anger.', 'Carry a torch.', 'Fine at Cairo.', 'Hat. Coat. Go.'];
   function paintCal() {
-    const d = new Date(1934, 9, 18 + calN);
+    const d = new Date(1934, 9, 4 + calN);
     $('.cal-month', cal).textContent = d.toLocaleString('en-GB', { month: 'long' }).toUpperCase() + ' ' + d.getFullYear();
     $('.cal-day', cal).textContent = d.getDate();
     $('.cal-dow', cal).textContent = d.toLocaleString('en-GB', { weekday: 'long' });
