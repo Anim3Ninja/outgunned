@@ -287,8 +287,6 @@
         acc -= n;
         const nx = Math.min(total, i + n);
         paint(nx);
-        const inHand = handSpeed(nx) < 1;
-        if (allText[nx - 1] === '\n') { if (!inHand) tick(true); } else if (nx % 2 === 0 && allText[nx - 1] !== ' ') { if (!inHand) tick(false); }
         i = nx;
         if (cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
         if (i >= total) { ctl.skip(); return; }
@@ -316,42 +314,46 @@
     }).join('');
     return { head, body };
   }
-  /* Miss Marsh reads the invitation aloud (assets/audio/letter-eleanor-marsh.mp3). It starts the moment the letter is opened and
-     stops the moment it is closed. While it plays the background music drops low and the Spotify playlist is stopped
-     (both listen for the 'office:voice' event). */
+  /* ---- voice-overs: Miss Marsh reading a document aloud ----
+     A voice-over starts when its document is shown and stops the moment the document is closed. While it plays the
+     background music drops low and the Spotify playlist is stopped (both listen for the 'office:voice' event).
+     The button lets the players pause it or hear it again. */
+  function voiceOver(src, idleLabel = 'hear it read') {
+    const audio = new Audio(src);
+    const say = (on) => document.dispatchEvent(new CustomEvent('office:voice', { detail: { on } }));
+    const btn = el('button', 'voice-btn'); btn.type = 'button';
+    const paint = () => {
+      const playing = !audio.paused, ended = audio.ended;
+      btn.textContent = playing ? '❚❚ pause' : ended ? '↺ hear again' : `▶ ${idleLabel}`;
+      btn.setAttribute('aria-label', playing ? 'Pause the reading' : ended ? 'Hear the reading again' : 'Hear it read aloud');
+    };
+    audio.addEventListener('play', () => { say(true); paint(); });
+    audio.addEventListener('pause', () => { say(false); paint(); });
+    audio.addEventListener('ended', () => { say(false); paint(); });
+    audio.addEventListener('error', () => { btn.hidden = true; }); /* no recording filed for this one: no button */
+    btn.addEventListener('click', () => {
+      if (!audio.paused) audio.pause();
+      else { if (audio.ended) audio.currentTime = 0; audio.play().catch(() => {}); }
+    });
+    paint();
+    return { audio, btn, start() { audio.play().catch(() => {}); }, stop() { audio.pause(); say(false); } };
+  }
+  /* The invitation letter: assets/audio/letter-eleanor-marsh.mp3 */
   const LETTER_VOICE = 'assets/audio/letter-eleanor-marsh.mp3';
   let letterVoice = null;
   async function openLetter() {
     if (letterVoice) letterVoice.stop();
-    const voice = new Audio(LETTER_VOICE);
-    const say = (on) => document.dispatchEvent(new CustomEvent('office:voice', { detail: { on } }));
-    const player = { stop() { voice.pause(); say(false); } };
-    letterVoice = player;
-    voice.addEventListener('play', () => say(true));
-    voice.addEventListener('pause', () => say(false));
-    voice.addEventListener('ended', () => say(false));
-    voice.play().catch(() => {}); /* started straight from the click so the browser allows it */
+    const voice = letterVoice = voiceOver(LETTER_VOICE);
+    voice.start(); /* straight from the click, so the browser allows it */
     const txt = (await fetchText(site.letter)) || '# Dear Friend,\n\nThe letter has not been written yet. Edit data/letter.txt.';
     const L = renderLetter(txt);
     const head = L.head || `<div class="head">${esc((site.title || '').toUpperCase())}</div>`;
-    const card = el('div', 'card letter-card', `<button class="x" aria-label="Close the letter">×</button><button class="voice-btn" type="button"></button><article class="letter-paper">${head}${L.body}</article>`);
-    const vb = $('.voice-btn', card);
-    const paintVoice = () => {
-      const ended = voice.ended, playing = !voice.paused;
-      vb.textContent = playing ? '❚❚ pause' : ended ? '↺ hear again' : '▶ hear it read';
-      vb.setAttribute('aria-label', playing ? 'Pause the reading' : ended ? 'Hear the letter read again' : 'Hear the letter read aloud');
-    };
-    ['play', 'pause', 'ended'].forEach((n) => voice.addEventListener(n, paintVoice));
-    voice.addEventListener('error', () => { vb.hidden = true; });
-    vb.addEventListener('click', () => {
-      if (!voice.paused) voice.pause();
-      else { if (voice.ended) voice.currentTime = 0; voice.play().catch(() => {}); }
-    });
-    paintVoice();
+    const card = el('div', 'card letter-card', `<button class="x" aria-label="Close the letter">×</button><article class="letter-paper">${head}${L.body}</article>`);
+    $('article', card).before(voice.btn);
     const o = $('.o-letter'); o.classList.add('lifted');
     openView({
       from: $('.env'), card, rot: -5,
-      onClosing: () => { player.stop(); if (letterVoice === player) letterVoice = null; },
+      onClosing: () => { voice.stop(); if (letterVoice === voice) letterVoice = null; },
       onClose: () => o.classList.remove('lifted'),
     });
   }
@@ -368,7 +370,7 @@
       else b.addEventListener('click', () => openPdf(p.title, p.pdf, b));
       pk.appendChild(b);
     });
-    const v = openView({ from: $('#newsBtn'), card, rot: 3, onClose: () => { if (activeTyping) activeTyping.stop(); } });
+    const v = openView({ from: $('#newsBtn'), card, rot: 3, onClosing: () => { if (activeTyping) activeTyping.stop(); }, onClose: () => { if (activeTyping) activeTyping.stop(); } });
     if (txt) setTimeout(() => { if (views.includes(v)) typeInto($('.host', card), txt, 'notice'); }, reduced ? 0 : 650);
     else $('.host', card).remove();
   }
@@ -427,6 +429,10 @@
   }
 
   let fileCard = null, coverOpen = false, pageToken = 0;
+  /* Miss Marsh hands over each folder with a short spoken summary: assets/characters/<slug>/recruitment.mp3
+     (or the "assessmentAudio" path in characters.json). It starts when the Recruitment Assessment page is shown. No recording filed = no button. */
+  let assessVoice = null;
+  const stopAssess = () => { if (assessVoice) { assessVoice.stop(); assessVoice = null; } };
   const TABS = [['backstory', 'Backstory'], ['assessment', 'Recruitment Assessment'], ['photos', 'Photographs'], ['docs', 'Documents'], ['sheet', 'Character Sheet']];
 
   function openDossier(fromEl) {
@@ -446,6 +452,7 @@
     const stack = $('#stack'); stack.classList.add('lifted');
     const v = openView({
       from: fromEl || $(stage.dataset.scene === 'photo' ? '#stack .flat-folder' : '#stack .f0'), card, rot: -3, key: 'dossier',
+      onClosing: () => { if (activeTyping) activeTyping.stop(); stopAssess(); },
       onClose: () => { renderStack(); stack.classList.remove('lifted'); prev.remove(); next.remove(); fileCard = null; },
     });
     v.wrap.append(prev, next);
@@ -457,7 +464,7 @@
     if (!fileCard) return;
     $('.cover', fileCard).classList.toggle('open', open);
     $('.close-cover', fileCard).style.visibility = open ? 'visible' : 'hidden';
-    if (!open && activeTyping) activeTyping.stop();
+    if (!open) { if (activeTyping) activeTyping.stop(); stopAssess(); }
   }
 
   function renderFile() {
@@ -476,7 +483,7 @@
       </div>
       <div class="cover-stamp">CONFIDENTIAL</div>
       <button class="open-btn">Open the file</button>`;
-    $('.open-btn', card).addEventListener('click', () => { setCover(true); tick(true); });
+    $('.open-btn', card).addEventListener('click', () => { setCover(true); tick(true); renderPage(); });
     // header
     $('.file-head h3', card).textContent = c.name;
     $('.file-head span', card).textContent = c.role || '';
@@ -501,18 +508,26 @@
   async function renderPage() {
     const c = chars[cur], host = $('.pages', fileCard), my = ++pageToken;
     if (activeTyping) activeTyping.stop();
+    stopAssess();
     host.scrollTop = 0; host.innerHTML = '';
     const page = el('div', 'page'); host.appendChild(page);
     const empty = (h, m) => { page.innerHTML = `<p class="empty"><b>${h}</b><br>${m}</p>`; };
 
     if (tab === 'backstory' || tab === 'assessment') {
       const isB = tab === 'backstory';
+      if (!coverOpen) return; /* the file is shut: nothing is typed or read until it is opened */
       const txt = await fetchText(isB ? c.backstory : c.assessment);
-      if (my !== pageToken) return;
+      if (my !== pageToken || !coverOpen) return;
       if (!txt) return empty('NOT YET FILED', `This part of ${esc(c.short || c.name)}’s file is still being typed up.`);
       const sheet = el('div', 'sheet-paper');
       sheet.innerHTML = `<div class="page-head"><span>${isB ? 'Personnel file — Background' : 'Recruitment assessment'}</span><span>Subject: ${esc(c.name)}</span></div><div class="stampmark">CONFIDENTIAL</div><div class="host"></div>`;
       page.appendChild(sheet);
+      if (!isB) {
+        const v = voiceOver(c.assessmentAudio || `assets/characters/${c.slug}/recruitment.mp3`, 'hear a summary');
+        const row = el('div', 'voice-row'); row.appendChild(v.btn);
+        $('.host', sheet).before(row);
+        assessVoice = v; v.start(); /* reads as soon as the assessment is shown; the button pauses or replays it */
+      }
       typeInto($('.host', sheet), txt, `${c.slug}:${tab}`);
     } else if (tab === 'photos' || tab === 'docs') {
       const items = tab === 'photos' ? c.photos : c.documents;

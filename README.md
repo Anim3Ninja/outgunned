@@ -19,6 +19,8 @@ to publish whichever desk image you use.
 | What | Where |
 |---|---|
 | Invitation letter (in the envelope) | `data/letter.txt` — `**bold**`, `*italic*`; an italic name line followed by the same name typed becomes a handwritten signature |
+| Miss Marsh reading the letter aloud | `assets/audio/letter-eleanor-marsh.mp3`. Plays when the letter opens, stops when it closes, lowers the background music and stops the Spotify playlist while it plays |
+| Miss Marsh handing over each folder (30-second spoken summary) | `assets/characters/<name>/recruitment.mp3` (or set `assessmentAudio` for that character in `data/characters.json`). Starts when the Recruitment Assessment page is shown; the "pause" / "hear again" button controls it. Same music ducking and playlist stop as the letter. No file, no button |
 | Notice on the newspaper | `data/messages.txt` |
 | Player's pack PDFs (newspaper) | `pack` list in `data/site.json`, files in `assets/pdf/` |
 | Handouts (cabinet drawers) | `data/handouts.json` — add `{ "title": "...", "src": "assets/handouts/<drawer>/file.jpg" }` to a drawer. Images, PDFs and `.txt` all work |
