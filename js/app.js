@@ -64,6 +64,17 @@
     let want = false;
     try { want = localStorage.getItem('caseOfficeMusic') === '1'; } catch {}
     a.volume = 0.3;
+    /* while a voice-over is playing (Miss Marsh reading the letter) the music drops to a murmur, then comes back */
+    const LOUD = 0.3, QUIET = 0.06; let fade = null;
+    const fadeTo = (to) => {
+      clearInterval(fade);
+      fade = setInterval(() => {
+        const d = to - a.volume;
+        if (Math.abs(d) < 0.01) { a.volume = to; clearInterval(fade); return; }
+        a.volume = Math.max(0, Math.min(1, a.volume + d * 0.2));
+      }, 40);
+    };
+    document.addEventListener('office:voice', (e) => fadeTo(e.detail && e.detail.on ? QUIET : LOUD));
     const paint = () => {
       const playing = !a.paused;
       b.setAttribute('aria-pressed', playing);
@@ -147,13 +158,13 @@
   const views = [];
   let hintHidden = false;
 
-  function openView({ from, card, rot = -4, onClose, key }) {
+  function openView({ from, card, rot = -4, onClose, onClosing, key }) {
     if (!hintHidden) { $('#hint').classList.add('gone'); hintHidden = true; }
     const wrap = el('div', 'float-wrap');
     wrap.appendChild(card);
     floatEl.hidden = false; floatEl.appendChild(wrap);
     document.body.classList.add('viewing');
-    const view = { wrap, card, from, rot, onClose, key, opener: document.activeElement };
+    const view = { wrap, card, from, rot, onClose, onClosing, key, opener: document.activeElement };
     views.push(view);
     wrap.addEventListener('mousedown', (e) => { if (e.target === wrap) closeTop(); });
     const x = $('.x', card);
@@ -187,6 +198,7 @@
   function closeTop() {
     const view = views.pop();
     if (!view) return;
+    if (view.onClosing) view.onClosing();
     const done = () => {
       view.wrap.remove();
       if (view.onClose) view.onClose();
@@ -304,13 +316,44 @@
     }).join('');
     return { head, body };
   }
+  /* Miss Marsh reads the invitation aloud (assets/audio/letter-eleanor-marsh.mp3). It starts the moment the letter is opened and
+     stops the moment it is closed. While it plays the background music drops low and the Spotify playlist is stopped
+     (both listen for the 'office:voice' event). */
+  const LETTER_VOICE = 'assets/audio/letter-eleanor-marsh.mp3';
+  let letterVoice = null;
   async function openLetter() {
+    if (letterVoice) letterVoice.stop();
+    const voice = new Audio(LETTER_VOICE);
+    const say = (on) => document.dispatchEvent(new CustomEvent('office:voice', { detail: { on } }));
+    const player = { stop() { voice.pause(); say(false); } };
+    letterVoice = player;
+    voice.addEventListener('play', () => say(true));
+    voice.addEventListener('pause', () => say(false));
+    voice.addEventListener('ended', () => say(false));
+    voice.play().catch(() => {}); /* started straight from the click so the browser allows it */
     const txt = (await fetchText(site.letter)) || '# Dear Friend,\n\nThe letter has not been written yet. Edit data/letter.txt.';
     const L = renderLetter(txt);
     const head = L.head || `<div class="head">${esc((site.title || '').toUpperCase())}</div>`;
-    const card = el('div', 'card letter-card', `<button class="x" aria-label="Close the letter">×</button><article class="letter-paper">${head}${L.body}</article>`);
+    const card = el('div', 'card letter-card', `<button class="x" aria-label="Close the letter">×</button><button class="voice-btn" type="button"></button><article class="letter-paper">${head}${L.body}</article>`);
+    const vb = $('.voice-btn', card);
+    const paintVoice = () => {
+      const ended = voice.ended, playing = !voice.paused;
+      vb.textContent = playing ? '❚❚ pause' : ended ? '↺ hear again' : '▶ hear it read';
+      vb.setAttribute('aria-label', playing ? 'Pause the reading' : ended ? 'Hear the letter read again' : 'Hear the letter read aloud');
+    };
+    ['play', 'pause', 'ended'].forEach((n) => voice.addEventListener(n, paintVoice));
+    voice.addEventListener('error', () => { vb.hidden = true; });
+    vb.addEventListener('click', () => {
+      if (!voice.paused) voice.pause();
+      else { if (voice.ended) voice.currentTime = 0; voice.play().catch(() => {}); }
+    });
+    paintVoice();
     const o = $('.o-letter'); o.classList.add('lifted');
-    openView({ from: $('.env'), card, rot: -5, onClose: () => o.classList.remove('lifted') });
+    openView({
+      from: $('.env'), card, rot: -5,
+      onClosing: () => { player.stop(); if (letterVoice === player) letterVoice = null; },
+      onClose: () => o.classList.remove('lifted'),
+    });
   }
 
   /* ================= NEWSPAPER: notice + player's pack ================= */

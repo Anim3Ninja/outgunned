@@ -176,6 +176,9 @@ body.viewing .stage { filter: blur(3px) brightness(.55); }
 
 /* letter */
 .letter-card { width: min(640px, 94vw); }
+.voice-btn { position: absolute; top: -14px; left: -14px; z-index: 20; height: 38px; padding: 0 16px 0 14px; border-radius: 19px; border: 2px solid var(--brass); background: #2a170c; color: #f1ddb0; font-family: var(--type); font-size: 13px; letter-spacing: .04em; cursor: pointer; box-shadow: var(--shadow); }
+.voice-btn:hover { background: var(--red); }
+.voice-btn[hidden] { display: none; }
 .letter-paper { max-height: 86vh; overflow: auto; padding: clamp(24px, 5vw, 52px); border-radius: 2px; box-shadow: var(--shadow);
   background: repeating-linear-gradient(0deg, transparent 0 33px, rgba(90,60,30,.07) 33px 34px), linear-gradient(170deg, #f4eacb, #e4d2a3);
   font-size: clamp(17px, 2.2vw, 20px); line-height: 1.7; }
