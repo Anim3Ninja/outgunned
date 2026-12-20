@@ -66,7 +66,15 @@
     a.volume = 0.3;
     /* while a voice-over is playing (Miss Marsh reading the letter) the music drops to a murmur, then comes back */
     const LOUD = 0.3, QUIET = 0.06; let fade = null;
+    /* some devices (iPhone, iPad) ignore volume changes on an audio element: there the music is paused for the voice instead */
+    a.volume = 0.5; const canFade = Math.abs(a.volume - 0.5) < 0.001; a.volume = LOUD;
+    let pausedForVoice = false;
     const fadeTo = (to) => {
+      if (!canFade) {
+        if (to === QUIET && !a.paused) { pausedForVoice = true; a.pause(); }
+        else if (to === LOUD && pausedForVoice) { pausedForVoice = false; a.play().catch(() => {}); }
+        return;
+      }
       clearInterval(fade);
       fade = setInterval(() => {
         const d = to - a.volume;
@@ -320,7 +328,10 @@
      The button lets the players pause it or hear it again. */
   function voiceOver(src, idleLabel = 'hear it read') {
     const audio = new Audio(src);
-    const say = (on) => document.dispatchEvent(new CustomEvent('office:voice', { detail: { on } }));
+    let said = false;
+    const say = (on) => { said = on; document.dispatchEvent(new CustomEvent('office:voice', { detail: { on } })); };
+    /* safety net: whatever order the browser delivers play/pause events in, the music follows what the audio is really doing */
+    const watch = setInterval(() => { const live = !audio.paused && !audio.ended; if (live !== said) say(live); }, 300);
     const btn = el('button', 'voice-btn'); btn.type = 'button';
     const paint = () => {
       const playing = !audio.paused, ended = audio.ended;
@@ -336,7 +347,7 @@
       else { if (audio.ended) audio.currentTime = 0; audio.play().catch(() => {}); }
     });
     paint();
-    return { audio, btn, start() { audio.play().catch(() => {}); }, stop() { audio.pause(); say(false); } };
+    return { audio, btn, start() { audio.play().catch(() => {}); }, stop() { clearInterval(watch); audio.pause(); say(false); } };
   }
   /* The invitation letter: assets/audio/letter-eleanor-marsh.mp3 */
   const LETTER_VOICE = 'assets/audio/letter-eleanor-marsh.mp3';
