@@ -15,6 +15,8 @@
     del(k, area) { try { (area || localStorage).removeItem(k); } catch {} },
   };
   const LS = 'directorBoard', SS = 'directorKey';
+  const EMBED = /[?&]embed=1/.test(location.search);
+  if (EMBED) document.documentElement.classList.add('embed');
   const CONDITIONS = ['Tired', 'Hurt', 'Nervous', 'Like a Fool', 'Distracted', 'Scared', 'Broken', 'Relaxed', 'Poisoned', 'Stunned', 'Frozen', 'Weak'];
   const KINDS = { run: 'A Run', dash: 'A short dash', extended: 'Slip away', timed: 'Escape against the clock' };
 
@@ -324,7 +326,7 @@
     const t = e.target.closest('[role=tab]');
     if (t) { tab = t.dataset.tab; document.querySelectorAll('[role=tab]').forEach((x) => x.setAttribute('aria-selected', String(x === t))); render(); return; }
     if (e.target.closest('#alert')) { $('#alert').hidden = true; return; }
-    if (e.target.closest('#lockBtn')) { store.del(SS, sessionStorage); players.forEach((p) => p.audio.pause()); location.reload(); return; }
+    if (e.target.closest('#lockBtn')) { store.del(SS, sessionStorage); players.forEach((p) => p.audio.pause()); if (EMBED && window.parent !== window) { window.parent.postMessage('director-lock', location.origin); return; } location.reload(); return; }
     const b = e.target.closest('[data-a]'); if (b) onAction(b);
   });
   $('#app').addEventListener('change', (e) => { if (e.target.dataset && e.target.dataset.a === 'c-show') { S.chase.showTotal = e.target.checked; changed(); } });

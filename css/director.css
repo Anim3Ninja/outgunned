@@ -70,3 +70,6 @@ input[type=range] { width: 100%; }
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 20; max-width: min(92vw, 520px); background: #2b1a0c; border: 1px solid var(--brass); color: #fff1c6; padding: 10px 16px; border-radius: 4px; box-shadow: 0 6px 20px rgba(0,0,0,.6); text-align: center; }
 .out { margin-top: 6px; padding: 6px 10px; border-radius: 3px; display: inline-block; letter-spacing: .08em; text-transform: uppercase; }
 .out.clear { color: #9fd18f; border: 1px solid #4f7a46; } .out.caught { color: #ff9a85; border: 1px solid #b8432e; }
+
+.embed .back { display: none; }
+.embed .top { padding-right: 56px; }

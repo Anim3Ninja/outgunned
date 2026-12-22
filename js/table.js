@@ -3,14 +3,15 @@
    (see "GM Notes/Table board/SETUP.txt"). With no url, the button never appears. */
 (() => {
   'use strict';
-  const CO = window.CaseOffice;
-  if (!CO) return;
-  const { esc } = CO;
+  const CO = window.CaseOffice || {};
+  const esc = CO.esc || ((s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+  const PAGE = document.body.classList.contains('board-page');   // board.html: the board on its own page (also used in the Chrome extension)
   const bar = document.querySelector('.toolbar');
-  if (!bar) return;
+  if (!bar && !PAGE) return;
 
   const FAST = 6000, SLOW = 20000;
-  let cfg = null, state = null, seenRev = -1, lastHeat = null, panelOpen = false, timer = 0, busy = false, failed = false;
+  let cfg = null, state = null, seenRev = -1, lastHeat = null, panelOpen = false, timer = 0, busy = false, failed = false, mode = 'board', codeMsg = '';
+  const shelf = document.getElementById('nvBoard');   // the top bookshelf on the desk opens the board; the toolbar button is for pages without it
 
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'sound tb-btn'; btn.hidden = true;
@@ -18,13 +19,16 @@
   btn.title = 'The table board: the Heat, any chase, and the party';
   btn.innerHTML = '\u2696 <span>board</span><i class="tb-dot"></i>';
   const anchor = document.getElementById('notesBtn');
-  bar.insertBefore(btn, anchor || null);
+  if (bar) bar.insertBefore(btn, anchor || null);
   const label = btn.querySelector('span');
 
   const panel = document.createElement('div');
   panel.className = 'tb-panel'; panel.id = 'tablePanel'; panel.hidden = true;
   panel.setAttribute('role', 'region'); panel.setAttribute('aria-label', 'The table board');
+  if (shelf) panel.classList.add('tb-center');
+  if (PAGE) panel.classList.add('tb-page');
   document.body.appendChild(panel);
+  const mark = (on) => { btn.classList.toggle('fresh', on); if (shelf) shelf.classList.toggle('fresh', on); };
 
   const pips = (n, total, extra) => {
     let h = '';
@@ -95,10 +99,21 @@
   }
 
   function render() {
+    if (mode === 'code') return;
     if (!state) { panel.innerHTML = `<div class="tb-head"><span>The table board</span><button class="tb-x" type="button" aria-label="Close the board">\u00d7</button></div><div class="tb-note ${failed ? 'tb-err' : ''}">${failed ? 'The board could not be reached. Trying again.' : 'Reading the board\u2026'}</div>`; return; }
     panel.innerHTML = `<div class="tb-head"><span>The table board</span><button class="tb-x" type="button" aria-label="Close the board">\u00d7</button></div>
       ${heatBlock(state)}${chaseBlock(state.chase)}${partyBlock(state)}
-      <div class="tb-foot"><span class="${failed ? 'tb-err' : ''}">${failed ? 'Connection lost. Showing the last news.' : esc(when(state))}</span><button type="button" data-a="refresh">refresh</button></div>`;
+      <div class="tb-foot"><span class="${failed ? 'tb-err' : ''}">${failed ? 'Connection lost. Showing the last news.' : esc(when(state))}</span><button type="button" data-a="refresh">refresh</button></div>
+      <div class="tb-dirbar"><button type="button" class="tb-dirbtn" data-a="director">Director</button></div>`;
+  }
+
+  function renderCode() {
+    panel.innerHTML = `<div class="tb-head"><span>Director</span><button class="tb-x" type="button" aria-label="Close the board">\u00d7</button></div>
+      <form class="tb-code" autocomplete="off"><label for="tbCode" class="tb-note">Enter the Director code to open the Director\u2019s screen.</label>
+        <input id="tbCode" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Director code">
+        <div class="tb-codebtns"><button type="submit" class="tb-dirbtn">Open</button><button type="button" data-a="back">Back to the board</button></div>
+        <div class="tb-note tb-err" role="status" id="tbCodeMsg">${esc(codeMsg)}</div></form>`;
+    const i = panel.querySelector('#tbCode'); if (i) setTimeout(() => i.focus(), 30);
   }
 
   function summary() {
@@ -123,8 +138,8 @@
           const s = j.state, heat = num(s.heat && s.heat.n, 0, 30, 4);
           const changed = s.rev !== seenRev;
           state = s; summary();
-          if (changed && seenRev !== -1 && !panelOpen) btn.classList.add('fresh');
-          if (lastHeat != null && heat > lastHeat && !panelOpen) btn.classList.add('fresh');
+          if (changed && seenRev !== -1 && !panelOpen) mark(true);
+          if (lastHeat != null && heat > lastHeat && !panelOpen) mark(true);
           lastHeat = heat; seenRev = s.rev;
           if (changed || panelOpen) render();
         } finally { clearTimeout(t); }
@@ -136,21 +151,73 @@
 
   function setOpen(on) {
     panelOpen = on; panel.hidden = !on; btn.setAttribute('aria-expanded', String(on));
-    if (on) { btn.classList.remove('fresh'); render(); poll(); }
+    if (!on) { mode = 'board'; codeMsg = ''; }
+    if (on) { mark(false); render(); poll(); }
   }
   btn.addEventListener('click', () => setOpen(!panelOpen));
+  if (shelf) shelf.addEventListener('click', () => setOpen(!panelOpen));
   panel.addEventListener('click', (e) => {
     if (e.target.closest('.tb-x')) setOpen(false);
     else if (e.target.closest('[data-a="refresh"]')) poll();
+    else if (e.target.closest('[data-a="director"]')) { mode = 'code'; codeMsg = ''; renderCode(); }
+    else if (e.target.closest('[data-a="back"]')) { mode = 'board'; codeMsg = ''; render(); }
   });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && panelOpen) setOpen(false); });
+
+  /* ---- the Director button: checks the code by decrypting the Director data, exactly as the Director's screen does.
+     A wrong code opens nothing. The code is never stored; only the derived key is kept for this browser tab. ---- */
+  const unb64 = (x) => Uint8Array.from(atob(x), (c) => c.charCodeAt(0));
+  async function codeOk(code) {
+    if (!(window.crypto && crypto.subtle)) throw new Error('nocrypto');
+    const j = await (await fetch('data/table-key.json', { cache: 'no-cache' })).json();
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveBits']);
+    const raw = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: unb64(j.salt), iterations: j.iter }, base, 256));
+    const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+    await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(j.iv) }, key, unb64(j.ct));   // throws if the code is wrong
+    let s = ''; raw.forEach((b) => { s += String.fromCharCode(b); });
+    try { sessionStorage.setItem('directorKey', JSON.stringify(btoa(s))); } catch {}
+  }
+  let dirWrap = null, tries = 0;
+  function dirVisible() { return dirWrap && !dirWrap.hidden; }
+  function openDirector() {
+    if (!dirWrap) {
+      dirWrap = document.createElement('div'); dirWrap.className = 'tb-dir';
+      dirWrap.innerHTML = '<button type="button" class="tb-dir-x" aria-label="Hide the Director\u2019s screen">\u00d7</button><iframe title="The Director\u2019s screen" src="director.html?embed=1"></iframe>';
+      dirWrap.querySelector('.tb-dir-x').addEventListener('click', () => { dirWrap.hidden = true; });
+      document.body.appendChild(dirWrap);
+    }
+    dirWrap.hidden = false; setOpen(false);
+  }
+  panel.addEventListener('submit', async (e) => {
+    const f = e.target.closest('.tb-code'); if (!f) return;
+    e.preventDefault();
+    const inp = f.querySelector('#tbCode'), msg = f.querySelector('#tbCodeMsg'), code = inp.value;
+    if (!code) return;
+    msg.textContent = 'Checking\u2026'; inp.disabled = true;
+    try {
+      if (tries >= 3) await new Promise((r) => setTimeout(r, Math.min(4000, 800 * (tries - 2))));
+      await codeOk(code);
+      tries = 0; inp.value = ''; openDirector();
+    } catch (err) {
+      tries++; inp.disabled = false; inp.value = '';
+      codeMsg = err && err.message === 'nocrypto' ? 'This browser cannot check the code here. Try the secure (https) address.' : 'That is not the Director code.';
+      msg.textContent = codeMsg; inp.focus();
+    }
+  });
+  window.addEventListener('message', (e) => {
+    if (e.origin === location.origin && e.data === 'director-lock' && dirWrap) { dirWrap.remove(); dirWrap = null; }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (dirVisible()) dirWrap.hidden = true; else if (panelOpen) setOpen(false);
+  });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && cfg) poll(); });
 
   fetch('data/config.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((c) => {
     const t = (c && c.table) || {};
     if (!String(t.url || '').trim()) return;
     cfg = { url: String(t.url).trim(), tableWord: t.tableWord || '' };
-    btn.hidden = false; label.textContent = 'board';
-    poll();
-  });
+    btn.hidden = !!shelf; label.textContent = 'board';
+    if (shelf) shelf.hidden = false;
+    if (PAGE) setOpen(true); else poll();
+  }).then(() => { if (PAGE && !cfg) { panel.hidden = false; panel.innerHTML = '<div class="tb-head"><span>The table board</span></div><div class="tb-note">The board has not been switched on yet.</div>'; } });
 })();
