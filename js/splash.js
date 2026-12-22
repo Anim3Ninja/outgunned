@@ -27,7 +27,7 @@
   if (lbox) fetch('data/links.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
     if (!d || !Array.isArray(d.links)) return;
     var items = d.links.filter(function (l) { return l && l.url && l.label; });
-    lbox.innerHTML = items.map(function (l) { return '<a href="' + esc(l.url) + '" target="_blank" rel="noopener"><span class="lt">' + esc(l.label) + ' <span aria-hidden="true">\u2197</span></span>' + [].concat(l.desc || []).map(function (t) { return '<span class="ld">' + esc(t) + '</span>'; }).join('') + '</a>'; }).join('');
+    lbox.innerHTML = items.map(function (l) { return '<a href="' + esc(l.url) + '"' + (l.internal ? '' : ' target="_blank" rel="noopener"') + '><span class="lt">' + esc(l.label) + (l.internal ? '' : ' <span aria-hidden="true">\u2197</span>') + '</span>' + [].concat(l.desc || []).map(function (t) { return '<span class="ld">' + esc(t) + '</span>'; }).join('') + '</a>'; }).join('');
   }).catch(function () {});
 
   // Teaser trailer: the button appears only if assets/video/teaser.mp4 is really there; it opens a pop-up player and stops it on close.

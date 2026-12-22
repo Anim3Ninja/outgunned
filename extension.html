@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Table Board for your browser — The Last Bequest</title>
+  <link rel="stylesheet" href="css/style.css?v=7">
+  <style>
+    body { min-height: 100vh; padding: 28px 14px 60px; overflow: auto; }
+    .page { max-width: 680px; margin: 0 auto; background: var(--paper); color: var(--ink); padding: 34px 38px 38px; border: 1px solid var(--manila-d); box-shadow: var(--shadow); font-family: var(--body); font-size: 18px; line-height: 1.5; }
+    .page h1 { font-family: var(--disp); font-weight: 900; font-size: 30px; margin: 0 0 4px; }
+    .page .sub { font-family: var(--type); font-size: 14px; color: var(--ink-soft); margin: 0 0 22px; }
+    .page h2 { font-family: var(--type); font-weight: 400; font-size: 15px; letter-spacing: .12em; text-transform: uppercase; border-bottom: 1px solid var(--manila-d); padding-bottom: 3px; margin: 26px 0 10px; }
+    .page p { margin: 0 0 10px; }
+    .page a { color: var(--red); }
+    .page code { font-family: var(--type); font-size: 15px; background: rgba(0,0,0,.07); padding: 1px 6px; border-radius: 2px; white-space: nowrap; }
+    .page ol, .page ul { margin: 0 0 10px; padding-left: 1.3em; }
+    .page li { margin-bottom: 8px; }
+    .dl { display: block; text-align: center; margin: 18px 0 6px; }
+    .dl a { display: inline-block; font-family: var(--type); font-size: 17px; letter-spacing: .1em; text-transform: uppercase; text-decoration: none; color: #fff1c6; background: #3a2412; border: 1px solid var(--brass); border-radius: 3px; padding: 12px 26px; }
+    .dl a:hover, .dl a:focus-visible { background: #4a2f18; }
+    .dl small { display: block; margin-top: 6px; font-family: var(--type); font-size: 13px; color: var(--ink-soft); }
+    .box { background: rgba(0,0,0,.05); border-left: 3px solid var(--brass); padding: 8px 14px; margin: 10px 0 14px; }
+    .back { display: inline-block; margin-bottom: 18px; font-family: var(--type); font-size: 14px; color: #e9d9ae; text-decoration: none; border: 1px solid #6b4a2a; border-radius: 3px; padding: 5px 10px; }
+    .back:hover, .back:focus-visible { border-color: var(--brass); color: #ffe7a8; }
+    @media (max-width: 600px) { .page { padding: 24px 20px 28px; font-size: 17px; } }
+  </style>
+</head>
+<body>
+<div style="max-width:680px;margin:0 auto"><a class="back" href="index.html">← Back to the acts</a></div>
+<main class="page">
+  <h1>The Table Board for your browser</h1>
+  <p class="sub">A small add-on for the game table. Version 1.0.0</p>
+
+  <p>It keeps the <b>Heat</b>, any <b>chase</b> and the <b>party’s Grit, Luck and Conditions</b> in a panel beside your game, so you never have to hunt for them. The add-on’s icon also shows the current Heat as a number, and turns red while a chase is on.</p>
+  <p>It is read-only. The Director runs the numbers; you just watch them.</p>
+
+  <h2>Before you start</h2>
+  <ul>
+    <li>You need <b>Chrome, Edge or Brave</b> (or another Chromium browser such as Opera or Vivaldi) on a computer.</li>
+    <li>It does <b>not</b> work on phones, tablets or in Firefox or Safari. For those, use the <a href="board.html">web version of the board</a> instead: bookmark it, or keep it open in a small window next to Alchemy. It shows exactly the same things.</li>
+    <li>You can also open the board inside the game: click the top bookshelf on the office desk.</li>
+  </ul>
+
+  <h2>Download</h2>
+  <div class="dl"><a href="assets/extension/table-board-extension.zip" download>Download the add-on</a><small>table-board-extension.zip · about 15 KB</small></div>
+
+  <h2>Install it (about a minute, once only)</h2>
+  <ol>
+    <li><b>Unzip the file.</b> Right-click the download and choose “Extract all” (Windows) or double-click it (Mac). Put the folder somewhere you will keep it, such as Documents. <b>Do not delete this folder afterwards</b>, or the add-on will stop working.</li>
+    <li><b>Open your browser’s extensions page.</b> Type <code>chrome://extensions</code> into the address bar and press Enter. (Edge: <code>edge://extensions</code>. Brave: <code>brave://extensions</code>.)</li>
+    <li><b>Turn on “Developer mode”.</b> It is a switch at the top right of that page (in Edge it is on the left-hand side).</li>
+    <li><b>Click “Load unpacked”.</b> A button appears at the top left once Developer mode is on.</li>
+    <li><b>Choose the folder.</b> Pick the unzipped folder called <code>table-board-extension</code>, the one with a file named <code>manifest.json</code> directly inside it. (Windows sometimes makes a folder of that name inside another of the same name. Open the outer one and choose the inner one.) Click “Select Folder”.</li>
+    <li><b>Pin it.</b> Click the puzzle-piece icon in the toolbar, then the pin beside “The Last Bequest: Table Board”. A brass “H” icon appears.</li>
+    <li><b>Open the board.</b> Click the icon. The panel opens on the right-hand side of the window; click the icon again to close it. If a number is showing on the icon, that is the Heat.</li>
+  </ol>
+  <div class="box">Why “developer mode”? Because the add-on is shared directly from this page rather than through the Chrome Web Store. Switching the mode on only lets you load an add-on from a folder; it does not change anything else.</div>
+
+  <h2>What it can and cannot see</h2>
+  <p>It only reads the public table board, the same numbers anyone sees on the desk bookshelf. It cannot see your other tabs, your browsing history, your passwords or anything on other websites. The permissions it asks for are: show a side panel, run a timer to refresh the Heat, and read this website and the Google script that holds the board. Its whole code is a few small text files inside the zip, if you would like to read it.</p>
+  <p>The Director button at the bottom of the panel is locked with a code that only the Director has.</p>
+
+  <h2>If something goes wrong</h2>
+  <ul>
+    <li><b>I can’t see “Load unpacked”.</b> Developer mode is still off. Turn the switch on first.</li>
+    <li><b>“Manifest file is missing or unreadable”.</b> You chose the wrong folder, usually one level too high or too low. Choose the folder that has <code>manifest.json</code> directly inside it.</li>
+    <li><b>I can’t find the icon.</b> Click the puzzle-piece icon in the toolbar and pin the add-on from the list.</li>
+    <li><b>The panel says the board has not been switched on.</b> The Director has not started the table yet. Try again nearer the game.</li>
+    <li><b>The panel is blank or says it cannot be reached.</b> Check you are online, then close and reopen the panel. A school or work computer may block add-ons; use the web version of the board instead.</li>
+    <li><b>The icon shows no number.</b> The number appears within about a minute of the board being live. If it never does, the web version will still work.</li>
+    <li><b>Chrome asks whether to disable developer mode extensions.</b> Choose to keep it.</li>
+  </ul>
+
+  <h2>Updating or removing it</h2>
+  <p><b>Update:</b> if the Director says there is a new version, download the zip again, unzip it over the old folder (replace the files), then go to <code>chrome://extensions</code> and click the round refresh arrow on the add-on’s card.</p>
+  <p><b>Remove:</b> go to <code>chrome://extensions</code>, find the add-on and click “Remove”.</p>
+</main>
+</body>
+</html>

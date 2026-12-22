@@ -1,5 +1,5 @@
 {
-  "_help": "Links shown at the foot of the front page: label, desc (a sentence or a list of short paragraphs) and url. An entry with an empty url is hidden.",
+  "_help": "Links shown at the foot of the front page: label, desc (a sentence or a list of short paragraphs) and url. An entry with an empty url is hidden. Set internal to true for a page on this site: it opens in the same tab.",
   "links": [
     {
       "label": "Join on Discord",
@@ -24,6 +24,15 @@
         "The campaign journal: characters, places, factions and a recap of every session, so you can catch up between games.",
         "Archivist uses AI. The voice chat during our sessions is recorded and transcribed, and the AI turns that transcript into session summaries and notes. AI summaries can contain mistakes, so the Director's word is final.",
         "Anything you would rather not have recorded, or any concern about it, just tell the Director."
+      ]
+    },
+    {
+      "label": "Get the table board",
+      "url": "extension.html",
+      "internal": true,
+      "desc": [
+        "A free add-on for Chrome, Edge and Brave that keeps the Heat, any chase and the party in a side panel beside Alchemy.",
+        "Download it here, with step-by-step instructions. Players on phones can use the web version instead."
       ]
     }
   ]
