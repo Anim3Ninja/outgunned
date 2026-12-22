@@ -30,6 +30,38 @@
     lbox.innerHTML = items.map(function (l) { return '<a href="' + esc(l.url) + '" target="_blank" rel="noopener"><span class="lt">' + esc(l.label) + ' <span aria-hidden="true">\u2197</span></span>' + [].concat(l.desc || []).map(function (t) { return '<span class="ld">' + esc(t) + '</span>'; }).join('') + '</a>'; }).join('');
   }).catch(function () {});
 
+  // Teaser trailer: the button appears only if assets/video/teaser.mp4 is really there; it opens a pop-up player and stops it on close.
+  (function () {
+    var btn = document.getElementById('teaserBtn');
+    if (!btn) return;
+    var SRC = 'assets/video/teaser.mp4', POSTER = 'assets/video/teaser-poster.jpg', modal = null, vid = null, back = null;
+    var probe = document.createElement('video'); probe.preload = 'metadata';
+    probe.addEventListener('loadedmetadata', function () { btn.hidden = false; });
+    probe.src = SRC;
+    function close() {
+      if (!modal) return;
+      try { vid.pause(); } catch (e) {}
+      modal.hidden = true; document.removeEventListener('keydown', onKey);
+      if (back && back.focus) back.focus();
+    }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    btn.addEventListener('click', function () {
+      back = btn;
+      if (!modal) {
+        modal = document.createElement('div'); modal.className = 'teaser-modal'; modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-label', 'The Last Bequest: teaser trailer');
+        modal.innerHTML = '<div class="teaser-box"><button class="teaser-x" type="button" aria-label="Close the teaser">\u00d7</button><video controls playsinline preload="auto" poster="' + POSTER + '"></video></div>';
+        document.body.appendChild(modal);
+        vid = modal.querySelector('video'); vid.src = SRC;
+        modal.querySelector('.teaser-x').addEventListener('click', close);
+        modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
+      }
+      modal.hidden = false; document.addEventListener('keydown', onKey);
+      try { vid.currentTime = 0; } catch (e) {}
+      var p = vid.play(); if (p && p.catch) p.catch(function () {});
+      modal.querySelector('.teaser-x').focus();
+    });
+  })();
+
   // overarching background: one of these is picked at random each visit; whichever file exists is used (none = blurred office)
   var pics = [['bg-a', 'assets/scene/splash-bg.jpg'], ['bg-b', 'assets/scene/splash-bg-b.jpg']];
   (function pick(list) {
