@@ -38,6 +38,7 @@ to publish whichever desk image you use.
 | Links on the front page (Alchemy, Archivist) | `data/links.json` (`label`, `url`; an empty `url` hides the link) |
 | Act buttons on the front page | `data/acts.json` (`open`, `title`, `href` per act). Styling in `css/splash.css`, behaviour in `js/splash.js` |
 | Spotify playlist (toolbar ♫ button) | the playlist id is in `office.html` and `cabin.html` (`data-src` of the iframe inside `#playlistPanel`). The playlist must be public on Spotify. `js/playlist.js` and the `.pl-panel` rules in `css/extras.css` |
+| Table board (toolbar button) and the Director's screen | `director.html` (private, opens with the Director code; `js/director.js`, `css/director.css`) writes the Heat, chase counter and party status; `js/table.js` and `css/table.css` show them to players as the "board" button on the desk and cabin. Set up once with `GM Notes/Table board/SETUP.txt` and paste the web app URL into `data/config.json` -> `table.url`. Scene notes, the write token and the diary audio are encrypted in `data/table-key.json` and `assets/director/sound/*.bin`. To change them, re-run the build script with the Director code |
 
 ## Things to find
 The dice (the pens on the desk), the casting book (red ledger on the shelf), the case files, the strong room door and the notebook

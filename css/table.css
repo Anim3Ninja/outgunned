@@ -1,0 +1,46 @@
+/* The Table Board: shared Heat, chase and party status. Read-only for players. */
+.tb-btn { position: relative; }
+.tb-btn[hidden] { display: none; }
+.tb-btn .tb-dot { display: none; position: absolute; top: -4px; right: -4px; width: 10px; height: 10px; border-radius: 50%; background: #d64a35; box-shadow: 0 0 0 2px rgba(20,10,4,.9); }
+.tb-btn.fresh .tb-dot { display: block; animation: tbPulse 1.4s ease-in-out infinite; }
+.tb-btn.hot { border-color: #b8432e; color: #ffd9c9; }
+@keyframes tbPulse { 50% { transform: scale(1.5); opacity: .6; } }
+
+.tb-panel { position: fixed; left: 14px; bottom: 58px; z-index: 41; width: min(400px, calc(100vw - 28px)); max-height: min(78vh, 640px); overflow: auto; color: #e9d9ae; font-family: var(--type, 'Special Elite', monospace);
+  background: rgba(20,10,4,.95); border: 1px solid #6b4a2a; border-radius: 4px; padding: 10px 12px 10px; box-shadow: 0 8px 28px rgba(0,0,0,.6); }
+.tb-panel[hidden] { display: none; }
+.tb-head { display: flex; justify-content: space-between; align-items: center; letter-spacing: .12em; text-transform: uppercase; font-size: 13px; color: #c9a34a; margin-bottom: 8px; }
+.tb-x { background: none; border: 0; color: #e9d9ae; font-size: 22px; line-height: 1; cursor: pointer; padding: 0 4px; }
+.tb-sec { border-top: 1px dashed rgba(201,163,74,.35); padding: 9px 0 4px; }
+.tb-sec:first-of-type { border-top: 0; padding-top: 2px; }
+.tb-lab { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #bfae82; margin-bottom: 5px; }
+.tb-big { font-size: 34px; line-height: 1; color: #f4e6bf; letter-spacing: 0; }
+.tb-big small { font-size: 13px; color: #bfae82; margin-left: 6px; letter-spacing: .08em; }
+.tb-pips { display: flex; flex-wrap: wrap; gap: 4px; }
+.tb-pip { width: 18px; height: 18px; border: 1px solid #7a5b34; border-radius: 3px; background: rgba(0,0,0,.35); display: grid; place-items: center; font-size: 10px; color: #8d7a52; }
+.tb-pip.on { background: #a63a28; border-color: #d66a52; color: #fff; }
+.tb-pip.pt { border-color: #c9a34a; color: #e6c46a; }
+.tb-pip.pt.on { background: #c9a34a; border-color: #f0d487; color: #2a1a08; }
+.tb-pip.bad { border-color: #d8a23a; }
+.tb-pip.hotbox { border-color: #e2503a; }
+.tb-pip.good.on { background: #4f7a46; border-color: #86b67c; }
+.tb-pip.lg { width: 26px; height: 26px; font-size: 12px; }
+.tb-note { font-size: 12px; color: #bfae82; margin-top: 5px; line-height: 1.35; }
+.tb-chase { background: rgba(120,40,24,.18); border: 1px solid rgba(214,106,82,.45); border-radius: 3px; padding: 8px 9px 7px; margin: 4px 0; }
+.tb-chase h4 { margin: 0 0 4px; font-size: 15px; font-weight: normal; color: #ffd9c9; letter-spacing: .04em; }
+.tb-chase .row { margin: 6px 0 2px; }
+.tb-chase .row > span { display: block; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #bfae82; margin-bottom: 3px; }
+.tb-out { margin-top: 7px; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; }
+.tb-out.clear { color: #9fd18f; } .tb-out.caught { color: #ff9a85; }
+.tb-pc { padding: 7px 0 6px; border-top: 1px dotted rgba(201,163,74,.25); }
+.tb-pc:first-of-type { border-top: 0; }
+.tb-pc .nm { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; color: #f4e6bf; margin-bottom: 4px; }
+.tb-pc .nm em { font-style: normal; font-size: 12px; color: #e6c46a; letter-spacing: .06em; }
+.tb-pc .tb-pip { width: 14px; height: 14px; }
+.tb-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.tb-chip { font-size: 11px; padding: 1px 7px; border: 1px solid #8a5a3a; border-radius: 9px; color: #f2c9a6; background: rgba(120,60,30,.25); }
+.tb-foot { font-size: 11px; color: #8d7a52; margin-top: 6px; display: flex; justify-content: space-between; gap: 8px; }
+.tb-foot button { background: none; border: 0; color: #c9a34a; font: inherit; cursor: pointer; text-decoration: underline; padding: 0; }
+.tb-err { color: #ff9a85; }
+@media (prefers-reduced-motion: reduce) { .tb-btn.fresh .tb-dot { animation: none; } }
+@media (max-width: 600px) { .tb-panel { bottom: 96px; } }

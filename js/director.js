@@ -1,0 +1,342 @@
+/* The Director's screen. Locked with the Director code (AES-GCM, key from PBKDF2), like the cabinet.
+   Scenes, the Heat, the chase counter, the party and a soundboard. Heat, chase and party are shared to the
+   players' "board" button through a small Apps Script (see "GM Notes/Table board/SETUP.txt").
+   The scene notes, the write token and the diary audio exist on this site only in encrypted form. */
+(() => {
+  'use strict';
+  const $ = (s, r) => (r || document).querySelector(s);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const toB64 = (u8) => { let s = ''; u8.forEach((x) => { s += String.fromCharCode(x); }); return btoa(s); };
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
+  const store = {
+    get(k, d, area) { try { const v = (area || localStorage).getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v, area) { try { (area || localStorage).setItem(k, JSON.stringify(v)); } catch {} },
+    del(k, area) { try { (area || localStorage).removeItem(k); } catch {} },
+  };
+  const LS = 'directorBoard', SS = 'directorKey';
+  const CONDITIONS = ['Tired', 'Hurt', 'Nervous', 'Like a Fool', 'Distracted', 'Scared', 'Broken', 'Relaxed', 'Poisoned', 'Stunned', 'Frozen', 'Weak'];
+  const KINDS = { run: 'A Run', dash: 'A short dash', extended: 'Slip away', timed: 'Escape against the clock' };
+
+  let M = null;            // decrypted manifest
+  let KEY = null;          // CryptoKey
+  let cfg = {};            // config.table
+  let chars = [];          // characters.json
+  let S, DIR;              // S = shared state, DIR = Director-only local state
+  let tab = 'scenes';
+  const saved = store.get(LS, null);
+  S = (saved && saved.state) || { heat: { n: 4, points: 0, earned: [] }, party: [], chase: null };
+  DIR = (saved && saved.dir) || { scene: 1, done: [], specials: 0, spTurn: -1 };
+
+  /* ---------- crypto ---------- */
+  async function deriveRaw(code, salt, iter) {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveBits']);
+    return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, base, 256));
+  }
+  const keyFromRaw = (raw) => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+  async function openManifest(raw) {
+    const r = await fetch('data/table-key.json', { cache: 'no-cache' });
+    if (!r.ok) throw new Error('missing');
+    const j = await r.json();
+    const key = await keyFromRaw(raw);
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(j.iv) }, key, b64(j.ct));
+    return { key, manifest: JSON.parse(new TextDecoder().decode(pt)), meta: j };
+  }
+  async function unlock(code) {
+    const r = await fetch('data/table-key.json', { cache: 'no-cache' });
+    const j = await r.json();
+    const raw = await deriveRaw(code, b64(j.salt), j.iter);
+    const o = await openManifest(raw);
+    store.set(SS, toB64(raw), sessionStorage);
+    return o;
+  }
+
+  /* ---------- sync ---------- */
+  let pushT = 0, pushing = false, dirty = false, retryT = 0;
+  const syncEl = () => $('#sync');
+  function say(msg, cls) { const e = syncEl(); if (!e) return; e.textContent = msg; e.className = 'sync ' + (cls || ''); }
+  function persist() { store.set(LS, { state: S, dir: DIR }); }
+  function changed() {
+    persist(); render(true);
+    if (!cfg.url) { say('Local only: the board is not connected yet.', ''); return; }
+    dirty = true; say('Saving\u2026', ''); clearTimeout(pushT); pushT = setTimeout(push, 500);
+  }
+  async function push() {
+    if (!cfg.url) return;
+    if (pushing) { pushT = setTimeout(push, 400); return; }
+    pushing = true; dirty = false;
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
+    try {
+      const r = await fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: cfg.tableWord || '', token: M.token, state: S }), signal: ctl.signal });
+      const j = await r.json();
+      if (!j || !j.ok) throw new Error((j && j.error) || 'refused');
+      S.rev = j.rev; persist();
+      if (!dirty) say('Shared with the table at ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), 'good');
+    } catch (e) {
+      say('Not shared yet (' + (e && e.name === 'AbortError' ? 'timed out' : (e && e.message) || 'offline') + '). Retrying\u2026', 'bad');
+      clearTimeout(retryT); retryT = setTimeout(push, 5000);
+    } finally { clearTimeout(t); pushing = false; }
+  }
+  async function pull() {
+    if (!cfg.url) return;
+    try {
+      const u = cfg.url + (cfg.url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(cfg.tableWord || '') + '&_=' + Date.now();
+      const j = await (await fetch(u)).json();
+      if (j && j.ok && j.state) {
+        const s = j.state;
+        if ((s.rev || 0) > 0) { S = { heat: s.heat || S.heat, party: s.party || [], chase: s.chase || null, rev: s.rev }; persist(); say('Connected. Board loaded.', 'good'); }
+        else { say('Connected. The board was empty, so yours is being sent.', ''); push(); }
+      } else say('The board did not answer properly. Check the set-up.', 'bad');
+    } catch { say('The board could not be reached. Working locally.', 'bad'); }
+  }
+
+  /* ---------- helpers ---------- */
+  let toastT = 0;
+  function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 4200); }
+  const nameOf = (slug) => { const c = chars.find((x) => x.slug === slug); return c ? (c.short || c.name) : slug; };
+
+  function bumpHeat(d) {
+    const h = S.heat; const before = h.n;
+    h.n = clamp(before + d, 0, 30);
+    if (h.n === before) return;
+    if (d > 0) {
+      const alert = M.alerts && M.alerts[String(h.n)];
+      const el = $('#alert');
+      if (alert) { el.textContent = 'Director only: ' + alert + ' (tap to dismiss)'; el.hidden = false; } else el.hidden = true;
+      [6, 9, 12].forEach((th) => {
+        if (before < th && h.n >= th && !h.earned.includes(th)) { h.earned.push(th); h.points = clamp(h.points + 1, 0, 9); toast('Heat ' + th + ': the party earns a Heat Point.'); }
+      });
+    }
+  }
+  const outcomeOf = (c) => {
+    if (!c) return null;
+    if (c.kind === 'dash') return c.ok >= 2 ? 'clear' : c.bad >= 2 ? 'caught' : null;
+    if (c.kind === 'extended') return c.got >= c.need ? 'clear' : c.fails >= c.limit ? 'caught' : null;
+    if (c.kind === 'timed') return c.got >= c.need ? 'clear' : c.turn > c.turns ? 'caught' : null;
+    return null;
+  };
+  function newChase(kind, name) {
+    const base = { kind, name: name || (kind === 'run' ? 'The chase' : 'The escape'), outcome: null };
+    if (kind === 'run') Object.assign(base, { turn: 1, total: 5, showTotal: false, fallen: [] });
+    if (kind === 'dash') Object.assign(base, { ok: 0, bad: 0 });
+    if (kind === 'extended') Object.assign(base, { need: 3, got: 0, limit: 3, fails: 0 });
+    if (kind === 'timed') Object.assign(base, { need: 3, got: 0, turns: 5, turn: 0 });
+    DIR.specials = 0; DIR.spTurn = -1;
+    return base;
+  }
+  const stepper = (a, v, lab) => `<div class="step"><button type="button" data-a="${a}" data-d="-1" aria-label="${esc(lab)} down">&minus;</button><output aria-label="${esc(lab)}">${esc(v)}</output><button type="button" data-a="${a}" data-d="1" aria-label="${esc(lab)} up">+</button></div>`;
+
+  /* ---------- views ---------- */
+  function viewScenes() {
+    const sc = M.scenes, cur = sc.find((s) => s.n === DIR.scene) || sc[0];
+    return `<h2>Now at</h2><div class="card"><div class="row"><b>${cur.n}. ${esc(cur.title)}</b></div>
+      <div class="heat-line"><span class="lab">Heat in this scene</span><br>${esc(cur.heat)}</div>
+      <div class="row"><button type="button" data-a="scene-" ${cur.n <= 1 ? 'disabled' : ''}>Previous</button>
+      <button type="button" class="go" data-a="scene+" ${cur.n >= sc.length ? 'disabled' : ''}>Next scene</button>
+      <button type="button" data-a="scene-done">${DIR.done.includes(cur.n) ? 'Mark not done' : 'Mark done'}</button></div></div>
+      <h2>All scenes</h2><div class="scenes">${sc.map((s) => `<button type="button" class="scene ${s.n === DIR.scene ? 'cur' : ''} ${DIR.done.includes(s.n) ? 'done' : ''}" data-a="scene-go" data-n="${s.n}"><span class="n">${s.n}</span><span class="t">${esc(s.title)}</span>${DIR.done.includes(s.n) ? '<span class="tick">\u2713</span>' : ''}</button>`).join('')}</div>
+      <p class="note">Scene progress is kept on this device only. The players never see it.</p>`;
+  }
+  function viewHeat() {
+    const h = S.heat;
+    let g = '';
+    for (let i = 1; i <= Math.max(12, h.n); i++) { const pt = i === 6 || i === 9 || i === 12; g += `<button type="button" class="pip ${i <= h.n ? 'on' : ''} ${pt ? 'pt' : ''}" data-a="heat-set" data-n="${i}" aria-label="Set Heat to ${i}">${pt ? '\u2605' : ''}</button>`; }
+    return `<h2>Heat</h2><div class="card"><div class="row"><span class="big">${h.n}</span>${stepper('heat', h.n, 'Heat')}</div>
+      <div class="pips">${g}</div>
+      <p class="note">Tap a square to jump to that Heat. Stars are the rungs (6, 9, 12) that earn a Heat Point. Earned so far: ${h.earned.length ? h.earned.join(', ') : 'none'}.</p></div>
+      <h2>Heat Points banked</h2><div class="card"><div class="row">${stepper('points', h.points, 'Heat Points')}<span class="note">Spend one with the minus button.</span></div></div>
+      <h2>Start of the game</h2><div class="card"><div class="row"><button type="button" data-a="heat-party" ${S.party.length ? '' : 'disabled'}>Set Heat to the party size (${S.party.length || 0})</button>
+      <button type="button" class="warn" data-a="heat-reset">Reset Heat to 4</button></div></div>`;
+  }
+  function viewChase() {
+    const c = S.chase;
+    const pick = `<div class="card"><div class="lab">Start a chase</div><div class="row"><input type="text" id="chName" class="grow" maxlength="40" placeholder="Name (e.g. The river chase)">
+      <select id="chKind">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><button type="button" class="go" data-a="chase-start">Start</button></div></div>`;
+    if (!c) return '<h2>Chase</h2>' + pick + '<p class="note">A chase appears on the players\u2019 board as soon as you start it, and disappears when you end it.</p>';
+    let ctl = '';
+    if (c.kind === 'run') {
+      const sp = DIR.specials, spUsed = DIR.spTurn === c.turn;
+      ctl = `<div class="row"><span class="lab">Turn</span>${stepper('c-turn', c.turn, 'Turn')}<span class="lab">Total</span>${stepper('c-total', c.total, 'Total turns')}</div>
+        <div class="row"><label><input type="checkbox" data-a="c-show" ${c.showTotal ? 'checked' : ''}> Show the total to the players</label></div>
+        <div class="lab">Fallen behind (tap to toggle)</div><div class="chips">${(S.party.length ? S.party : []).map((p) => `<button type="button" class="chip ${c.fallen.includes(p.name) ? 'on' : ''}" data-a="c-fall" data-n="${esc(p.name)}">${esc(p.name)}</button>`).join('') || '<span class="note">Add the party first.</span>'}</div>
+        <div class="heat-line"><span class="lab">Special Actions (Director only)</span><br>Used ${sp} of 3. ${spUsed ? 'One already used this turn.' : 'None used this turn.'}
+        <div class="row"><button type="button" data-a="c-special" ${sp >= 3 || spUsed ? 'disabled' : ''}>Log a Special Action</button><button type="button" data-a="c-special-undo" ${sp ? '' : 'disabled'}>Undo</button></div></div>`;
+    } else if (c.kind === 'dash') {
+      ctl = `<div class="row"><span class="lab">Clean rolls in a row</span>${stepper('c-ok', c.ok, 'Clean rolls')}</div><div class="row"><span class="lab">Slips in a row</span>${stepper('c-bad', c.bad, 'Slips')}</div>
+        <p class="note">Consecutive Successes: two clean rolls in a row gets them clear; two slips in a row and they are caught. A roll of the other kind resets the run, so use the minus buttons.</p>`;
+    } else if (c.kind === 'extended') {
+      ctl = `<div class="row"><span class="lab">Successes needed</span>${stepper('c-need', c.need, 'Successes needed')}<span class="lab">Got</span>${stepper('c-got', c.got, 'Successes got')}</div>
+        <div class="row"><span class="lab">Failure threshold</span>${stepper('c-limit', c.limit, 'Failure threshold')}<span class="lab">Failures</span>${stepper('c-fails', c.fails, 'Failures')}</div>`;
+    } else {
+      ctl = `<div class="row"><span class="lab">Successes needed</span>${stepper('c-need', c.need, 'Successes needed')}<span class="lab">Got</span>${stepper('c-got', c.got, 'Successes got')}</div>
+        <div class="row"><span class="lab">Turns allowed</span>${stepper('c-turns', c.turns, 'Turns allowed')}<span class="lab">Turn</span>${stepper('c-tturn', c.turn, 'Turn')}</div>`;
+    }
+    const out = c.outcome ? `<div class="out ${c.outcome}">${c.outcome === 'clear' ? 'Clear' : 'Caught'}</div>` : '';
+    return `<h2>${esc(KINDS[c.kind])}: ${esc(c.name)}</h2><div class="card">${ctl}${out}
+      <div class="row"><button type="button" data-a="c-out" data-o="clear">They get clear</button><button type="button" data-a="c-out" data-o="caught">They are caught</button><button type="button" data-a="c-out" data-o="">Clear the result</button></div>
+      <div class="row"><button type="button" class="warn" data-a="chase-end">End the chase (hide it)</button></div></div>`;
+  }
+  function viewParty() {
+    const inP = (slug) => S.party.some((p) => p.slug === slug);
+    let h = `<h2>Who is at the table</h2><div class="chips">${chars.map((c) => `<button type="button" class="chip ${inP(c.slug) ? 'on' : ''}" data-a="p-toggle" data-s="${esc(c.slug)}">${esc(c.short || c.name)}</button>`).join('')}</div>`;
+    h += '<p class="note">Tap a name to add or remove them. Only these appear on the players\u2019 board.</p>';
+    h += S.party.map((p, i) => {
+      let g = ''; for (let n = 1; n <= 12; n++) g += `<button type="button" class="pip ${n <= p.grit ? 'on' : ''} ${n === 8 ? 'bad' : ''} ${n === 12 ? 'hotbox' : ''}" data-a="p-grit" data-i="${i}" data-n="${n}" aria-label="Grit box ${n}"></button>`;
+      return `<div class="card"><div class="row"><b>${esc(p.name)}</b><span class="note">Grit marked: ${p.grit} of 12</span></div><div class="pips">${g}</div>
+        <div class="row"><span class="lab">Luck</span>${stepper('p-luck:' + i, p.luck, 'Luck')}</div>
+        <div class="lab">Conditions</div><div class="chips">${CONDITIONS.map((x) => `<button type="button" class="chip ${p.cond.includes(x) ? 'on' : ''}" data-a="p-cond" data-i="${i}" data-c="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>`;
+    }).join('');
+    return h;
+  }
+
+  function render(keep) {
+    $('#hN').textContent = S.heat.n;
+    const v = $('#view');
+    if (tab === 'sounds') { v.hidden = true; $('#soundsHost').hidden = false; return; }
+    $('#soundsHost').hidden = true; v.hidden = false;
+    const y = keep ? window.scrollY : 0;
+    v.innerHTML = tab === 'scenes' ? viewScenes() : tab === 'heat' ? viewHeat() : tab === 'chase' ? viewChase() : viewParty();
+    if (keep) window.scrollTo(0, y);
+  }
+
+  /* ---------- actions ---------- */
+  function onAction(btn) {
+    const a = btn.dataset.a, d = Number(btn.dataset.d || 0), c = S.chase;
+    switch (a) {
+      case 'heat-': bumpHeat(-1); break;
+      case 'heat+': bumpHeat(1); break;
+      case 'heat': bumpHeat(d); break;
+      case 'heat-set': bumpHeat(Number(btn.dataset.n) - S.heat.n); break;
+      case 'heat-party': S.heat.n = clamp(S.party.length, 0, 30); break;
+      case 'heat-reset': if (!confirm('Reset Heat to 4, bank to 0 and forget the earned Heat Points?')) return; S.heat = { n: 4, points: 0, earned: [] }; $('#alert').hidden = true; break;
+      case 'points': S.heat.points = clamp(S.heat.points + d, 0, 9); break;
+      case 'scene-': DIR.scene = Math.max(1, DIR.scene - 1); break;
+      case 'scene+': if (!DIR.done.includes(DIR.scene)) DIR.done.push(DIR.scene); DIR.scene = Math.min(M.scenes.length, DIR.scene + 1); break;
+      case 'scene-go': DIR.scene = Number(btn.dataset.n); break;
+      case 'scene-done': DIR.done = DIR.done.includes(DIR.scene) ? DIR.done.filter((x) => x !== DIR.scene) : DIR.done.concat(DIR.scene); break;
+      case 'chase-start': { const k = $('#chKind').value; S.chase = newChase(k, $('#chName').value.trim()); break; }
+      case 'chase-end': if (!confirm('End the chase and hide it from the players?')) return; S.chase = null; break;
+      case 'c-out': c.outcome = btn.dataset.o || null; break;
+      case 'c-turn': c.turn = clamp(c.turn + d, 1, 20); break;
+      case 'c-total': c.total = clamp(c.total + d, 1, 20); break;
+      case 'c-fall': c.fallen = c.fallen.includes(btn.dataset.n) ? c.fallen.filter((x) => x !== btn.dataset.n) : c.fallen.concat(btn.dataset.n); break;
+      case 'c-special': DIR.specials = Math.min(3, DIR.specials + 1); DIR.spTurn = c.turn; break;
+      case 'c-special-undo': DIR.specials = Math.max(0, DIR.specials - 1); DIR.spTurn = -1; break;
+      case 'c-ok': c.ok = clamp(c.ok + d, 0, 2); c.outcome = outcomeOf(c); break;
+      case 'c-bad': c.bad = clamp(c.bad + d, 0, 2); c.outcome = outcomeOf(c); break;
+      case 'c-need': c.need = clamp(c.need + d, 1, 12); c.outcome = outcomeOf(c); break;
+      case 'c-got': c.got = clamp(c.got + d, 0, 12); c.outcome = outcomeOf(c); break;
+      case 'c-limit': c.limit = clamp(c.limit + d, 1, 12); c.outcome = outcomeOf(c); break;
+      case 'c-fails': c.fails = clamp(c.fails + d, 0, 12); c.outcome = outcomeOf(c); break;
+      case 'c-turns': c.turns = clamp(c.turns + d, 1, 20); c.outcome = outcomeOf(c); break;
+      case 'c-tturn': c.turn = clamp(c.turn + d, 0, 21); c.outcome = outcomeOf(c); break;
+      case 'p-toggle': {
+        const s = btn.dataset.s, at = S.party.findIndex((p) => p.slug === s);
+        if (at >= 0) S.party.splice(at, 1); else S.party.push({ slug: s, name: nameOf(s), grit: 0, luck: 1, cond: [] });
+        break;
+      }
+      case 'p-grit': { const p = S.party[Number(btn.dataset.i)], n = Number(btn.dataset.n); p.grit = p.grit === n ? n - 1 : n;
+        if (p.grit === 8 && n === 8) toast(p.name + ' marks the Bad Box: a Condition.'); if (p.grit === 12) toast(p.name + ' marks the Hot Box: 2 Luck.'); break; }
+      case 'p-cond': { const p = S.party[Number(btn.dataset.i)], x = btn.dataset.c; p.cond = p.cond.includes(x) ? p.cond.filter((y) => y !== x) : p.cond.concat(x); break; }
+      default:
+        if (a && a.startsWith('p-luck:')) { const p = S.party[Number(a.split(':')[1])]; p.luck = clamp(p.luck + d, 0, 9); }
+        else return;
+    }
+    changed();
+  }
+
+  /* ---------- sounds ---------- */
+  const players = new Map();   // key -> {audio, item, btn}
+  let master = 0.8, ducked = false;
+  async function srcFor(item) {
+    if (!item.enc) return item.src;
+    const r = await fetch(item.src); if (!r.ok) throw new Error('missing');
+    const buf = new Uint8Array(await r.arrayBuffer());
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, KEY, buf.slice(12));
+    return URL.createObjectURL(new Blob([pt], { type: 'audio/mpeg' }));
+  }
+  function applyVolumes() {
+    players.forEach((p) => { try { p.audio.volume = Math.min(1, master * (p.item.kind === 'bed' && ducked ? 0.3 : 1)); } catch {} });
+  }
+  function refreshDuck() {
+    ducked = [...players.values()].some((p) => p.item.kind === 'voice' && !p.audio.paused && !p.audio.ended);
+    applyVolumes();
+  }
+  async function toggleSound(key, item, btn) {
+    let p = players.get(key);
+    if (p && !p.audio.paused) { p.audio.pause(); btn.textContent = '\u25b6'; btn.closest('.sound').classList.remove('playing'); refreshDuck(); return; }
+    try {
+      if (!p) {
+        btn.textContent = '\u2026';
+        const audio = new Audio(await srcFor(item));
+        audio.loop = !!item.loop;
+        audio.addEventListener('ended', () => { btn.textContent = '\u25b6'; btn.closest('.sound').classList.remove('playing'); refreshDuck(); });
+        p = { audio, item, btn }; players.set(key, p);
+      }
+      applyVolumes();
+      await p.audio.play();
+      btn.textContent = '\u275a\u275a'; btn.closest('.sound').classList.add('playing'); refreshDuck();
+    } catch (e) { btn.textContent = '\u25b6'; toast('That sound would not play: ' + ((e && e.message) || 'unknown error')); }
+  }
+  function buildSounds() {
+    const host = $('#soundsHost');
+    const groups = {};
+    M.sounds.forEach((s, i) => { (groups[s.group] = groups[s.group] || []).push([i, s]); });
+    host.innerHTML = '<div style="padding:12px;max-width:760px;margin:0 auto 80px"><h2>Volume</h2><div class="card"><input type="range" id="mvol" min="0" max="100" value="80" aria-label="Master volume"><div class="row"><button type="button" id="stopAll">Stop everything</button></div><p class="note">Plays on this device. To let the table hear it on a voice call, share this tab\u2019s audio. On some phones the volume slider is ignored.</p></div>'
+      + Object.entries(groups).map(([g, list]) => `<h2>${esc(g)}</h2>${list.map(([i, s]) => `<div class="sound"><button type="button" data-snd="${i}" aria-label="Play ${esc(s.title)}">\u25b6</button><span class="t">${esc(s.title)}</span>${s.kind === 'bed' ? `<label><input type="checkbox" data-loop="${i}" checked> loop</label>` : ''}</div>`).join('')}`).join('')
+      + '<h2>From this device</h2><div class="card"><input type="file" id="localSnd" accept="audio/*" multiple><div id="localList"></div></div></div>';
+    host.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-snd]');
+      if (b) { const i = Number(b.dataset.snd); toggleSound('m' + i, M.sounds[i], b); return; }
+      if (e.target.id === 'stopAll') { players.forEach((p) => { p.audio.pause(); p.btn.textContent = '\u25b6'; p.btn.closest('.sound').classList.remove('playing'); }); refreshDuck(); }
+    });
+    host.addEventListener('change', (e) => {
+      if (e.target.id === 'mvol') { master = Number(e.target.value) / 100; applyVolumes(); }
+      else if (e.target.dataset.loop != null) { const p = players.get('m' + e.target.dataset.loop); M.sounds[Number(e.target.dataset.loop)].loop = e.target.checked; if (p) p.audio.loop = e.target.checked; }
+      else if (e.target.id === 'localSnd') {
+        [...e.target.files].forEach((f, n) => {
+          const key = 'f' + Date.now() + n, item = { title: f.name, kind: 'voice', loop: false, src: URL.createObjectURL(f) };
+          const row = document.createElement('div'); row.className = 'sound';
+          row.innerHTML = `<button type="button" aria-label="Play">\u25b6</button><span class="t">${esc(f.name)}</span><label><input type="checkbox"> loop</label>`;
+          $('#localList').appendChild(row);
+          const btn = row.querySelector('button'), lp = row.querySelector('input');
+          btn.addEventListener('click', () => toggleSound(key, item, btn));
+          lp.addEventListener('change', () => { item.loop = lp.checked; const p = players.get(key); if (p) p.audio.loop = lp.checked; });
+        });
+        e.target.value = '';
+      }
+    });
+    host.addEventListener('input', (e) => { if (e.target.id === 'mvol') { master = Number(e.target.value) / 100; applyVolumes(); } });
+  }
+
+  /* ---------- start ---------- */
+  async function enter(o) {
+    KEY = o.key; M = o.manifest;
+    try { chars = (await (await fetch('data/characters.json')).json()).characters || []; } catch { chars = []; }
+    try { cfg = ((await (await fetch('data/config.json', { cache: 'no-cache' })).json()).table) || {}; } catch { cfg = {}; }
+    cfg.url = String(cfg.url || '').trim();
+    S.party.forEach((p) => { if (!p.name) p.name = nameOf(p.slug); });
+    $('#lock').hidden = true; $('#app').hidden = false;
+    buildSounds(); render();
+    if (cfg.url) { say('Connecting to the board\u2026', ''); await pull(); render(); } else say('Local only: the board is not connected yet (see the set-up notes).', '');
+  }
+  $('#app').addEventListener('click', (e) => {
+    const t = e.target.closest('[role=tab]');
+    if (t) { tab = t.dataset.tab; document.querySelectorAll('[role=tab]').forEach((x) => x.setAttribute('aria-selected', String(x === t))); render(); return; }
+    if (e.target.closest('#alert')) { $('#alert').hidden = true; return; }
+    if (e.target.closest('#lockBtn')) { store.del(SS, sessionStorage); players.forEach((p) => p.audio.pause()); location.reload(); return; }
+    const b = e.target.closest('[data-a]'); if (b) onAction(b);
+  });
+  $('#app').addEventListener('change', (e) => { if (e.target.dataset && e.target.dataset.a === 'c-show') { S.chase.showTotal = e.target.checked; changed(); } });
+  $('#lockForm').addEventListener('submit', async (e) => {
+    e.preventDefault(); const msg = $('#lockMsg'); msg.textContent = 'Checking\u2026';
+    try { const o = await unlock($('#code').value); $('#code').value = ''; await enter(o); }
+    catch { msg.textContent = 'That is not the Director code.'; }
+  });
+  (async () => {
+    const raw = store.get(SS, null, sessionStorage);
+    if (!raw) return;
+    try { await enter(await openManifest(b64(raw))); } catch { store.del(SS, sessionStorage); }
+  })();
+  window.addEventListener('online', () => { if (dirty || cfg.url) push(); });
+})();

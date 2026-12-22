@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Director's screen</title>
+  <link rel="preload" href="assets/fonts/special-elite-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/director.css?v=1">
+</head>
+<body>
+<main id="lock" class="lock">
+  <form id="lockForm" class="lock-card" autocomplete="off">
+    <h1>Director's screen</h1>
+    <p>For the Director only. Enter the Director code to open the table controls.</p>
+    <label for="code" class="sr">Director code</label>
+    <input id="code" type="password" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Director code">
+    <button type="submit">Open</button>
+    <p id="lockMsg" class="msg" role="status"></p>
+    <p class="back"><a href="index.html">back to the acts</a></p>
+  </form>
+</main>
+
+<div id="app" hidden>
+  <header class="top">
+    <div class="heatchip" aria-label="Heat">
+      <button type="button" data-a="heat-" aria-label="Heat down">&minus;</button>
+      <b>Heat <span id="hN">4</span></b>
+      <button type="button" data-a="heat+" aria-label="Heat up">+</button>
+    </div>
+    <span id="sync" class="sync" role="status"></span>
+    <button type="button" id="lockBtn" class="ghost">Lock</button>
+  </header>
+  <div id="alert" class="alert" role="alert" hidden></div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="scenes" aria-selected="true">Scenes</button>
+    <button role="tab" data-tab="heat" aria-selected="false">Heat</button>
+    <button role="tab" data-tab="chase" aria-selected="false">Chase</button>
+    <button role="tab" data-tab="party" aria-selected="false">Party</button>
+    <button role="tab" data-tab="sounds" aria-selected="false">Sounds</button>
+  </nav>
+  <main id="view"></main>
+  <div id="soundsHost" hidden></div>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="js/director.js?v=1"></script>
+</body>
+</html>
