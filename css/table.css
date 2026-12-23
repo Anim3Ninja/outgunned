@@ -164,3 +164,6 @@ textarea.tb-in { resize: vertical; min-height: 72px; }
 .tb-rollrow button:disabled, .tb-nums button:disabled { opacity: .45; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .tb-cyl #tbCyl { transition: none !important; } }
 .tb-quiet { color: #a89870; font-size: 11px; white-space: nowrap; }
+.tb-check { display: flex; align-items: center; gap: 8px; color: #f4e6bf; font-size: 14px; cursor: pointer; }
+.tb-code .tb-check input { width: 18px; height: 18px; padding: 0; accent-color: #c9a34a; }
+.tb-dirme { color: #e6c46a; }

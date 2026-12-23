@@ -197,6 +197,13 @@
   const EXT_NOW = '1.4.0';
   const ago = (ms) => { const m = Math.round(ms / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
   const vOld = (v) => { const a = String(v || '0').split('.').map(Number), b = EXT_NOW.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((a[i] || 0) !== b[i]) return (a[i] || 0) < b[i]; } return false; };
+  const isDirMe = () => { try { return localStorage.getItem('tbMe') === 'director'; } catch { return false; } };
+  function dirHello() {
+    if (!cfg || !cfg.url || !isDirMe() || window.parent !== window) return;      // inside the board, the board itself says hello
+    let iid = ''; try { iid = localStorage.getItem('tbIid') || ''; if (iid.length < 8) { iid = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('tbIid', iid); } } catch { return; }
+    fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: cfg.tableWord || '', hello: { iid, slug: 'director', ext: false, v: '', strip: false } }) }).catch(() => {});
+  }
+  setInterval(dirHello, 120000); setTimeout(dirHello, 1500);
   function readyRows() {
     const now = READY ? READY.now : Date.now(), inst = READY ? READY.installs : [];
     const rows = (S.party || []).map((m) => {
@@ -205,8 +212,11 @@
       const cell = (ok, text, warn) => `<td class="${ok ? 'ok' : warn ? 'warn' : 'no'}">${ok ? '\u2713' : '\u2013'}${text ? ' <small>' + esc(text) + '</small>' : ''}</td>`;
       return `<tr><th>${esc(m.name)}</th>${cell(!!best, best ? (ext ? 'extension' : 'in a browser') : '')}${cell(!!ext, ext ? 'v' + ext.v + (vOld(ext.v) ? ' (old)' : '') : '', ext && vOld(ext.v))}${cell(!!strip, '')}<td>${best ? (live ? '<b class="ok">now</b>' : esc(ago(now - best.t))) : 'not seen yet'}</td></tr>`;
     }).join('');
+    const dm = inst.filter((x) => x.slug === 'director').sort((a, b) => b.t - a.t), db = dm[0], dext = dm.find((x) => x.ext), dstrip = dm.find((x) => x.strip && now - x.t < 180000);
+    const dcell = (ok, text, warn) => `<td class="${ok ? 'ok' : warn ? 'warn' : 'no'}">${ok ? '\u2713' : '\u2013'}${text ? ' <small>' + esc(text) + '</small>' : ''}</td>`;
+    const drow = isDirMe() ? `<tr><th>Director (you)</th>${dcell(!!db, db ? (dext ? 'extension' : 'in a browser') : '')}${dcell(!!dext, dext ? 'v' + dext.v + (vOld(dext.v) ? ' (old)' : '') : '', dext && vOld(dext.v))}${dcell(!!dstrip, '')}<td>${db ? (now - db.t < 180000 ? '<b class="ok">now</b>' : esc(ago(now - db.t))) : 'not seen yet'}</td></tr>` : '';
     const unmatched = inst.filter((x) => !x.slug && now - x.t < 86400000).length;
-    return { rows, unmatched };
+    return { rows: drow + rows, unmatched };
   }
   function viewReady() {
     const { rows, unmatched } = readyRows(), done = DIR.checks || [];
@@ -214,7 +224,7 @@
     let dh;
     if (!dcfg.guildId) dh = '<p class="note">The Discord server is not set in data/config.json yet.</p>';
     else if (!dw) dh = '<p class="note">Loading\u2026</p>';
-    else if (dw.off) dh = '<p class="note">The server widget is switched off. In Discord, open <b>Server Settings \u2192 Widget</b> and turn on <b>Enable server widget</b> (the invite channel can stay on \u201cno invite\u201d). Then press Refresh.</p>';
+    else if (dw.off) dh = '<p class="note">The server widget is switched off. In Discord, open <b>Server Settings</b>, find the <b>Widget</b> page (in newer versions it sits under <b>Engagement</b>; scroll the left-hand list) and turn on <b>Enable server widget</b>. The invite channel can stay on \u201cno invite\u201d. Then press Refresh.</p>';
     else if (!dw.ok) dh = `<p class="note">${esc(dw.error || 'Discord did not answer.')}</p>`;
     else {
       const by = {}; dw.members.forEach((m) => { const k = m.c || ''; (by[k] = by[k] || []).push(m); });
@@ -223,7 +233,7 @@
       const rest = (by[''] || []).map((m) => `<span class="pill">${dot(m.s)}${esc(m.n)}${m.g ? ' <small>' + esc(m.g) + '</small>' : ''}</span>`).join('');
       dh = `<div class="row"><b class="grow">${esc(dw.name)}</b><span>${dw.online} online</span></div>${voice || '<p class="note">Nobody is in a voice channel.</p>'}<div class="vc"><b>Online, not in voice</b><div>${rest || '<small>nobody</small>'}</div></div><p class="note">The widget shows up to 100 members who are online and have not hidden themselves. It updates about every minute.</p>`;
     }
-    return `<h2>Set up, checked automatically</h2><div class="card"><table class="rdy"><thead><tr><th>Player</th><th>Board</th><th>Extension</th><th>Strip on Alchemy</th><th>Last seen</th></tr></thead><tbody>${rows || '<tr><td colspan="5">The party is not set yet.</td></tr>'}</tbody></table>
+    return `<h2>Set up, checked automatically</h2><div class="card"><div class="row"><label><input type="checkbox" data-a="rd-dirme" ${isDirMe() ? 'checked' : ''}> I am playing as the Director on this device</label></div><p class="note">${isDirMe() ? 'You are listed below and no character is chosen on this device.' : 'Tick this if you are running the game from this device. It clears any character chosen on this device and adds you to the list below.'}</p><table class="rdy"><thead><tr><th>Player</th><th>Board</th><th>Extension</th><th>Strip on Alchemy</th><th>Last seen</th></tr></thead><tbody>${rows || '<tr><td colspan="5">The party is not set yet.</td></tr>'}</tbody></table>
       <p class="note">${unmatched ? unmatched + (unmatched === 1 ? ' install has' : ' installs have') + ' not picked a character yet. ' : ''}Players show here once they open the board with their character chosen. Each install only reports its character, the extension version and whether the strip is on an Alchemy page. \u201cnow\u201d means seen in the last three minutes.</p></div>
       <h2>Your checklist</h2><div class="card">${CHECKS.map((c, i) => `<div class="row"><label><input type="checkbox" data-a="rd-chk" data-i="${i}" ${done.includes(i) ? 'checked' : ''}> ${esc(c)}</label></div>`).join('')}<div class="row"><button type="button" data-a="rd-reset">Clear the checklist</button></div></div>
       <h2>Discord</h2><div class="card">${dh}<div class="row"><button type="button" data-a="rd-refresh">Refresh</button></div></div>`;
@@ -257,6 +267,12 @@
     if (a === 'rd-chk') { const i = Number(btn.dataset.i), c = DIR.checks || []; DIR.checks = btn.checked ? c.concat(i) : c.filter((x) => x !== i); persist(); }
     else if (a === 'rd-reset') { DIR.checks = []; persist(); render(true); }
     else if (a === 'rd-refresh') { takeReady(); takeDiscord(true); }
+    else if (a === 'rd-dirme') {
+      const on = !!btn.checked;
+      try { if (on) localStorage.setItem('tbMe', 'director'); else if (isDirMe()) localStorage.removeItem('tbMe'); } catch {}
+      try { if (window.parent !== window) window.parent.postMessage({ type: 'tb-dirme', on }, location.origin); } catch {}
+      dirHello(); setTimeout(takeReady, 1500); render(true);
+    }
   }
 
   /* ---------- helpers ---------- */
@@ -576,7 +592,7 @@
     const a = e.target.dataset && e.target.dataset.a;
     if (a === 'c-show') { S.chase.showTotal = e.target.checked; changed(); }
     else if (a === 'ms-to') { DIR.mto = e.target.value; persist(); }
-    else if (a === 'rd-chk') rdAction(e.target);
+    else if (a === 'rd-chk' || a === 'rd-dirme') rdAction(e.target);
     else if (a === 'sc-on' || a === 's-secret' || a === 's-hot' || a === 'pe-on' || a === 'ms-on') onAction(e.target);
   });
   $('#lockForm').addEventListener('submit', async (e) => {

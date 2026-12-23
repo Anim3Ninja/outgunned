@@ -205,6 +205,13 @@
     if (t && !/STOP$/.test(t) && !/[?!]$/.test(t)) t += ' STOP';
     return t;
   }
+  const DIRME = 'director';      // `me` is this when the Director is also playing at the table (no character chosen)
+  let wantDir = false;
+  function setMe(v) {
+    me = v; try { if (v) localStorage.setItem('tbMe', v); else localStorage.removeItem('tbMe'); } catch (x) {}
+    if (v === DIRME || !v) { thread = { msgs: [], msgOn: false }; threadFor = ''; }
+    announceMe(); lastHello = 0; sayHello();
+  }
   const announceMe = () => { try { if (window.parent !== window) window.parent.postMessage({ type: 'tb-me', slug: me }, '*'); } catch (e) {} };
   const typing = () => { const a = document.activeElement; return !!(a && panel.contains(a) && /^(TEXTAREA|INPUT)$/.test(a.tagName)); };
   const CONDS = ['Tired', 'Hurt', 'Nervous', 'Like a Fool', 'Distracted', 'Scared', 'Broken', 'Relaxed', 'Poisoned', 'Stunned', 'Frozen', 'Weak'];
@@ -222,7 +229,7 @@
       const face = ch.portrait ? `<img src="${esc(ch.portrait)}" alt="">` : `<span class="ini">${esc(String(m.name || m.slug).slice(0, 1))}</span>`;
       return `<div class="tb-avw"><button type="button" role="tab" data-tab="${esc(m.slug)}" aria-selected="${tabSel === m.slug}" aria-label="${esc(tip)}" title="${esc(tip)}" class="tb-av ${mine ? 'me' : ''}">${face}<i class="c tl">${grit}</i><i class="c tr">${luck}</i>${nc ? `<i class="c bl">${nc}</i>` : ''}${br ? `<i class="c br ${msg ? 'msg' : ''}">${br}</i>` : ''}</button><span class="tb-avn">${esc(ch.short || m.name || m.slug)}</span></div>`;
     }).join('');
-    return `<nav class="tb-rail" role="tablist" aria-label="The party"><div class="tb-avw"><button type="button" role="tab" data-tab="table" aria-selected="${tabSel === 'table'}" aria-label="The table" title="The table" class="tb-av tbl"><span class="ini">\u2756</span></button><span class="tb-avn">Table</span></div>${items}<div class="tb-avw"><button type="button" class="tb-av dir" data-a="director" aria-label="Director (asks for the Director code)" title="Director (asks for the Director code)"><img alt="" src="assets/extension/director-icon.jpg"></button><span class="tb-avn">Director</span></div></nav>`;
+    return `<nav class="tb-rail" role="tablist" aria-label="The party"><div class="tb-avw"><button type="button" role="tab" data-tab="table" aria-selected="${tabSel === 'table'}" aria-label="The table" title="The table" class="tb-av tbl"><span class="ini">\u2756</span></button><span class="tb-avn">Table</span></div>${items}<div class="tb-avw"><button type="button" class="tb-av dir ${me === DIRME ? 'me' : ''}" data-a="director" aria-label="${me === DIRME ? 'Director (you are playing as the Director)' : 'Director (asks for the Director code)'}" title="${me === DIRME ? 'Director (you are playing as the Director)' : 'Director (asks for the Director code)'}"><img alt="" src="assets/extension/director-icon.jpg"></button><span class="tb-avn">Director</span></div></nav>`;
   }
 
 
@@ -368,7 +375,7 @@
   }
   async function loadThread() {
     sayHello();
-    if (!me || !cfg) return false;
+    if (!me || me === DIRME || !cfg) return false;
     try {
       const u = cfg.url + (cfg.url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(cfg.tableWord || '') + '&thread=' + encodeURIComponent(me) + '&_=' + Date.now();
       const j = await (await fetch(u)).json();
@@ -442,7 +449,10 @@
     panel.innerHTML = `<div class="tb-head"><span>Director</span><button class="tb-x" type="button" aria-label="Close the board">\u00d7</button></div>
       <form class="tb-code" autocomplete="off"><label for="tbCode" class="tb-note">Enter the Director code to open the Director\u2019s screen.</label>
         <input id="tbCode" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Director code">
-        <div class="tb-codebtns"><button type="submit" class="tb-dirbtn">Open</button><button type="button" data-a="back">Back to the board</button></div>
+        ${me === DIRME ? '<div class="tb-note tb-dirme">This device is set as <b>the Director playing at the table</b>. No character is chosen here.</div>' : ''}
+        <label class="tb-check"><input type="checkbox" id="tbDirMe" ${wantDir || me === DIRME ? 'checked' : ''}> I am playing as the Director</label>
+        <div class="tb-note">Tick this if you are running the game from this device. It clears any character chosen here and shows the Director as ready. It takes effect when you open the Director\u2019s screen with the code.</div>
+        <div class="tb-codebtns"><button type="submit" class="tb-dirbtn">Open</button><button type="button" data-a="back">Back to the board</button>${me === DIRME ? '<button type="button" data-a="notdir">Stop playing as the Director</button>' : ''}</div>
         <div class="tb-note tb-err" role="status" id="tbCodeMsg">${esc(codeMsg)}</div></form>`;
     const i = panel.querySelector('#tbCode'); if (i) setTimeout(() => i.focus(), 30);
   }
@@ -496,6 +506,7 @@
     if (d.open) openHelp.add(d.dataset.k); else openHelp.delete(d.dataset.k);
     try { localStorage.setItem('tbHelpSeen', '1'); } catch (x) {}
   }, true);
+  panel.addEventListener('change', (e) => { if (e.target && e.target.id === 'tbDirMe') wantDir = e.target.checked; });
   panel.addEventListener('input', (e) => {
     if (e.target.id === 'tgText') { tgDraft = e.target.value; const pr = panel.querySelector('#tgPre'); if (pr) pr.textContent = telegramize(tgDraft) || '\u2026'; }
   });
@@ -510,9 +521,10 @@
     if (e.target.closest('.tb-x')) setOpen(false);
     else if (e.target.closest('[data-a="refresh"]')) poll();
     else if (e.target.closest('[data-a="director"]')) { mode = 'code'; codeMsg = ''; renderCode(); }
-    else if (e.target.closest('[data-a="back"]')) { mode = 'board'; codeMsg = ''; render(); }
+    else if (e.target.closest('[data-a="back"]')) { mode = 'board'; codeMsg = ''; wantDir = false; render(); }
+    else if (e.target.closest('[data-a="notdir"]')) { wantDir = false; setMe(''); renderCode(); }
     else if (e.target.closest('[role=tab]')) { tabSel = e.target.closest('[role=tab]').dataset.tab; render(); }
-    else if (e.target.closest('[data-a="me"]')) { me = e.target.closest('[data-a="me"]').dataset.s; try { localStorage.setItem('tbMe', me); } catch (x) {} announceMe(); loadThread().then(() => render()); render(); }
+    else if (e.target.closest('[data-a="me"]')) { setMe(e.target.closest('[data-a="me"]').dataset.s); loadThread().then(() => render()); render(); }
     else if (e.target.closest('[data-a="notme"]')) { me = ''; try { localStorage.removeItem('tbMe'); } catch (x) {} thread = { msgs: [], msgOn: false }; threadFor = ''; announceMe(); render(); }
     else if (e.target.closest('[data-a="tg-send"]')) sendTelegram();
     else if (e.target.closest('[data-a="gomsg"]')) { tabSel = me; render(); }
@@ -558,7 +570,11 @@
     try {
       if (tries >= 3) await new Promise((r) => setTimeout(r, Math.min(4000, 800 * (tries - 2))));
       await codeOk(code);
-      tries = 0; inp.value = ''; openDirector();
+      tries = 0; inp.value = '';
+      const box = f.querySelector('#tbDirMe');
+      if (box && box.checked && me !== DIRME) setMe(DIRME);
+      else if (box && !box.checked && me === DIRME) setMe('');
+      wantDir = false; openDirector();
     } catch (err) {
       tries++; inp.disabled = false; inp.value = '';
       codeMsg = err && err.message === 'nocrypto' ? 'This browser cannot check the code here. Try the secure (https) address.' : 'That is not the Director code.';
@@ -567,6 +583,10 @@
   });
   window.addEventListener('message', (e) => {
     if (e.origin === location.origin && e.data === 'director-lock' && dirWrap) { dirWrap.remove(); dirWrap = null; }
+    else if (e.origin === location.origin && dirWrap && e.source === dirWrap.querySelector('iframe').contentWindow && e.data && e.data.type === 'tb-dirme') {
+      if (e.data.on && me !== DIRME) setMe(DIRME); else if (!e.data.on && me === DIRME) setMe('');
+      render();
+    }
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
