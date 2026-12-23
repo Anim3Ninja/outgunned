@@ -27,6 +27,7 @@
   let M = null;            // decrypted manifest
   let KEY = null;          // CryptoKey
   let cfg = {};            // config.table
+  let dcfg = {};           // config.discord (the server id for the widget)
   let chars = [];          // characters.json
   let S, DIR;              // S = shared state, DIR = Director-only local state
   let tab = 'scenes';
@@ -189,6 +190,74 @@
     }
   }
 
+  /* ---------- ready check (automatic) and the Discord widget ---------- */
+  let READY = null, DW = null, dwT = 0, readyT = 0;
+  const CHECKS = ['Everyone is in the Discord server and in the voice channel', 'Everyone is signed in to Alchemy and has joined the game', 'Recording consent is confirmed', 'The scene, Heat and chase on the board are set for tonight'];
+  const EXT_NOW = '1.4.0';
+  const ago = (ms) => { const m = Math.round(ms / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
+  const vOld = (v) => { const a = String(v || '0').split('.').map(Number), b = EXT_NOW.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((a[i] || 0) !== b[i]) return (a[i] || 0) < b[i]; } return false; };
+  function readyRows() {
+    const now = READY ? READY.now : Date.now(), inst = READY ? READY.installs : [];
+    const rows = (S.party || []).map((m) => {
+      const mine = inst.filter((x) => x.slug === m.slug).sort((a, b) => b.t - a.t), best = mine[0], ext = mine.find((x) => x.ext), strip = mine.find((x) => x.strip && now - x.t < 180000);
+      const live = best && now - best.t < 180000;
+      const cell = (ok, text, warn) => `<td class="${ok ? 'ok' : warn ? 'warn' : 'no'}">${ok ? '\u2713' : '\u2013'}${text ? ' <small>' + esc(text) + '</small>' : ''}</td>`;
+      return `<tr><th>${esc(m.name)}</th>${cell(!!best, best ? (ext ? 'extension' : 'in a browser') : '')}${cell(!!ext, ext ? 'v' + ext.v + (vOld(ext.v) ? ' (old)' : '') : '', ext && vOld(ext.v))}${cell(!!strip, '')}<td>${best ? (live ? '<b class="ok">now</b>' : esc(ago(now - best.t))) : 'not seen yet'}</td></tr>`;
+    }).join('');
+    const unmatched = inst.filter((x) => !x.slug && now - x.t < 86400000).length;
+    return { rows, unmatched };
+  }
+  function viewReady() {
+    const { rows, unmatched } = readyRows(), done = DIR.checks || [];
+    const dw = DW;
+    let dh;
+    if (!dcfg.guildId) dh = '<p class="note">The Discord server is not set in data/config.json yet.</p>';
+    else if (!dw) dh = '<p class="note">Loading\u2026</p>';
+    else if (dw.off) dh = '<p class="note">The server widget is switched off. In Discord, open <b>Server Settings \u2192 Widget</b> and turn on <b>Enable server widget</b> (the invite channel can stay on \u201cno invite\u201d). Then press Refresh.</p>';
+    else if (!dw.ok) dh = `<p class="note">${esc(dw.error || 'Discord did not answer.')}</p>`;
+    else {
+      const by = {}; dw.members.forEach((m) => { const k = m.c || ''; (by[k] = by[k] || []).push(m); });
+      const dot = (s) => `<i class="dot ${esc(s)}"></i>`;
+      const voice = Object.keys(by).filter(Boolean).map((c) => `<div class="vc"><b>\u{1F50A} ${esc(c)}</b> <small>(${by[c].length})</small><div>${by[c].map((m) => `<span class="pill">${dot(m.s)}${esc(m.n)}</span>`).join('')}</div></div>`).join('');
+      const rest = (by[''] || []).map((m) => `<span class="pill">${dot(m.s)}${esc(m.n)}${m.g ? ' <small>' + esc(m.g) + '</small>' : ''}</span>`).join('');
+      dh = `<div class="row"><b class="grow">${esc(dw.name)}</b><span>${dw.online} online</span></div>${voice || '<p class="note">Nobody is in a voice channel.</p>'}<div class="vc"><b>Online, not in voice</b><div>${rest || '<small>nobody</small>'}</div></div><p class="note">The widget shows up to 100 members who are online and have not hidden themselves. It updates about every minute.</p>`;
+    }
+    return `<h2>Set up, checked automatically</h2><div class="card"><table class="rdy"><thead><tr><th>Player</th><th>Board</th><th>Extension</th><th>Strip on Alchemy</th><th>Last seen</th></tr></thead><tbody>${rows || '<tr><td colspan="5">The party is not set yet.</td></tr>'}</tbody></table>
+      <p class="note">${unmatched ? unmatched + (unmatched === 1 ? ' install has' : ' installs have') + ' not picked a character yet. ' : ''}Players show here once they open the board with their character chosen. Each install only reports its character, the extension version and whether the strip is on an Alchemy page. \u201cnow\u201d means seen in the last three minutes.</p></div>
+      <h2>Your checklist</h2><div class="card">${CHECKS.map((c, i) => `<div class="row"><label><input type="checkbox" data-a="rd-chk" data-i="${i}" ${done.includes(i) ? 'checked' : ''}> ${esc(c)}</label></div>`).join('')}<div class="row"><button type="button" data-a="rd-reset">Clear the checklist</button></div></div>
+      <h2>Discord</h2><div class="card">${dh}<div class="row"><button type="button" data-a="rd-refresh">Refresh</button></div></div>`;
+  }
+  async function takeReady() {
+    if (tab !== 'ready' || !cfg.url || !M || document.hidden) return;
+    try {
+      const u = cfg.url + (cfg.url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(cfg.tableWord || '') + '&token=' + encodeURIComponent(M.token) + '&ready=1&_=' + Date.now();
+      const j = await (await fetch(u)).json();
+      if (j && j.ok) { const before = JSON.stringify(READY); READY = j; if (JSON.stringify(j) !== before) { const ae = document.activeElement; if (!(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))) render(true); } }
+    } catch {}
+  }
+  async function takeDiscord(force) {
+    if (tab !== 'ready' || !dcfg.guildId || document.hidden) return;
+    if (!force && Date.now() - dwT < 30000) return;
+    dwT = Date.now();
+    try {
+      const r = await fetch('https://discord.com/api/guilds/' + encodeURIComponent(dcfg.guildId) + '/widget.json', { cache: 'no-store' });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j && j.id) {
+        const ch = {}; (j.channels || []).forEach((c) => { ch[c.id] = c.name; });
+        DW = { ok: true, name: String(j.name || ''), online: Number(j.presence_count) || (j.members || []).length, members: (j.members || []).slice(0, 100).map((m) => ({ n: String(m.username || '').slice(0, 40), s: String(m.status || ''), c: m.channel_id ? String(ch[m.channel_id] || '') : '', g: m.game && m.game.name ? String(m.game.name).slice(0, 40) : '' })) };
+      } else if (j && Number(j.code) === 50004) DW = { ok: false, off: true };
+      else DW = { ok: false, error: 'Discord did not answer (' + r.status + ').' };
+    } catch { DW = { ok: false, error: 'Could not reach Discord from this page.' }; }
+    const ae = document.activeElement; if (tab === 'ready' && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))) render(true);
+  }
+  setInterval(() => { takeReady(); takeDiscord(false); }, 10000);
+  function rdAction(btn) {
+    const a = btn.dataset.a;
+    if (a === 'rd-chk') { const i = Number(btn.dataset.i), c = DIR.checks || []; DIR.checks = btn.checked ? c.concat(i) : c.filter((x) => x !== i); persist(); }
+    else if (a === 'rd-reset') { DIR.checks = []; persist(); render(true); }
+    else if (a === 'rd-refresh') { takeReady(); takeDiscord(true); }
+  }
+
   /* ---------- helpers ---------- */
   let toastT = 0;
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 4200); }
@@ -328,7 +397,7 @@
     if (tab === 'sounds') { v.hidden = true; $('#soundsHost').hidden = false; return; }
     $('#soundsHost').hidden = true; v.hidden = false;
     const y = keep ? window.scrollY : 0;
-    v.innerHTML = tab === 'scenes' ? viewScenes() : tab === 'table' ? viewTable() : tab === 'messages' ? viewMessages() : tab === 'heat' ? viewHeat() : tab === 'chase' ? viewChase() : viewParty();
+    v.innerHTML = tab === 'scenes' ? viewScenes() : tab === 'table' ? viewTable() : tab === 'messages' ? viewMessages() : tab === 'ready' ? viewReady() : tab === 'heat' ? viewHeat() : tab === 'chase' ? viewChase() : viewParty();
     if (keep) window.scrollTo(0, y);
   }
 
@@ -483,7 +552,7 @@
   async function enter(o) {
     KEY = o.key; M = o.manifest;
     try { chars = (await (await fetch('data/characters.json')).json()).characters || []; } catch { chars = []; }
-    try { cfg = ((await (await fetch('data/config.json', { cache: 'no-cache' })).json()).table) || {}; } catch { cfg = {}; }
+    try { const cj = await (await fetch('data/config.json', { cache: 'no-cache' })).json(); cfg = cj.table || {}; dcfg = cj.discord || {}; } catch { cfg = {}; }
     cfg.url = String(cfg.url || '').trim();
     S.party.forEach((p) => { if (!p.name) p.name = nameOf(p.slug); });
     $('#lock').hidden = true; $('#app').hidden = false;
@@ -492,15 +561,16 @@
   }
   $('#app').addEventListener('click', (e) => {
     const t = e.target.closest('[role=tab]');
-    if (t) { tab = t.dataset.tab; document.querySelectorAll('[role=tab]').forEach((x) => x.setAttribute('aria-selected', String(x === t))); render(); return; }
+    if (t) { tab = t.dataset.tab; document.querySelectorAll('[role=tab]').forEach((x) => x.setAttribute('aria-selected', String(x === t))); render(); if (tab === 'ready') { takeReady(); takeDiscord(true); } return; }
     if (e.target.closest('#alert')) { $('#alert').hidden = true; return; }
     if (e.target.closest('#lockBtn')) { store.del(SS, sessionStorage); players.forEach((p) => p.audio.pause()); if (EMBED && window.parent !== window) { window.parent.postMessage('director-lock', location.origin); return; } location.reload(); return; }
-    const b = e.target.closest('[data-a]'); if (b && b.type !== 'checkbox' && b.tagName !== 'SELECT') { if (/^ms-/.test(b.dataset.a)) msAction(b); else onAction(b); }
+    const b = e.target.closest('[data-a]'); if (b && b.type !== 'checkbox' && b.tagName !== 'SELECT') { if (/^ms-/.test(b.dataset.a)) msAction(b); else if (/^rd-/.test(b.dataset.a)) rdAction(b); else onAction(b); }
   });
   $('#app').addEventListener('change', (e) => {
     const a = e.target.dataset && e.target.dataset.a;
     if (a === 'c-show') { S.chase.showTotal = e.target.checked; changed(); }
     else if (a === 'ms-to') { DIR.mto = e.target.value; persist(); }
+    else if (a === 'rd-chk') rdAction(e.target);
     else if (a === 'sc-on' || a === 's-secret' || a === 's-hot' || a === 'pe-on' || a === 'ms-on') onAction(e.target);
   });
   $('#lockForm').addEventListener('submit', async (e) => {

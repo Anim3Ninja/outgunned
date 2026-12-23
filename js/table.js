@@ -270,7 +270,16 @@
       <div class="tb-tgrow"><button type="button" class="tb-dirbtn" data-a="tg-send" ${tgBusy ? 'disabled' : ''}>${tgBusy ? 'SENDING\u2026' : 'SEND TELEGRAM'}</button></div>` : '<div class="tb-note">The Director has not switched messages on yet. They will tell you when.</div>'}
       <div class="tb-note ${/^SENT/.test(tgMsg) ? '' : 'tb-err'}" role="status" id="tgMsg">${esc(tgMsg)}</div></div>`;
   }
+  /* a board open in an ordinary browser tab says hello too (the extension does its own), so the Director can see who is set up */
+  let lastHello = 0;
+  function sayHello() {
+    if (!me || !cfg || window.parent !== window || Date.now() - lastHello < 120000) return;
+    lastHello = Date.now();
+    let iid = ''; try { iid = localStorage.getItem('tbIid') || ''; if (iid.length < 8) { iid = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('tbIid', iid); } } catch (e) { return; }
+    fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: cfg.tableWord || '', hello: { iid, slug: me, ext: false, v: '', strip: false } }) }).catch(() => {});
+  }
   async function loadThread() {
+    sayHello();
     if (!me || !cfg) return false;
     try {
       const u = cfg.url + (cfg.url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(cfg.tableWord || '') + '&thread=' + encodeURIComponent(me) + '&_=' + Date.now();

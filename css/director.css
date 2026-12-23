@@ -83,3 +83,15 @@ input[type=range] { width: 100%; }
 .thread li .t { opacity: .7; font-size: 12px; white-space: nowrap; }
 .thread li b { font-size: 12px; letter-spacing: .1em; }
 #msText { width: 100%; box-sizing: border-box; background: #0d0603; border: 1px solid #6b4a2a; border-radius: 3px; color: #f4e6bf; padding: 8px; font: inherit; }
+
+/* ready check and discord */
+table.rdy { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.rdy th, table.rdy td { text-align: left; padding: 6px 6px; border-bottom: 1px solid rgba(201,163,74,.18); vertical-align: top; }
+table.rdy thead th { font-size: 12px; letter-spacing: .06em; opacity: .75; }
+table.rdy td.ok, .ok { color: #8fd18f; }
+table.rdy td.no { color: #b0866a; }
+table.rdy td.warn { color: #e6c46a; }
+.vc { margin: 8px 0; }
+.pill { display: inline-flex; align-items: center; gap: 5px; margin: 3px 5px 0 0; padding: 2px 8px; border-radius: 12px; background: rgba(255,240,200,.08); font-size: 13px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #888; display: inline-block; }
+.dot.online { background: #43b581; } .dot.idle { background: #faa61a; } .dot.dnd { background: #f04747; }

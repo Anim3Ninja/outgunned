@@ -13,5 +13,7 @@
     "url": "https://script.google.com/macros/s/AKfycbw1h6K47VIi32_UoQjcGGh2hHZV1Ltpur9WdhcZT3eD2_aZsPuTjhF1sdxzie4xFmNw/exec",
     "tableWord": "sphinx"
   },
-  "_help_table": "Table board: after deploying GM Notes/Table board/table.gs as a web app (see SETUP.txt), paste its web app URL into table.url. tableWord must match TABLE_WORD in the script. Leave url empty and the board button stays hidden."
+  "_help_table": "Table board: after deploying GM Notes/Table board/table.gs as a web app (see SETUP.txt), paste its web app URL into table.url. tableWord must match TABLE_WORD in the script. Leave url empty and the board button stays hidden.",
+  "_help_discord": "The Director screen's Ready tab reads this server's public widget (Server Settings > Widget > Enable server widget). The server id is public and is not a secret.",
+  "discord": { "guildId": "1583474941355884667" }
 }
