@@ -10,6 +10,8 @@
   if (!bar && !PAGE) return;
 
   const FAST = 6000, SLOW = 20000;
+  let tabSel = 'table', me = '', chars = [], lastSave = 0, sendT = 0, pend = {}, saveMsg = '';
+  try { me = localStorage.getItem('tbMe') || ''; } catch (e) {}
   let cfg = null, state = null, seenRev = -1, lastHeat = null, panelOpen = false, timer = 0, busy = false, failed = false, mode = 'board', codeMsg = '';
   const shelf = document.getElementById('nvBoard');   // the top bookshelf on the desk opens the board; the toolbar button is for pages without it
 
@@ -53,6 +55,17 @@
       <ul><li><b>Tired:</b> no penalty, but one step nearer Broken.</li><li><b>Hurt:</b> Brawn rolls.</li><li><b>Nervous:</b> Nerves rolls.</li><li><b>Like a Fool:</b> Smooth rolls.</li><li><b>Distracted:</b> Focus rolls.</li><li><b>Scared:</b> Crime rolls.</li><li><b>Broken:</b> every roll, on top of the others.</li></ul>
       <p>Less common: <b>Relaxed</b> (good: it soaks up the next Condition), <b>Poisoned</b> (a coin flip each turn, heads loses 1 Grit), <b>Stunned</b> (no Luck for +1 or Feats), <b>Frozen</b> (a worse touch on steady-hand rolls) and <b>Weak</b> (no Free Re-rolls). You can hold three Conditions; a fourth makes you Broken.</p>`]
   };
+  HELP.speed = ['How does a ride chase work?', `<p>A ride chase, played with Need and Speed. <b>Need</b> is how far you have to go; <b>Speed</b> is how fast you are going. Each <b>Action Turn</b> you roll to push the ride: a Basic holds your Speed, a Critical adds 1, an Extreme adds 2, an Impossible adds 3, and a failure takes 1 away. At the end of the turn your Need fills by your Speed. Then comes a <b>Reaction Turn</b>, when the road or the pursuit hits back, and each failure costs 1 Speed. Fill Need before any countdown ends. At Speed 5 the driver\u2019s Action Rolls become Gambles, and at Speed 6 (Top Speed) the driver takes -1. Red-edged Need boxes are Hot Boxes: something happens when you reach them.</p>`];
+  HELP.ride = ['How can each of us help on a ride chase?', `<p><b>The driver</b> rolls <b>Nerves + Drive</b> to steer, swerve and floor it. Spend Luck for +1 die on the roll that matters.</p>
+      <p><b>Everyone else is not just luggage.</b> Say what you do, then let the roll follow:</p>
+      <ul><li><b>Help the driver:</b> say who you are helping and how. Help gives a friend +1 die, an automatic success, or the right to try at all.</li>
+      <li><b>Navigate:</b> <i>Focus + Detect</i> to read the traffic or find another way when the road is blocked; <i>Crime + Streetwise</i> for shortcuts and back lanes; <i>Nerves + Awareness</i> to find a way out.</li>
+      <li><b>Gun:</b> <i>Nerves + Shoot</i> at whatever is behind you.</li>
+      <li><b>Mechanic:</b> <i>Focus + Fix</i> to keep an engine alive or patch it up.</li>
+      <li><b>Stunt:</b> <i>Brawn + Stunt</i> to jump aboard, leap clear, haul something out of the way or ride the running board.</li>
+      <li><b>Watch and hold:</b> watch the road behind, hold the door, pass the tool, steady the driver.</li>
+      <li><b>Keep your head down:</b> on a Reaction Turn the Director may ask everyone for a roll to stay low or stay aboard.</li></ul>
+      <p>Use any Feat that fits, and remember a Spotlight can save a ride that is about to be destroyed.</p>`];
   const CHASE_HELP = {
     run: 'A Run: every turn each of you makes a Dangerous Reaction Roll. Fail to score at least a Basic after the first turn and you fall behind unless a friend helps. If you lose no Grit you have found an opening: use it to help a friend or to make the next turn easier. Lose all your Grit before it ends and you are caught, not killed.',
     dash: 'A short dash: two successes in a row and you are clear. Two failures in a row and they have you.',
@@ -116,6 +129,27 @@
       body = `<div class="row"><span>${c.showTotal ? 'Turn ' + t + ' of ' + tot : 'Turn ' + t}</span>${c.showTotal ? pips(t, tot, () => 'lg') : ''}</div>`;
       const f = (c.fallen || []).filter(Boolean);
       body += f.length ? `<div class="tb-note">Fallen behind: ${f.map(esc).join(', ')}</div>` : '';
+    } else if (c.kind === 'speed') {
+      const tot = num(c.need, 4, 16, 10), fill = num(c.filled, 0, tot, 0), sp = num(c.speed, 0, 6, 0), arm = num(c.armor, 0, 9, 0);
+      const cd = num(c.countdown, 0, 20, 0), left = num(c.left, 0, cd, 0), turn = num(c.turn, 1, 99, 1), react = c.phase === 'reaction';
+      let sg = '';
+      for (let i = 1; i <= 6; i++) sg += `<span class="tb-pip lg ${i <= sp ? 'good on' : ''} ${i >= 5 ? 'pt' : ''}">${i}</span>`;
+      let ng = '';
+      if (c.secret) { for (let i = 1; i <= fill; i++) ng += '<span class="tb-pip lg good on"></span>'; ng += '<span class="tb-pip lg">?</span>'; }
+      else for (let i = 1; i <= tot; i++) ng += `<span class="tb-pip lg ${i <= fill ? 'good on' : ''} ${c.hot && (i === 3 || i === 6) ? 'hotbox' : ''}"></span>`;
+      body = `<div class="row"><span>${react ? 'Reaction Turn' : 'Action Turn'} ${turn}: ${react ? 'the pursuit hits back' : 'push the ride'}</span></div>
+        <div class="row"><span>Speed ${sp}${sp >= 6 ? ' (Top Speed)' : ''}</span><div class="tb-pips">${sg}</div></div>
+        <div class="row"><span>${c.secret ? 'Need: ' + fill + ' filled (the total is secret)' : 'Need ' + fill + ' of ' + tot}</span><div class="tb-pips">${ng}</div></div>`;
+      if (cd) body += `<div class="row"><span>Turns left ${left} of ${cd}</span>${pips(left, cd, () => 'lg')}</div>`;
+      if (arm) body += `<div class="row"><span>The ride\u2019s Armor ${arm}</span>${pips(arm, arm, () => 'lg')}</div>`;
+      if (sp >= 6) body += '<div class="tb-note">Top Speed: the driver takes -1 on Action Rolls.</div>';
+      else if (sp === 5) body += '<div class="tb-note">Speed 5: the driver\u2019s Action Rolls are Gambles.</div>';
+      if (cd && left === 0 && !c.outcome) body += '<div class="tb-note tb-err">The countdown has run out.</div>';
+      const crew = (Array.isArray(state && state.party) ? state.party : []).map((m) => m.name).filter(Boolean);
+      const drv = String(c.driver || '').slice(0, 40);
+      if (drv) body += `<div class="tb-driver"><b>\u2638 Driver: ${esc(drv)}</b><span>${crew.filter((n) => n !== drv).length ? 'Helping: ' + crew.filter((n) => n !== drv).map(esc).join(', ') : ''}</span></div>`;
+      else body += '<div class="tb-note">No driver has been named yet.</div>';
+      body += help('speed') + help('ride');
     } else if (c.kind === 'dash') {
       body = `<div class="row"><span>Two clean rolls in a row to get clear</span>${pips(num(c.ok, 0, 2, 0), 2, () => 'good lg')}</div>
         <div class="row"><span>Two slips in a row and they have you</span>${pips(num(c.bad, 0, 2, 0), 2, () => 'lg')}</div>`;
@@ -129,7 +163,7 @@
         <div class="row"><span>Turn ${t} of ${tot}</span>${pips(t, tot, () => 'lg')}</div>`;
     }
     let out = '';
-    if (c.outcome === 'clear') out = '<div class="tb-out clear">You are clear</div>';
+    if (c.outcome === 'clear') out = `<div class="tb-out clear">${c.kind === 'speed' ? 'Need is full: you made it' : 'You are clear'}</div>`;
     else if (c.outcome === 'caught') out = '<div class="tb-out caught">They have you</div>';
     const how = CHASE_HELP[c.kind] ? `<div class="tb-note">${CHASE_HELP[c.kind]}</div>` : '';
     return `<div class="tb-sec"><div class="tb-chase"><h4>\u2756 ${nm}</h4>${body}${out}${how}</div></div>`;
@@ -149,6 +183,61 @@
     return `<div class="tb-sec"><div class="tb-lab"><span>The party</span><span>Grit boxes marked</span></div>${rows}<div class="tb-note">Red boxes are marked. The gold-edged 8th is the Bad Box and the red-edged 12th is the Hot Box.</div>${help('grit')}</div>`;
   }
 
+  const CONDS = ['Tired', 'Hurt', 'Nervous', 'Like a Fool', 'Distracted', 'Scared', 'Broken', 'Relaxed', 'Poisoned', 'Stunned', 'Frozen', 'Weak'];
+  const partyOf = (s) => (Array.isArray(s && s.party) ? s.party : []);
+
+  function tabsBar(s) {
+    const p = partyOf(s); if (!p.length) return '';
+    return `<div class="tb-tabs" role="tablist"><button type="button" role="tab" data-tab="table" aria-selected="${tabSel === 'table'}">Table</button>${p.map((m) => `<button type="button" role="tab" data-tab="${esc(m.slug)}" aria-selected="${tabSel === m.slug}">${esc(m.name || m.slug)}${me === m.slug ? ' \u2605' : ''}</button>`).join('')}</div>`;
+  }
+
+  function characterBlock(s, m) {
+    const ch = chars.find((c) => c.slug === m.slug) || {};
+    const mine = !!s.playerEdit && me === m.slug;
+    const grit = num(m.grit, 0, 12, 0), luck = num(m.luck, 0, 9, 1), held = Array.isArray(m.cond) ? m.cond : [];
+    let g = '';
+    for (let i = 1; i <= 12; i++) {
+      const cls = `tb-pip lg ${i <= grit ? 'on' : ''} ${i === 8 ? 'bad' : ''} ${i === 12 ? 'hotbox' : ''}`;
+      g += mine ? `<button type="button" class="${cls}" data-a="grit" data-n="${i}" aria-label="Grit box ${i}${i === 8 ? ' (Bad Box)' : i === 12 ? ' (Hot Box)' : ''}"></button>` : `<span class="${cls}"></span>`;
+    }
+    const chips = mine
+      ? CONDS.map((x) => `<button type="button" class="tb-chip ${held.includes(x) ? 'on' : ''}" data-a="cond" data-c="${esc(x)}" aria-pressed="${held.includes(x)}">${esc(x)}</button>`).join('')
+      : (held.length ? held.map((x) => `<span class="tb-chip on">${esc(x)}</span>`).join('') : '<span class="tb-note">No Conditions.</span>');
+    const head = `<div class="tb-char">${ch.portrait ? `<img src="${esc(ch.portrait)}" alt="${esc(ch.name || m.name)}">` : ''}<div><div class="tb-cname">${esc(ch.name || m.name || m.slug)}</div><div class="tb-crole">${esc([ch.role, ch.tagline].filter(Boolean).join(' \u00b7 '))}</div></div></div>`;
+    const who = s.playerEdit
+      ? (mine ? `<div class="tb-note">You are playing ${esc(m.name || ch.name)}. Tap a Grit box to set how many are marked; tap it again to take one back. Luck and Conditions are yours to change too. <button type="button" class="tb-link" data-a="notme">Not me</button></div>`
+        : `<div class="tb-me"><button type="button" class="tb-dirbtn" data-a="me" data-s="${esc(m.slug)}">I am playing ${esc(m.name || ch.name)}</button></div>`)
+      : '<div class="tb-note">The Director marks Grit, Luck and Conditions for now. They may let you tick your own later.</div>';
+    const sheet = ch.sheet ? `<div class="tb-note"><a href="${esc(ch.sheet)}" target="_blank" rel="noopener">Open ${esc(m.name || ch.name)}\u2019s character sheet (PDF)</a></div>` : '';
+    return `<div class="tb-sec">${head}${who}
+      <div class="tb-lab" style="margin-top:8px"><span>Grit</span><span>${grit} of 12 marked</span></div><div class="tb-pips">${g}</div>
+      <div class="tb-note">Gold edge: the Bad Box (a Condition). Red edge: the Hot Box (2 Luck, and the next failed Dangerous Roll sends you to the Death Roulette).</div>
+      <div class="tb-lab" style="margin-top:8px"><span>Luck</span><span>${mine ? `<button type="button" class="tb-step" data-a="luck" data-d="-1" aria-label="Luck down">\u2212</button> <b>${luck}</b> <button type="button" class="tb-step" data-a="luck" data-d="1" aria-label="Luck up">+</button>` : '\u2726'.repeat(luck) || '0'}</span></div>
+      <div class="tb-lab" style="margin-top:8px"><span>Conditions</span></div><div class="tb-chips">${chips}</div>${saveMsg ? `<div class="tb-note tb-err">${esc(saveMsg)}</div>` : ''}${sheet}${help('grit')}</div>`;
+  }
+
+  /* a player ticking their own character: shown at once, then sent to the board a moment later */
+  async function flushEdits() {
+    sendT = 0;
+    const jobs = pend; pend = {};
+    for (const slug of Object.keys(jobs)) {
+      const m = partyOf(state).find((x) => x.slug === slug); if (!m) continue;
+      try {
+        const r = await fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: cfg.tableWord || '', player: { slug, grit: m.grit, luck: m.luck, cond: m.cond || [] } }) });
+        const j = await r.json();
+        if (!j || !j.ok) throw new Error((j && j.error) || 'refused');
+        saveMsg = ''; m.mr = j.mr; seenRev = j.rev;
+      } catch (e) { saveMsg = 'That did not reach the board (' + ((e && e.message) || 'offline') + '). Try again.'; lastSave = 0; }
+      render();
+    }
+  }
+  function editMine(patch) {
+    const m = partyOf(state).find((x) => x.slug === me); if (!m || !state.playerEdit) return;
+    Object.assign(m, patch); pend[me] = true; lastSave = Date.now(); saveMsg = '';
+    render(); clearTimeout(sendT); sendT = setTimeout(flushEdits, 450);
+    if (patch.grit != null && patch.grit >= 8) { /* the board shows the Bad and Hot Box notes under the boxes */ }
+  }
+
   function when(s) {
     if (!s || !s.t) return '';
     const d = new Date(s.t); if (isNaN(d)) return '';
@@ -158,8 +247,11 @@
   function render() {
     if (mode === 'code') return;
     if (!state) { panel.innerHTML = `<div class="tb-head"><span>The table board</span><button class="tb-x" type="button" aria-label="Close the board">\u00d7</button></div><div class="tb-note ${failed ? 'tb-err' : ''}">${failed ? 'The board could not be reached. Trying again.' : 'Reading the board\u2026'}</div>`; return; }
+    const mem = partyOf(state).find((x) => x.slug === tabSel);
+    if (tabSel !== 'table' && !mem) tabSel = 'table';
+    const content = mem ? characterBlock(state, mem) : `${noticeBlock(state)}${whereBlock(state)}${heatBlock(state)}${chaseBlock(state.chase)}${partyBlock(state)}`;
     panel.innerHTML = `<div class="tb-head"><span>The table board</span><button class="tb-x" type="button" aria-label="Close the board">\u00d7</button></div>
-      ${noticeBlock(state)}${whereBlock(state)}${heatBlock(state)}${chaseBlock(state.chase)}${partyBlock(state)}
+      ${tabsBar(state)}${content}
       <div class="tb-foot"><span class="${failed ? 'tb-err' : ''}">${failed ? 'Connection lost. Showing the last news.' : esc(when(state))}</span><button type="button" data-a="refresh">refresh</button></div>
       <div class="tb-dirbar"><button type="button" class="tb-dirbtn" data-a="director">Director</button></div>`;
   }
@@ -192,13 +284,16 @@
           const j = await r.json();
           if (!j || !j.ok || !j.state) throw new Error('bad');
           failed = false;
-          const s = j.state, heat = num(s.heat && s.heat.n, 0, 30, 4);
-          const changed = s.rev !== seenRev;
-          state = s; summary();
-          if (changed && seenRev !== -1 && !panelOpen) mark(true);
-          if (lastHeat != null && heat > lastHeat && !panelOpen) mark(true);
-          lastHeat = heat; seenRev = s.rev;
-          if (changed || panelOpen) render();
+          if (sendT || Date.now() - lastSave < 3500) { /* the player is ticking their own sheet: do not overwrite it with an older picture */ }
+          else {
+            const s = j.state, heat = num(s.heat && s.heat.n, 0, 30, 4);
+            const changed = s.rev !== seenRev;
+            state = s; summary();
+            if (changed && seenRev !== -1 && !panelOpen) mark(true);
+            if (lastHeat != null && heat > lastHeat && !panelOpen) mark(true);
+            lastHeat = heat; seenRev = s.rev;
+            if (changed || panelOpen) render();
+          }
         } finally { clearTimeout(t); }
       }
     } catch (e) { failed = true; if (panelOpen) render(); }
@@ -223,6 +318,12 @@
     else if (e.target.closest('[data-a="refresh"]')) poll();
     else if (e.target.closest('[data-a="director"]')) { mode = 'code'; codeMsg = ''; renderCode(); }
     else if (e.target.closest('[data-a="back"]')) { mode = 'board'; codeMsg = ''; render(); }
+    else if (e.target.closest('[role=tab]')) { tabSel = e.target.closest('[role=tab]').dataset.tab; render(); }
+    else if (e.target.closest('[data-a="me"]')) { me = e.target.closest('[data-a="me"]').dataset.s; try { localStorage.setItem('tbMe', me); } catch (x) {} render(); }
+    else if (e.target.closest('[data-a="notme"]')) { me = ''; try { localStorage.removeItem('tbMe'); } catch (x) {} render(); }
+    else if (e.target.closest('[data-a="grit"]')) { const n = Number(e.target.closest('[data-a="grit"]').dataset.n), m = partyOf(state).find((x) => x.slug === me); if (m) editMine({ grit: num(m.grit, 0, 12, 0) === n ? n - 1 : n }); }
+    else if (e.target.closest('[data-a="luck"]')) { const d = Number(e.target.closest('[data-a="luck"]').dataset.d), m = partyOf(state).find((x) => x.slug === me); if (m) editMine({ luck: num(num(m.luck, 0, 9, 1) + d, 0, 9, 1) }); }
+    else if (e.target.closest('[data-a="cond"]')) { const c = e.target.closest('[data-a="cond"]').dataset.c, m = partyOf(state).find((x) => x.slug === me); if (m) { const h = Array.isArray(m.cond) ? m.cond : []; editMine({ cond: h.includes(c) ? h.filter((y) => y !== c) : h.concat(c) }); } }
   });
 
   /* ---- the Director button: checks the code by decrypting the Director data, exactly as the Director's screen does.
@@ -274,6 +375,7 @@
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && cfg) poll(); });
 
+  fetch('data/characters.json').then((r) => (r.ok ? r.json() : {})).then((c) => { chars = (c && c.characters) || []; if (state && panelOpen) render(); }).catch(() => {});
   fetch('data/config.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((c) => {
     const t = (c && c.table) || {};
     if (!String(t.url || '').trim()) return;

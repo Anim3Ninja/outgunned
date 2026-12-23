@@ -18,7 +18,7 @@
   const EMBED = /[?&]embed=1/.test(location.search);
   if (EMBED) document.documentElement.classList.add('embed');
   const CONDITIONS = ['Tired', 'Hurt', 'Nervous', 'Like a Fool', 'Distracted', 'Scared', 'Broken', 'Relaxed', 'Poisoned', 'Stunned', 'Frozen', 'Weak'];
-  const KINDS = { run: 'A Run', dash: 'A short dash', extended: 'Slip away', timed: 'Escape against the clock' };
+  const KINDS = { run: 'A Run (on foot)', speed: 'A ride chase (Need and Speed)', dash: 'A short dash', extended: 'Slip away', timed: 'Escape against the clock' };
 
   /* What the players may see for each scene: places only, nothing that gives the next scene away. Editable on the Table tab. */
   const LABELS = { 1: 'Dinner at the Ritz, Cairo', 2: 'Up the Nile', 3: 'The far bank', 4: 'The ridge', 5: 'The plateau', 6: 'The great doors', 7: 'A hidden passage', 8: 'The Outer Hall', 9: 'The twisted passage', 10: 'The river tunnel', 11: 'Deep underground', 12: 'The priest\u2019s rooms', 13: 'The underground river', 14: 'The Inner Hall', 15: 'The plinth', 16: 'The inner sanctum', 17: 'The way out', 18: 'On the river', 19: 'On the run', 20: 'The Ritz, Cairo', 21: 'The streets of Cairo', 22: 'The aerodrome' };
@@ -31,7 +31,7 @@
   let S, DIR;              // S = shared state, DIR = Director-only local state
   let tab = 'scenes';
   const saved = store.get(LS, null);
-  S = (saved && saved.state) || { heat: { n: 4, points: 0, earned: [] }, party: [], chase: null, scene: null, notices: [] };
+  S = (saved && saved.state) || { heat: { n: 4, points: 0, earned: [] }, party: [], chase: null, scene: null, notices: [], playerEdit: false };
   DIR = (saved && saved.dir) || { scene: 1, done: [], specials: 0, spTurn: -1 };
 
   /* ---------- crypto ---------- */
@@ -90,11 +90,32 @@
       const j = await (await fetch(u)).json();
       if (j && j.ok && j.state) {
         const s = j.state;
-        if ((s.rev || 0) > 0) { S = { heat: s.heat || S.heat, party: s.party || [], chase: s.chase || null, scene: s.scene || null, notices: Array.isArray(s.notices) ? s.notices : [], rev: s.rev }; persist(); say('Connected. Board loaded.', 'good'); }
+        if ((s.rev || 0) > 0) { S = { heat: s.heat || S.heat, party: s.party || [], chase: s.chase || null, scene: s.scene || null, notices: Array.isArray(s.notices) ? s.notices : [], playerEdit: !!s.playerEdit, rev: s.rev }; persist(); say('Connected. Board loaded.', 'good'); }
         else { say('Connected. The board was empty, so yours is being sent.', ''); push(); }
       } else say('The board did not answer properly. Check the set-up.', 'bad');
     } catch { say('The board could not be reached. Working locally.', 'bad'); }
   }
+
+  // players' own edits come in while the Director's screen is open; take them in unless a save is waiting
+  async function takePlayerEdits() {
+    if (!cfg.url || !M || dirty || pushing || document.hidden) return;
+    try {
+      const u = cfg.url + (cfg.url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(cfg.tableWord || '') + '&token=' + encodeURIComponent(M.token) + '&_=' + Date.now();
+      const j = await (await fetch(u)).json();
+      if (!j || !j.ok || !j.state || dirty || pushing) return;
+      let hit = false;
+      (j.state.party || []).forEach((sm) => {
+        const m = S.party.find((x) => x.slug === sm.slug);
+        if (!m || (Number(sm.mr) || 0) <= (Number(m.mr) || 0)) return;
+        const before = m.grit;
+        m.grit = sm.grit; m.luck = sm.luck; m.cond = Array.isArray(sm.cond) ? sm.cond : []; m.mr = sm.mr; hit = true;
+        if (before < 8 && m.grit >= 8) toast(m.name + ' marked the Bad Box: a Condition.');
+        else if (before < 12 && m.grit >= 12) toast(m.name + ' marked the Hot Box: 2 Luck.');
+      });
+      if (hit) { S.rev = j.state.rev; persist(); const ae = document.activeElement; if (!(ae && ae.tagName === 'INPUT' && ae.type === 'text')) render(true); }
+    } catch {}
+  }
+  setInterval(takePlayerEdits, 5000);
 
   /* ---------- helpers ---------- */
   let toastT = 0;
@@ -124,6 +145,7 @@
   function newChase(kind, name) {
     const base = { kind, name: name || (kind === 'run' ? 'The chase' : 'The escape'), outcome: null };
     if (kind === 'run') Object.assign(base, { turn: 1, total: 5, showTotal: false, fallen: [] });
+    if (kind === 'speed') Object.assign(base, { need: 10, filled: 0, speed: 1, secret: false, hot: true, armor: 0, driver: '', countdown: 0, left: 0, phase: 'action', turn: 1 });
     if (kind === 'dash') Object.assign(base, { ok: 0, bad: 0 });
     if (kind === 'extended') Object.assign(base, { need: 3, got: 0, limit: 3, fails: 0 });
     if (kind === 'timed') Object.assign(base, { need: 3, got: 0, turns: 5, turn: 0 });
@@ -152,6 +174,9 @@
       <div class="row"><input type="text" id="scText" class="grow" maxlength="60" value="${esc(sc && sc.text != null ? sc.text : labelFor(n))}" aria-label="What the players see">
         <button type="button" data-a="sc-save">Save wording</button><button type="button" data-a="sc-reset">Use scene ${n}\u2019s</button></div>
       <p class="note">Scene ${n} (${esc((M.scenes.find((x) => x.n === n) || {}).title || '')}) is where you are. The wording above is what players read, and it follows you when you move scenes. Keep it to a place, never a hint of what is coming.</p></div>
+      <h2>Players\u2019 own sheets</h2><div class="card">
+      <div class="row"><label><input type="checkbox" data-a="pe-on" ${S.playerEdit ? 'checked' : ''}> Let players tick their own Grit, Luck and Conditions on the board</label></div>
+      <p class="note">When this is on, each player picks their character on the board and can change only that character\u2019s Grit, Luck and Conditions. You still see everything, and your own changes work as before. Heat, chases and notices stay yours. Switch it off at any time.</p></div>
       <h2>Notices to the table</h2><div class="card">
       <div class="row"><input type="text" id="ntText" class="grow" maxlength="${NOTICE_LEN}" placeholder="A short note for the players\u2026" aria-label="New notice"><button type="button" class="go" data-a="nt-send">Send</button></div>
       <div class="chips">${QUICK.map((q, i) => `<button type="button" class="chip" data-a="nt-quick" data-i="${i}">${esc(q.length > 34 ? q.slice(0, 32) + '\u2026' : q)}</button>`).join('')}</div>
@@ -182,6 +207,21 @@
         <div class="lab">Fallen behind (tap to toggle)</div><div class="chips">${(S.party.length ? S.party : []).map((p) => `<button type="button" class="chip ${c.fallen.includes(p.name) ? 'on' : ''}" data-a="c-fall" data-n="${esc(p.name)}">${esc(p.name)}</button>`).join('') || '<span class="note">Add the party first.</span>'}</div>
         <div class="heat-line"><span class="lab">Special Actions (Director only)</span><br>Used ${sp} of 3. ${spUsed ? 'One already used this turn.' : 'None used this turn.'}
         <div class="row"><button type="button" data-a="c-special" ${sp >= 3 || spUsed ? 'disabled' : ''}>Log a Special Action</button><button type="button" data-a="c-special-undo" ${sp ? '' : 'disabled'}>Undo</button></div></div>`;
+    } else if (c.kind === 'speed') {
+      const done = c.filled >= c.need;
+      ctl = `<div class="heat-line"><span class="lab">${c.phase === 'action' ? 'Action Turn' : 'Reaction Turn'} ${c.turn}</span><br>${c.phase === 'action' ? 'The party rolls to push the ride (Basic to start). Then tap the result below, and end the turn: Need fills by Speed.' : 'Cairo (or the pursuit) hits back: Reaction, Dangerous, Critical. Each failure costs 1 Speed. Then end the Reaction Turn.'}</div>
+        <div class="row"><span class="lab">Speed</span>${stepper('s-speed', c.speed, 'Speed')}<span class="note">${c.speed >= 6 ? 'Top Speed: the driver takes -1.' : c.speed === 5 ? 'Speed 5: the driver\u2019s Action Rolls are Gambles.' : 'Speed runs 0 to 6.'}</span></div>
+        <div class="lab">Action roll result</div>
+        <div class="row"><button type="button" data-a="s-roll" data-r="fail">Failure: Speed -1</button><button type="button" data-a="s-roll" data-r="0">Basic: no change</button><button type="button" data-a="s-roll" data-r="1">Critical +1</button><button type="button" data-a="s-roll" data-r="2">Extreme +2</button><button type="button" data-a="s-roll" data-r="3">Impossible +3</button></div>
+        <p class="note">A failure at Speed 0 wipes one filled Need box instead.</p>
+        <div class="row">${c.phase === 'action' ? `<button type="button" class="go" data-a="s-endaction">End Action Turn: fill Need by ${c.speed}</button>` : `<button type="button" data-a="s-reactfail">Reaction failure: Speed -1</button><button type="button" class="go" data-a="s-endreact">End Reaction Turn</button>`}</div>
+        <div class="row"><span class="lab">Need</span>${stepper('s-need', c.need, 'Need boxes')}<span class="lab">Filled</span>${stepper('s-filled', c.filled, 'Need filled')}</div>
+        <div class="row"><span class="lab">Countdown (0 = none)</span>${stepper('s-cd', c.countdown, 'Countdown turns')}<span class="lab">Left</span>${stepper('s-cdleft', c.left, 'Turns left')}</div>
+        <div class="lab">Driver (tap a name; tap again to clear)</div>
+        <div class="chips">${S.party.length ? S.party.map((p) => `<button type="button" class="chip ${c.driver === p.name ? 'on' : ''}" data-a="s-driver" data-n="${esc(p.name)}">${esc(p.name)}</button>`).join('') : '<span class="note">Add the party first.</span>'}</div>
+        <div class="row"><span class="lab">Vehicle Armor (0 = hide)</span>${stepper('s-armor', c.armor, 'Armor')}</div>
+        <div class="row"><label><input type="checkbox" data-a="s-secret" ${c.secret ? 'checked' : ''}> Keep the Need total secret</label><label><input type="checkbox" data-a="s-hot" ${c.hot ? 'checked' : ''}> Mark the 3rd and 6th Need boxes as Hot Boxes</label></div>
+        ${done ? '<p class="note">Need is full: they have made it. The Countdown left decides what they see next.</p>' : ''}`;
     } else if (c.kind === 'dash') {
       ctl = `<div class="row"><span class="lab">Clean rolls in a row</span>${stepper('c-ok', c.ok, 'Clean rolls')}</div><div class="row"><span class="lab">Slips in a row</span>${stepper('c-bad', c.bad, 'Slips')}</div>
         <p class="note">Consecutive Successes: two clean rolls in a row gets them clear; two slips in a row and they are caught. A roll of the other kind resets the run, so use the minus buttons.</p>`;
@@ -223,6 +263,9 @@
   /* ---------- actions ---------- */
   // while sharing is on, moving scenes carries the players' wording along to the new scene's
   function followScene() { if (S.scene && S.scene.on) S.scene = { on: true, text: labelFor(DIR.scene) }; }
+  // Need and Speed helpers: a full Need means they have made it; every Turn counts off any Countdown
+  function speedOut(c) { if (c.filled >= c.need) c.outcome = 'clear'; else if (c.outcome === 'clear') c.outcome = null; }
+  function tick(c) { if (c.countdown > 0 && c.left > 0) c.left -= 1; }
   function onAction(btn) {
     const a = btn.dataset.a, d = Number(btn.dataset.d || 0), c = S.chase;
     switch (a) {
@@ -237,6 +280,7 @@
       case 'scene+': if (!DIR.done.includes(DIR.scene)) DIR.done.push(DIR.scene); DIR.scene = Math.min(M.scenes.length, DIR.scene + 1); followScene(); break;
       case 'scene-go': DIR.scene = Number(btn.dataset.n); followScene(); break;
       case 'sc-on': S.scene = { on: btn.checked, text: (S.scene && S.scene.text != null) ? S.scene.text : labelFor(DIR.scene) }; break;
+      case 'pe-on': S.playerEdit = btn.checked; toast(btn.checked ? 'Players can now tick their own Grit, Luck and Conditions.' : 'Player edits are off.'); break;
       case 'sc-save': { const v = ($('#scText').value || '').trim().slice(0, 60); S.scene = { on: !!(S.scene && S.scene.on), text: v || labelFor(DIR.scene), custom: true }; toast('Wording saved.'); break; }
       case 'sc-reset': S.scene = { on: !!(S.scene && S.scene.on), text: labelFor(DIR.scene) }; break;
       case 'nt-send': case 'nt-quick': {
@@ -257,6 +301,24 @@
       case 'c-fall': c.fallen = c.fallen.includes(btn.dataset.n) ? c.fallen.filter((x) => x !== btn.dataset.n) : c.fallen.concat(btn.dataset.n); break;
       case 'c-special': DIR.specials = Math.min(3, DIR.specials + 1); DIR.spTurn = c.turn; break;
       case 'c-special-undo': DIR.specials = Math.max(0, DIR.specials - 1); DIR.spTurn = -1; break;
+      case 's-need': c.need = clamp(c.need + d, 4, 16); c.filled = Math.min(c.filled, c.need); speedOut(c); break;
+      case 's-filled': c.filled = clamp(c.filled + d, 0, c.need); speedOut(c); break;
+      case 's-speed': c.speed = clamp(c.speed + d, 0, 6); break;
+      case 's-roll': {
+        const r = btn.dataset.r;
+        if (r === 'fail') { if (c.speed > 0) c.speed -= 1; else if (c.filled > 0) c.filled -= 1; }
+        else c.speed = clamp(c.speed + Number(r), 0, 6);
+        speedOut(c); break;
+      }
+      case 's-endaction': c.filled = Math.min(c.need, c.filled + c.speed); c.phase = 'reaction'; tick(c); speedOut(c); toast('Need fills by ' + c.speed + '.'); break;
+      case 's-endreact': c.phase = 'action'; c.turn += 1; tick(c); break;
+      case 's-reactfail': c.speed = Math.max(0, c.speed - 1); break;
+      case 's-cd': c.countdown = clamp(c.countdown + d, 0, 20); c.left = d > 0 ? c.countdown : Math.min(c.left, c.countdown); break;
+      case 's-cdleft': c.left = clamp(c.left + d, 0, c.countdown || 0); break;
+      case 's-driver': c.driver = c.driver === btn.dataset.n ? '' : btn.dataset.n; break;
+      case 's-armor': c.armor = clamp(c.armor + d, 0, 9); break;
+      case 's-secret': c.secret = btn.checked; break;
+      case 's-hot': c.hot = btn.checked; break;
       case 'c-ok': c.ok = clamp(c.ok + d, 0, 2); c.outcome = outcomeOf(c); break;
       case 'c-bad': c.bad = clamp(c.bad + d, 0, 2); c.outcome = outcomeOf(c); break;
       case 'c-need': c.need = clamp(c.need + d, 1, 12); c.outcome = outcomeOf(c); break;
@@ -267,7 +329,7 @@
       case 'c-tturn': c.turn = clamp(c.turn + d, 0, 21); c.outcome = outcomeOf(c); break;
       case 'p-toggle': {
         const s = btn.dataset.s, at = S.party.findIndex((p) => p.slug === s);
-        if (at >= 0) S.party.splice(at, 1); else S.party.push({ slug: s, name: nameOf(s), grit: 0, luck: 1, cond: [] });
+        if (at >= 0) S.party.splice(at, 1); else S.party.push({ slug: s, name: nameOf(s), grit: 0, luck: 1, cond: [], mr: 0 });
         break;
       }
       case 'p-grit': { const p = S.party[Number(btn.dataset.i)], n = Number(btn.dataset.n); p.grit = p.grit === n ? n - 1 : n;
@@ -365,7 +427,7 @@
   $('#app').addEventListener('change', (e) => {
     const a = e.target.dataset && e.target.dataset.a;
     if (a === 'c-show') { S.chase.showTotal = e.target.checked; changed(); }
-    else if (a === 'sc-on') onAction(e.target);
+    else if (a === 'sc-on' || a === 's-secret' || a === 's-hot' || a === 'pe-on') onAction(e.target);
   });
   $('#lockForm').addEventListener('submit', async (e) => {
     e.preventDefault(); const msg = $('#lockMsg'); msg.textContent = 'Checking\u2026';
