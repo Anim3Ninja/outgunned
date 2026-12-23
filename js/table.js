@@ -10,6 +10,7 @@
   if (!bar && !PAGE) return;
 
   const FAST = 6000, SLOW = 20000;
+  let tgDraft = '', tgMsg = '', tgBusy = false, thread = { msgs: [], msgOn: false }, threadFor = '';
   let tabSel = 'table', me = '', chars = [], lastSave = 0, sendT = 0, pend = {}, saveMsg = '';
   try { me = localStorage.getItem('tbMe') || ''; } catch (e) {}
   let cfg = null, state = null, seenRev = -1, lastHeat = null, panelOpen = false, timer = 0, busy = false, failed = false, mode = 'board', codeMsg = '';
@@ -56,6 +57,7 @@
       <p>Less common: <b>Relaxed</b> (good: it soaks up the next Condition), <b>Poisoned</b> (a coin flip each turn, heads loses 1 Grit), <b>Stunned</b> (no Luck for +1 or Feats), <b>Frozen</b> (a worse touch on steady-hand rolls) and <b>Weak</b> (no Free Re-rolls). You can hold three Conditions; a fourth makes you Broken.</p>`]
   };
   HELP.speed = ['How does a ride chase work?', `<p>A ride chase, played with Need and Speed. <b>Need</b> is how far you have to go; <b>Speed</b> is how fast you are going. Each <b>Action Turn</b> you roll to push the ride: a Basic holds your Speed, a Critical adds 1, an Extreme adds 2, an Impossible adds 3, and a failure takes 1 away. At the end of the turn your Need fills by your Speed. Then comes a <b>Reaction Turn</b>, when the road or the pursuit hits back, and each failure costs 1 Speed. Fill Need before any countdown ends. At Speed 5 the driver\u2019s Action Rolls become Gambles, and at Speed 6 (Top Speed) the driver takes -1. Red-edged Need boxes are Hot Boxes: something happens when you reach them.</p>`];
+  HELP.rail = ['What do the circles and corners mean?', `<p>Each circle is a member of the party. Tap one to open their page; tap the first circle to come back to the table.</p><ul><li><b>Top left, gold:</b> Grit marked.</li><li><b>Top right, blue:</b> Luck left.</li><li><b>Bottom left, red:</b> how many Conditions they have.</li><li><b>Bottom right:</b> <b>D</b> is the driver in a ride chase, and \u2709 is a new message from the Director for you.</li></ul><p>A gold ring marks the character you are playing.</p>`];
   HELP.ride = ['How can each of us help on a ride chase?', `<p><b>The driver</b> rolls <b>Nerves + Drive</b> to steer, swerve and floor it. Spend Luck for +1 die on the roll that matters.</p>
       <p><b>Everyone else is not just luggage.</b> Say what you do, then let the roll follow:</p>
       <ul><li><b>Help the driver:</b> say who you are helping and how. Help gives a friend +1 die, an automatic success, or the right to try at all.</li>
@@ -105,14 +107,22 @@
       ${help('heat', HELP.heat[1].replace('%LADDER%', ladder))}</div>`;
   }
 
-  function noticeBlock(s) {
-    const list = (Array.isArray(s.notices) ? s.notices : []).filter((x) => x && x.text).slice(0, 5);
-    if (!list.length) return '';
+  function noticeBlock(s, mineOnly) {
+    const inParty = partyOf(s).some((x) => x.slug === me);
+    const who = inParty ? me : '';
+    const all = (Array.isArray(s.notices) ? s.notices : []).filter((x) => x && x.text);
+    const list = all.filter((x) => mineOnly ? (x.to && x.to === who) : (!x.to || x.to === who)).slice(0, 5);
+    const hidden = (who || mineOnly) ? 0 : all.filter((x) => x.to).length;
+    if (!list.length && !hidden) return '';
+    const nm = (slug) => { const m = partyOf(s).find((x) => x.slug === slug); return (m && m.name) || slug; };
     const rows = list.map((x) => {
       const d = new Date(x.t), tm = isNaN(d) ? '' : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      return `<li><span class="tb-nt-t">${esc(tm)}</span><span>${esc(String(x.text).slice(0, 200))}</span></li>`;
+      const txt = String(x.text).slice(0, 200);
+      if (x.to) return `<li class="tb-tg"><span class="tb-nt-t">${esc(tm)}</span><span><b>TELEGRAM FOR ${esc(String(nm(x.to)).toUpperCase())}</b><br>${esc(telegramize(txt))}</span></li>`;
+      return `<li><span class="tb-nt-t">${esc(tm)}</span><span>${esc(txt)}</span></li>`;
     }).join('');
-    return `<div class="tb-sec tb-notices"><div class="tb-lab"><span>\u2709 From the Director</span></div><ul>${rows}</ul></div>`;
+    const hint = hidden ? `<div class="tb-note">There ${hidden === 1 ? 'is a telegram' : 'are telegrams'} waiting for one of you. Open your character\u2019s tab and press \u201cI am playing\u2026\u201d to read yours.</div>` : '';
+    return `<div class="tb-sec tb-notices"><div class="tb-lab"><span>${mineOnly ? '\u2709 Telegrams for you' : '\u2709 From the Director'}</span></div><ul>${rows}</ul>${hint}</div>`;
   }
   function whereBlock(s) {
     const w = s.scene;
@@ -180,15 +190,37 @@
       return `<div class="tb-pc"><div class="nm"><span>${esc(c.name || c.slug)}</span><em>Luck ${'\u2726'.repeat(luck) || '0'}</em></div>
         <div class="tb-pips">${g}</div>${cond ? `<div class="tb-chips">${cond}</div>` : ''}</div>`;
     }).join('');
-    return `<div class="tb-sec"><div class="tb-lab"><span>The party</span><span>Grit boxes marked</span></div>${rows}<div class="tb-note">Red boxes are marked. The gold-edged 8th is the Bad Box and the red-edged 12th is the Hot Box.</div>${help('grit')}</div>`;
+    return `<div class="tb-sec"><div class="tb-lab"><span>The party</span><span>Grit boxes marked</span></div>${rows}${help('rail')}<div class="tb-note">Red boxes are marked. The gold-edged 8th is the Bad Box and the red-edged 12th is the Hot Box.</div>${help('grit')}</div>`;
   }
 
+  /* telegram style: capitals, and every full stop becomes STOP (the same function as the site's telegram form) */
+  function telegramize(text) {
+    let t = String(text == null ? '' : text).replace(/\r/g, '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+    t = t.replace(/\b(Mr|Mrs|Ms|Dr|St|Capt|Col|Lt|Prof|Messrs|No)\./gi, '$1\u0001').replace(/\b([ei])\.([ge])\./gi, '$1\u0001$2\u0001');
+    t = t.replace(/\.{2,}/g, '.');
+    t = t.replace(/\.(?=\s|$)/g, ' STOP').replace(/\u0001/g, '');
+    t = t.toUpperCase().replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    if (t && !/STOP$/.test(t) && !/[?!]$/.test(t)) t += ' STOP';
+    return t;
+  }
+  const announceMe = () => { try { if (window.parent !== window) window.parent.postMessage({ type: 'tb-me', slug: me }, '*'); } catch (e) {} };
+  const typing = () => { const a = document.activeElement; return !!(a && panel.contains(a) && /^(TEXTAREA|INPUT)$/.test(a.tagName)); };
   const CONDS = ['Tired', 'Hurt', 'Nervous', 'Like a Fool', 'Distracted', 'Scared', 'Broken', 'Relaxed', 'Poisoned', 'Stunned', 'Frozen', 'Weak'];
   const partyOf = (s) => (Array.isArray(s && s.party) ? s.party : []);
 
   function tabsBar(s) {
     const p = partyOf(s); if (!p.length) return '';
-    return `<div class="tb-tabs" role="tablist"><button type="button" role="tab" data-tab="table" aria-selected="${tabSel === 'table'}">Table</button>${p.map((m) => `<button type="button" role="tab" data-tab="${esc(m.slug)}" aria-selected="${tabSel === m.slug}">${esc(m.name || m.slug)}${me === m.slug ? ' \u2605' : ''}</button>`).join('')}</div>`;
+    const c = s.chase, drv = (c && c.kind === 'speed' && !c.outcome) ? String(c.driver || '') : '';
+    const items = p.map((m) => {
+      const ch = chars.find((x) => x.slug === m.slug) || {};
+      const grit = num(m.grit, 0, 12, 0), luck = num(m.luck, 0, 9, 1), nc = Array.isArray(m.cond) ? m.cond.length : 0;
+      const mine = me === m.slug, msg = mine && unread();
+      const br = msg ? '\u2709' : (drv && drv === m.name ? 'D' : '');
+      const tip = `${m.name || m.slug}: Grit ${grit} of 12, Luck ${luck}${nc ? ', ' + nc + (nc === 1 ? ' Condition' : ' Conditions') : ''}${mine ? ' (you)' : ''}`;
+      const face = ch.portrait ? `<img src="${esc(ch.portrait)}" alt="">` : `<span class="ini">${esc(String(m.name || m.slug).slice(0, 1))}</span>`;
+      return `<div class="tb-avw"><button type="button" role="tab" data-tab="${esc(m.slug)}" aria-selected="${tabSel === m.slug}" aria-label="${esc(tip)}" title="${esc(tip)}" class="tb-av ${mine ? 'me' : ''}">${face}<i class="c tl">${grit}</i><i class="c tr">${luck}</i>${nc ? `<i class="c bl">${nc}</i>` : ''}${br ? `<i class="c br ${msg ? 'msg' : ''}">${br}</i>` : ''}</button><span class="tb-avn">${esc(ch.short || m.name || m.slug)}</span></div>`;
+    }).join('');
+    return `<nav class="tb-rail" role="tablist" aria-label="The party"><div class="tb-avw"><button type="button" role="tab" data-tab="table" aria-selected="${tabSel === 'table'}" aria-label="The table" title="The table" class="tb-av tbl"><span class="ini">\u2756</span></button><span class="tb-avn">Table</span></div>${items}</nav>`;
   }
 
   function characterBlock(s, m) {
@@ -204,16 +236,64 @@
       ? CONDS.map((x) => `<button type="button" class="tb-chip ${held.includes(x) ? 'on' : ''}" data-a="cond" data-c="${esc(x)}" aria-pressed="${held.includes(x)}">${esc(x)}</button>`).join('')
       : (held.length ? held.map((x) => `<span class="tb-chip on">${esc(x)}</span>`).join('') : '<span class="tb-note">No Conditions.</span>');
     const head = `<div class="tb-char">${ch.portrait ? `<img src="${esc(ch.portrait)}" alt="${esc(ch.name || m.name)}">` : ''}<div><div class="tb-cname">${esc(ch.name || m.name || m.slug)}</div><div class="tb-crole">${esc([ch.role, ch.tagline].filter(Boolean).join(' \u00b7 '))}</div></div></div>`;
-    const who = s.playerEdit
-      ? (mine ? `<div class="tb-note">You are playing ${esc(m.name || ch.name)}. Tap a Grit box to set how many are marked; tap it again to take one back. Luck and Conditions are yours to change too. <button type="button" class="tb-link" data-a="notme">Not me</button></div>`
-        : `<div class="tb-me"><button type="button" class="tb-dirbtn" data-a="me" data-s="${esc(m.slug)}">I am playing ${esc(m.name || ch.name)}</button></div>`)
-      : '<div class="tb-note">The Director marks Grit, Luck and Conditions for now. They may let you tick your own later.</div>';
+    const isMe = me === m.slug;
+    const who = isMe
+      ? `<div class="tb-note">You are playing ${esc(m.name || ch.name)}. ${s.playerEdit ? 'Tap a Grit box to set how many are marked; tap it again to take one back. Luck and Conditions are yours to change too.' : 'The Director marks Grit, Luck and Conditions for now. They may let you tick your own later.'} <button type="button" class="tb-link" data-a="notme">Not me</button></div>`
+      : `<div class="tb-me"><button type="button" class="tb-dirbtn" data-a="me" data-s="${esc(m.slug)}">I am playing ${esc(m.name || ch.name)}</button></div>${s.playerEdit ? '' : '<div class="tb-note">The Director marks Grit, Luck and Conditions for now. Choosing your character lets you read your telegrams and send your own.</div>'}`;
     const sheet = ch.sheet ? `<div class="tb-note"><a href="${esc(ch.sheet)}" target="_blank" rel="noopener">Open ${esc(m.name || ch.name)}\u2019s character sheet (PDF)</a></div>` : '';
     return `<div class="tb-sec">${head}${who}
       <div class="tb-lab" style="margin-top:8px"><span>Grit</span><span>${grit} of 12 marked</span></div><div class="tb-pips">${g}</div>
       <div class="tb-note">Gold edge: the Bad Box (a Condition). Red edge: the Hot Box (2 Luck, and the next failed Dangerous Roll sends you to the Death Roulette).</div>
       <div class="tb-lab" style="margin-top:8px"><span>Luck</span><span>${mine ? `<button type="button" class="tb-step" data-a="luck" data-d="-1" aria-label="Luck down">\u2212</button> <b>${luck}</b> <button type="button" class="tb-step" data-a="luck" data-d="1" aria-label="Luck up">+</button>` : '\u2726'.repeat(luck) || '0'}</span></div>
-      <div class="tb-lab" style="margin-top:8px"><span>Conditions</span></div><div class="tb-chips">${chips}</div>${saveMsg ? `<div class="tb-note tb-err">${esc(saveMsg)}</div>` : ''}${sheet}${help('grit')}</div>`;
+      <div class="tb-lab" style="margin-top:8px"><span>Conditions</span></div><div class="tb-chips">${chips}</div>${saveMsg ? `<div class="tb-note tb-err">${esc(saveMsg)}</div>` : ''}${sheet}${help('grit')}</div>${isMe ? noticeBlock(s, true) : ''}${telegramBlock(m, ch, isMe)}`;
+  }
+
+  /* ===== messages with the Director: one thread per character, kept on the board's own server ===== */
+  const seenKey = () => 'tbSeenMsg_' + me;
+  const lastMsgId = () => { const a = thread.msgs.filter((x) => x.f === 'd'); return a.length ? a[a.length - 1].id : ''; };
+  const unread = () => !!(me && threadFor === me && lastMsgId() && lastMsgId() !== (function () { try { return localStorage.getItem(seenKey()) || ''; } catch (e) { return ''; } })());
+  const markRead = () => { if (me && threadFor === me && lastMsgId()) { try { localStorage.setItem(seenKey(), lastMsgId()); } catch (e) {} } };
+  const hm = (t) => { const d = new Date(t); return isNaN(d) ? '' : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
+  function threadHtml() {
+    if (!thread.msgs.length) return '<div class="tb-note">Nothing on the wire yet.</div>';
+    return `<ul class="tb-thread" id="tbThread">${thread.msgs.map((x) => `<li class="${x.f === 'd' ? 'd' : 'p'}"><span class="tb-nt-t">${esc(hm(x.t))}</span><span><b>${x.f === 'd' ? (x.party ? 'FROM THE DIRECTOR, TO ALL' : 'FROM THE DIRECTOR') : 'YOU'}</b><br>${esc(telegramize(String(x.x || '').slice(0, 500)))}</span></li>`).join('')}</ul>`;
+  }
+  function telegramBlock(m, ch, isMe) {
+    const nm = ch.name || m.name || m.slug;
+    if (!isMe) return `<div class="tb-sec"><div class="tb-note">\u2709 Press \u201cI am playing ${esc(m.name || nm)}\u201d above to write to the Director as ${esc(m.name || nm)} and read the replies.</div></div>`;
+    const on = !!thread.msgOn;
+    return `<div class="tb-sec tb-tgform"><div class="tb-lab"><span>\u2709 Messages with the Director</span></div>
+      <div class="tb-note">You are writing as <b>${esc(String(m.name || nm).toUpperCase())}</b>. Only the Director replies here. Messages sit on the table board\u2019s own server, tucked away rather than secret.</div>
+      ${threadHtml()}
+      ${on ? `<textarea id="tgText" class="tb-in" rows="3" maxlength="500" placeholder="Write your message. Every full stop will be sent as STOP.">${esc(tgDraft)}</textarea>
+      <div class="tb-tgpre"><span class="tb-lab"><span>As wired</span></span><pre id="tgPre">${esc(telegramize(tgDraft) || '\u2026')}</pre></div>
+      <div class="tb-tgrow"><button type="button" class="tb-dirbtn" data-a="tg-send" ${tgBusy ? 'disabled' : ''}>${tgBusy ? 'SENDING\u2026' : 'SEND TELEGRAM'}</button></div>` : '<div class="tb-note">The Director has not switched messages on yet. They will tell you when.</div>'}
+      <div class="tb-note ${/^SENT/.test(tgMsg) ? '' : 'tb-err'}" role="status" id="tgMsg">${esc(tgMsg)}</div></div>`;
+  }
+  async function loadThread() {
+    if (!me || !cfg) return false;
+    try {
+      const u = cfg.url + (cfg.url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(cfg.tableWord || '') + '&thread=' + encodeURIComponent(me) + '&_=' + Date.now();
+      const j = await (await fetch(u)).json();
+      if (!j || !j.ok) return false;
+      const before = JSON.stringify(thread.msgs.map((x) => x.id)) + thread.msgOn + threadFor;
+      thread = { msgs: Array.isArray(j.msgs) ? j.msgs : [], msgOn: !!j.msgOn }; threadFor = me;
+      return before !== JSON.stringify(thread.msgs.map((x) => x.id)) + thread.msgOn + threadFor;
+    } catch (e) { return false; }
+  }
+  async function sendTelegram() {
+    const m = partyOf(state).find((x) => x.slug === me); if (!m || !cfg) return;
+    const text = String(tgDraft || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, 500);
+    if (!text) { tgMsg = 'The form is empty. Write your message first.'; render(); return; }
+    tgBusy = true; tgMsg = ''; render();
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 20000);
+    try {
+      const r = await fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: ctl.signal, body: JSON.stringify({ key: cfg.tableWord || '', msg: { slug: me, text } }) });
+      const j = await r.json();
+      if (!j || !j.ok) throw new Error((j && j.error) || 'The wire would not take it.');
+      tgDraft = ''; tgMsg = 'SENT.'; await loadThread();
+    } catch (e) { tgMsg = e && e.name === 'AbortError' ? 'The wire went quiet. It may not have been sent; try once more.' : ((e && e.message && e.message !== 'Failed to fetch') ? e.message : 'Could not confirm it was sent. Try once more.'); }
+    finally { clearTimeout(t); tgBusy = false; render(); const th = panel.querySelector('#tbThread'); if (th) th.scrollTop = th.scrollHeight; }
   }
 
   /* a player ticking their own character: shown at once, then sent to the board a moment later */
@@ -244,14 +324,18 @@
     return 'Updated ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   }
 
+  let tabPosted = '';
   function render() {
     if (mode === 'code') return;
+    if (tabSel !== tabPosted) { tabPosted = tabSel; try { if (window.parent !== window) window.parent.postMessage({ type: 'tb-tab', slug: tabSel }, '*'); } catch (e) {} }
     if (!state) { panel.innerHTML = `<div class="tb-head"><span>The table board</span><button class="tb-x" type="button" aria-label="Close the board">\u00d7</button></div><div class="tb-note ${failed ? 'tb-err' : ''}">${failed ? 'The board could not be reached. Trying again.' : 'Reading the board\u2026'}</div>`; return; }
     const mem = partyOf(state).find((x) => x.slug === tabSel);
     if (tabSel !== 'table' && !mem) tabSel = 'table';
-    const content = mem ? characterBlock(state, mem) : `${noticeBlock(state)}${whereBlock(state)}${heatBlock(state)}${chaseBlock(state.chase)}${partyBlock(state)}`;
+    if (mem && mem.slug === me && panelOpen) markRead();
+    const strip = (!mem && unread()) ? `<div class="tb-sec tb-msgstrip"><button type="button" class="tb-dirbtn" data-tab="${esc(me)}" data-a="gomsg">\u2709 A message from the Director</button></div>` : '';
+    const content = mem ? characterBlock(state, mem) : `${strip}${noticeBlock(state)}${whereBlock(state)}${heatBlock(state)}${chaseBlock(state.chase)}${partyBlock(state)}`;
     panel.innerHTML = `<div class="tb-head"><span>The table board</span><button class="tb-x" type="button" aria-label="Close the board">\u00d7</button></div>
-      ${tabsBar(state)}${content}
+      <div class="tb-split">${tabsBar(state)}<div class="tb-main">${content}</div></div>
       <div class="tb-foot"><span class="${failed ? 'tb-err' : ''}">${failed ? 'Connection lost. Showing the last news.' : esc(when(state))}</span><button type="button" data-a="refresh">refresh</button></div>
       <div class="tb-dirbar"><button type="button" class="tb-dirbtn" data-a="director">Director</button></div>`;
   }
@@ -292,8 +376,11 @@
             if (changed && seenRev !== -1 && !panelOpen) mark(true);
             if (lastHeat != null && heat > lastHeat && !panelOpen) mark(true);
             lastHeat = heat; seenRev = s.rev;
-            if (changed || panelOpen) render();
+            if ((changed || panelOpen) && !typing()) render();
           }
+          const tc = await loadThread();
+          if (tc && !panelOpen && unread()) mark(true);
+          if (tc && !typing()) render();
         } finally { clearTimeout(t); }
       }
     } catch (e) { failed = true; if (panelOpen) render(); }
@@ -311,6 +398,13 @@
     if (d.open) openHelp.add(d.dataset.k); else openHelp.delete(d.dataset.k);
     try { localStorage.setItem('tbHelpSeen', '1'); } catch (x) {}
   }, true);
+  panel.addEventListener('input', (e) => {
+    if (e.target.id === 'tgText') { tgDraft = e.target.value; const pr = panel.querySelector('#tgPre'); if (pr) pr.textContent = telegramize(tgDraft) || '\u2026'; }
+  });
+  window.addEventListener('message', (e) => {      // the extension's strip on the Alchemy page asks for a character's page
+    const d = e.data; if (e.source !== window.parent || !d || d.type !== 'tb-goto' || typeof d.slug !== 'string') return;
+    if (d.slug === 'table' || partyOf(state || {}).some((x) => x.slug === d.slug)) { tabSel = d.slug; render(); }
+  });
   btn.addEventListener('click', () => setOpen(!panelOpen));
   if (shelf) shelf.addEventListener('click', () => setOpen(!panelOpen));
   panel.addEventListener('click', (e) => {
@@ -319,8 +413,10 @@
     else if (e.target.closest('[data-a="director"]')) { mode = 'code'; codeMsg = ''; renderCode(); }
     else if (e.target.closest('[data-a="back"]')) { mode = 'board'; codeMsg = ''; render(); }
     else if (e.target.closest('[role=tab]')) { tabSel = e.target.closest('[role=tab]').dataset.tab; render(); }
-    else if (e.target.closest('[data-a="me"]')) { me = e.target.closest('[data-a="me"]').dataset.s; try { localStorage.setItem('tbMe', me); } catch (x) {} render(); }
-    else if (e.target.closest('[data-a="notme"]')) { me = ''; try { localStorage.removeItem('tbMe'); } catch (x) {} render(); }
+    else if (e.target.closest('[data-a="me"]')) { me = e.target.closest('[data-a="me"]').dataset.s; try { localStorage.setItem('tbMe', me); } catch (x) {} announceMe(); loadThread().then(() => render()); render(); }
+    else if (e.target.closest('[data-a="notme"]')) { me = ''; try { localStorage.removeItem('tbMe'); } catch (x) {} thread = { msgs: [], msgOn: false }; threadFor = ''; announceMe(); render(); }
+    else if (e.target.closest('[data-a="tg-send"]')) sendTelegram();
+    else if (e.target.closest('[data-a="gomsg"]')) { tabSel = me; render(); }
     else if (e.target.closest('[data-a="grit"]')) { const n = Number(e.target.closest('[data-a="grit"]').dataset.n), m = partyOf(state).find((x) => x.slug === me); if (m) editMine({ grit: num(m.grit, 0, 12, 0) === n ? n - 1 : n }); }
     else if (e.target.closest('[data-a="luck"]')) { const d = Number(e.target.closest('[data-a="luck"]').dataset.d), m = partyOf(state).find((x) => x.slug === me); if (m) editMine({ luck: num(num(m.luck, 0, 9, 1) + d, 0, 9, 1) }); }
     else if (e.target.closest('[data-a="cond"]')) { const c = e.target.closest('[data-a="cond"]').dataset.c, m = partyOf(state).find((x) => x.slug === me); if (m) { const h = Array.isArray(m.cond) ? m.cond : []; editMine({ cond: h.includes(c) ? h.filter((y) => y !== c) : h.concat(c) }); } }
@@ -380,6 +476,7 @@
     const t = (c && c.table) || {};
     if (!String(t.url || '').trim()) return;
     cfg = { url: String(t.url).trim(), tableWord: t.tableWord || '' };
+    announceMe();
     btn.hidden = !!shelf; label.textContent = 'board';
     if (shelf) shelf.hidden = false;
     if (PAGE) setOpen(true); else poll();

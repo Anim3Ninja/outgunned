@@ -23,7 +23,7 @@
   /* What the players may see for each scene: places only, nothing that gives the next scene away. Editable on the Table tab. */
   const LABELS = { 1: 'Dinner at the Ritz, Cairo', 2: 'Up the Nile', 3: 'The far bank', 4: 'The ridge', 5: 'The plateau', 6: 'The great doors', 7: 'A hidden passage', 8: 'The Outer Hall', 9: 'The twisted passage', 10: 'The river tunnel', 11: 'Deep underground', 12: 'The priest\u2019s rooms', 13: 'The underground river', 14: 'The Inner Hall', 15: 'The plinth', 16: 'The inner sanctum', 17: 'The way out', 18: 'On the river', 19: 'On the run', 20: 'The Ritz, Cairo', 21: 'The streets of Cairo', 22: 'The aerodrome' };
   const QUICK = ['Session starts in 10 minutes', 'Taking a short break. Back in 10 minutes.', 'Back at the table now.', 'Please post your Grit, Luck and Conditions in the party chat before we start.', 'That is all for tonight. Thank you for playing.'];
-  const MAX_NOTICES = 5, NOTICE_LEN = 200;
+  const MAX_NOTICES = 8, NOTICE_LEN = 200;
   let M = null;            // decrypted manifest
   let KEY = null;          // CryptoKey
   let cfg = {};            // config.table
@@ -31,7 +31,7 @@
   let S, DIR;              // S = shared state, DIR = Director-only local state
   let tab = 'scenes';
   const saved = store.get(LS, null);
-  S = (saved && saved.state) || { heat: { n: 4, points: 0, earned: [] }, party: [], chase: null, scene: null, notices: [], playerEdit: false };
+  S = (saved && saved.state) || { heat: { n: 4, points: 0, earned: [] }, party: [], chase: null, scene: null, notices: [], playerEdit: false, msgOn: false };
   DIR = (saved && saved.dir) || { scene: 1, done: [], specials: 0, spTurn: -1 };
 
   /* ---------- crypto ---------- */
@@ -90,7 +90,7 @@
       const j = await (await fetch(u)).json();
       if (j && j.ok && j.state) {
         const s = j.state;
-        if ((s.rev || 0) > 0) { S = { heat: s.heat || S.heat, party: s.party || [], chase: s.chase || null, scene: s.scene || null, notices: Array.isArray(s.notices) ? s.notices : [], playerEdit: !!s.playerEdit, rev: s.rev }; persist(); say('Connected. Board loaded.', 'good'); }
+        if ((s.rev || 0) > 0) { S = { heat: s.heat || S.heat, party: s.party || [], chase: s.chase || null, scene: s.scene || null, notices: Array.isArray(s.notices) ? s.notices : [], playerEdit: !!s.playerEdit, msgOn: !!s.msgOn, rev: s.rev }; persist(); say('Connected. Board loaded.', 'good'); }
         else { say('Connected. The board was empty, so yours is being sent.', ''); push(); }
       } else say('The board did not answer properly. Check the set-up.', 'bad');
     } catch { say('The board could not be reached. Working locally.', 'bad'); }
@@ -116,6 +116,78 @@
     } catch {}
   }
   setInterval(takePlayerEdits, 5000);
+
+
+  /* ---------- messages: one thread per character, kept on the board's server ---------- */
+  let INBOX = {}, msgBusy = false, msgNote = '';
+  const MSGSEEN = 'dirMsgSeen';
+  const seenMap = () => store.get(MSGSEEN) || {};
+  const lastFrom = (arr) => { const a = (arr || []).filter((x) => x.f === 'p'); return a.length ? a[a.length - 1].id : ''; };
+  const isNew = (slug) => lastFrom(INBOX[slug]) && lastFrom(INBOX[slug]) !== seenMap()[slug];
+  const newCount = () => (S.party || []).filter((m) => isNew(m.slug)).length;
+  function tabBadge() { const b = document.querySelector('[data-tab="messages"]'); if (b) { const n = newCount(); b.textContent = n ? 'Messages (' + n + ')' : 'Messages'; } }
+  function markSeen(slug) { const m = seenMap(); m[slug] = lastFrom(INBOX[slug]); store.set(MSGSEEN, m); tabBadge(); }
+  const wire = (t) => esc(telegramize(String(t || '')));
+  function telegramize(text) {
+    let t = String(text == null ? '' : text).replace(/\r/g, '');
+    t = t.replace(/\b(Mr|Mrs|Ms|Dr|St|Capt|Col|Lt|Prof|Messrs|No)\./gi, '$1\u0001').replace(/\b([ei])\.([ge])\./gi, '$1\u0001$2\u0001').replace(/\.{2,}/g, '.');
+    t = t.replace(/\.(?=\s|$)/g, ' STOP').replace(/\u0001/g, '').toUpperCase().replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').trim();
+    if (t && !/STOP$/.test(t) && !/[?!]$/.test(t)) t += ' STOP';
+    return t;
+  }
+  const hm = (t) => { const d = new Date(t); return isNaN(d) ? '' : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
+  const threadCard = (title, arr, slug) => `<div class="card ${slug && isNew(slug) ? 'new' : ''}"><div class="row"><b class="grow">${esc(title)}${slug && isNew(slug) ? ' \u2709 new' : ''}</b>${slug ? `<button type="button" data-a="ms-reply" data-s="${esc(slug)}">Reply</button>` : ''}</div>
+      ${(arr && arr.length) ? '<ul class="thread">' + arr.slice(-12).map((x) => `<li class="${x.f === 'd' ? 'd' : 'p'}"><span class="t">${esc(hm(x.t))}</span><span><b>${x.f === 'd' ? 'YOU' : esc(String(title).toUpperCase())}</b><br>${wire(x.x)}</span></li>`).join('') + '</ul>' : '<p class="note">Nothing yet.</p>'}</div>`;
+  function viewMessages() {
+    const to = DIR.mto && (DIR.mto === 'party' || S.party.some((m) => m.slug === DIR.mto)) ? DIR.mto : 'party';
+    const order = (S.party || []).slice().sort((a, b) => (isNew(b.slug) ? 1 : 0) - (isNew(a.slug) ? 1 : 0));
+    return `<h2>Messages</h2><div class="card">
+      <div class="row"><label><input type="checkbox" data-a="ms-on" ${S.msgOn ? 'checked' : ''}> Let players write to me on the board</label></div>
+      <p class="note">Players write from their character\u2019s tab, as that character, and read your replies there (and in the extension). Messages are kept on the board\u2019s own server, tucked away rather than secret. Switch this off between sessions.</p></div>
+      <h2>Write a message</h2><div class="card">
+      <div class="row"><span class="lab">To</span><select id="msTo" data-a="ms-to" aria-label="Who the message is for"><option value="party" ${to === 'party' ? 'selected' : ''}>The whole party</option>${S.party.map((m) => `<option value="${esc(m.slug)}" ${to === m.slug ? 'selected' : ''}>${esc(m.name)} only</option>`).join('')}</select></div>
+      <div class="row"><textarea id="msText" class="grow" rows="3" maxlength="500" placeholder="A telegram for the players\u2026" aria-label="Message"></textarea></div>
+      <div class="row"><button type="button" class="go" data-a="ms-send" ${msgBusy ? 'disabled' : ''}>${msgBusy ? 'Sending\u2026' : 'Send telegram'}</button><span class="note" id="msNote">${esc(msgNote)}</span></div></div>
+      <h2>Threads</h2>${order.map((m) => threadCard(m.name, INBOX[m.slug], m.slug)).join('')}${threadCard('To the whole party', INBOX.party, '')}
+      <div class="card"><div class="row"><span class="grow note">Clear every message and start fresh (for example, after a session).</span><button type="button" class="warn" data-a="ms-clear">Clear all messages</button></div></div>`;
+  }
+  async function takeInbox() {
+    if (!cfg.url || !M || document.hidden) return;
+    try {
+      const u = cfg.url + (cfg.url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(cfg.tableWord || '') + '&token=' + encodeURIComponent(M.token) + '&inbox=1&_=' + Date.now();
+      const j = await (await fetch(u)).json();
+      if (!j || !j.ok || !j.threads) return;
+      const before = JSON.stringify(INBOX), hadNew = newCount();
+      INBOX = j.threads;
+      if (tab === 'messages') (S.party || []).forEach((m) => { if (isNew(m.slug)) markSeen(m.slug); });
+      if (JSON.stringify(INBOX) === before) return;
+      if (newCount() > hadNew) { const m = S.party.find((x) => isNew(x.slug)); toast('\u2709 A message from ' + (m ? m.name : 'a player') + '.'); }
+      tabBadge();
+      const ae = document.activeElement;
+      if (tab === 'messages' && !(ae && /^(TEXTAREA|SELECT)$/.test(ae.tagName))) render(true);
+    } catch {}
+  }
+  setInterval(takeInbox, 5000); setTimeout(takeInbox, 1200);
+  async function msAction(btn) {
+    const a = btn.dataset.a;
+    if (a === 'ms-reply') { DIR.mto = btn.dataset.s; persist(); render(true); const t = $('#msText'); if (t) t.focus(); return; }
+    if (a === 'ms-clear') {
+      if (!confirm('Clear every message, for the Director and the players?')) return;
+      try { await fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: cfg.tableWord || '', token: M.token, clearMsgs: true }) }); INBOX = {}; store.set(MSGSEEN, {}); toast('Messages cleared.'); tabBadge(); render(true); } catch { toast('Could not clear them. Try again.'); }
+      return;
+    }
+    if (a === 'ms-send') {
+      const text = ($('#msText').value || '').trim(), to = ($('#msTo') || {}).value || 'party';
+      if (!text || msgBusy) { msgNote = text ? '' : 'Write something first.'; const n = $('#msNote'); if (n) n.textContent = msgNote; return; }
+      msgBusy = true; msgNote = ''; render(true);
+      try {
+        const j = await (await fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: cfg.tableWord || '', token: M.token, send: { to, text } }) })).json();
+        if (!j || !j.ok) throw new Error((j && j.error) || 'It would not send.');
+        msgNote = 'Sent.'; await takeInbox();
+      } catch (e) { msgNote = (e && e.message) || 'It would not send. Try again.'; }
+      msgBusy = false; render(true);
+    }
+  }
 
   /* ---------- helpers ---------- */
   let toastT = 0;
@@ -180,7 +252,7 @@
       <h2>Notices to the table</h2><div class="card">
       <div class="row"><input type="text" id="ntText" class="grow" maxlength="${NOTICE_LEN}" placeholder="A short note for the players\u2026" aria-label="New notice"><button type="button" class="go" data-a="nt-send">Send</button></div>
       <div class="chips">${QUICK.map((q, i) => `<button type="button" class="chip" data-a="nt-quick" data-i="${i}">${esc(q.length > 34 ? q.slice(0, 32) + '\u2026' : q)}</button>`).join('')}</div>
-      <p class="note">Players see the newest ${MAX_NOTICES} notices at the top of their board, and the bookshelf glows when a new one arrives. Nothing here goes to Discord.</p></div>
+      <p class="note">Notices show at the top of every player\u2019s board, and the bookshelf glows when a new one arrives. To write to one player or reply to their telegram, use the Messages tab.</p></div>
       <h2>On the board now</h2>${list.length ? list.map((x) => `<div class="card"><div class="row"><span class="grow">${esc(x.text)}</span><button type="button" class="warn" data-a="nt-del" data-id="${esc(x.id)}">Remove</button></div><div class="note">${esc(new Date(x.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}</div></div>`).join('') + '<div class="row"><button type="button" class="warn" data-a="nt-clear">Clear all notices</button></div>' : '<p class="note">No notices.</p>'}`;
   }
   function viewHeat() {
@@ -256,7 +328,7 @@
     if (tab === 'sounds') { v.hidden = true; $('#soundsHost').hidden = false; return; }
     $('#soundsHost').hidden = true; v.hidden = false;
     const y = keep ? window.scrollY : 0;
-    v.innerHTML = tab === 'scenes' ? viewScenes() : tab === 'table' ? viewTable() : tab === 'heat' ? viewHeat() : tab === 'chase' ? viewChase() : viewParty();
+    v.innerHTML = tab === 'scenes' ? viewScenes() : tab === 'table' ? viewTable() : tab === 'messages' ? viewMessages() : tab === 'heat' ? viewHeat() : tab === 'chase' ? viewChase() : viewParty();
     if (keep) window.scrollTo(0, y);
   }
 
@@ -280,6 +352,7 @@
       case 'scene+': if (!DIR.done.includes(DIR.scene)) DIR.done.push(DIR.scene); DIR.scene = Math.min(M.scenes.length, DIR.scene + 1); followScene(); break;
       case 'scene-go': DIR.scene = Number(btn.dataset.n); followScene(); break;
       case 'sc-on': S.scene = { on: btn.checked, text: (S.scene && S.scene.text != null) ? S.scene.text : labelFor(DIR.scene) }; break;
+      case 'ms-on': S.msgOn = btn.checked; toast(btn.checked ? 'Players can now write to you on the board.' : 'Messages from players are off.'); break;
       case 'pe-on': S.playerEdit = btn.checked; toast(btn.checked ? 'Players can now tick their own Grit, Luck and Conditions.' : 'Player edits are off.'); break;
       case 'sc-save': { const v = ($('#scText').value || '').trim().slice(0, 60); S.scene = { on: !!(S.scene && S.scene.on), text: v || labelFor(DIR.scene), custom: true }; toast('Wording saved.'); break; }
       case 'sc-reset': S.scene = { on: !!(S.scene && S.scene.on), text: labelFor(DIR.scene) }; break;
@@ -422,12 +495,13 @@
     if (t) { tab = t.dataset.tab; document.querySelectorAll('[role=tab]').forEach((x) => x.setAttribute('aria-selected', String(x === t))); render(); return; }
     if (e.target.closest('#alert')) { $('#alert').hidden = true; return; }
     if (e.target.closest('#lockBtn')) { store.del(SS, sessionStorage); players.forEach((p) => p.audio.pause()); if (EMBED && window.parent !== window) { window.parent.postMessage('director-lock', location.origin); return; } location.reload(); return; }
-    const b = e.target.closest('[data-a]'); if (b && b.type !== 'checkbox') onAction(b);
+    const b = e.target.closest('[data-a]'); if (b && b.type !== 'checkbox' && b.tagName !== 'SELECT') { if (/^ms-/.test(b.dataset.a)) msAction(b); else onAction(b); }
   });
   $('#app').addEventListener('change', (e) => {
     const a = e.target.dataset && e.target.dataset.a;
     if (a === 'c-show') { S.chase.showTotal = e.target.checked; changed(); }
-    else if (a === 'sc-on' || a === 's-secret' || a === 's-hot' || a === 'pe-on') onAction(e.target);
+    else if (a === 'ms-to') { DIR.mto = e.target.value; persist(); }
+    else if (a === 'sc-on' || a === 's-secret' || a === 's-hot' || a === 'pe-on' || a === 'ms-on') onAction(e.target);
   });
   $('#lockForm').addEventListener('submit', async (e) => {
     e.preventDefault(); const msg = $('#lockMsg'); msg.textContent = 'Checking\u2026';

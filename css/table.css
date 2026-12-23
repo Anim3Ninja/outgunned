@@ -110,3 +110,44 @@ button.tb-chip { font: inherit; font-size: 12px; cursor: pointer; background: rg
 .tb-driver { margin-top: 8px; padding: 6px 9px; border-left: 3px solid #c9a34a; background: rgba(201,163,74,.1); font-size: 14px; color: #f4e6bf; display: flex; flex-direction: column; gap: 2px; }
 .tb-driver span { font-size: 12px; color: #bfae82; }
 .tb-panel a { color: #e6c46a; }
+
+/* telegrams: the form at the bottom of a character's tab, and a message addressed to one player */
+.tb-in { width: 100%; box-sizing: border-box; background: #0d0603; border: 1px solid #6b4a2a; border-radius: 3px; color: #f4e6bf; padding: 7px 9px; font: inherit; font-size: 14px; margin-top: 6px; }
+textarea.tb-in { resize: vertical; min-height: 72px; }
+.tb-tgpre pre { margin: 3px 0 0; padding: 7px 9px; background: rgba(255,240,200,.07); border: 1px dashed rgba(201,163,74,.5); border-radius: 2px; color: #efe3c4; font-family: var(--type, 'Special Elite', monospace); font-size: 13px; white-space: pre-wrap; word-break: break-word; max-height: 140px; overflow: auto; }
+.tb-tgpre { margin-top: 7px; }
+.tb-tgrow { margin-top: 8px; text-align: center; }
+.tb-dirbtn:disabled { opacity: .5; cursor: default; }
+.tb-notices li.tb-tg { background: rgba(239,227,196,.1); border-left: 3px solid #e6c46a; padding-left: 7px; font-family: var(--type, 'Special Elite', monospace); letter-spacing: .03em; }
+.tb-notices li.tb-tg b { color: #e6c46a; letter-spacing: .12em; font-size: 12px; }
+
+/* the message thread on a character's tab */
+.tb-thread { list-style: none; margin: 8px 0 4px; padding: 0; max-height: 240px; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
+.tb-thread li { display: flex; gap: 8px; padding: 6px 8px; border-radius: 3px; font-family: var(--type, 'Special Elite', monospace); letter-spacing: .03em; font-size: 13px; background: rgba(255,240,200,.05); }
+.tb-thread li.d { background: rgba(239,227,196,.11); border-left: 3px solid #e6c46a; }
+.tb-thread li.d b { color: #e6c46a; letter-spacing: .1em; font-size: 12px; }
+.tb-thread li.p { border-left: 3px solid #7a5b34; }
+.tb-thread li.p b { color: #c9b27a; letter-spacing: .1em; font-size: 12px; }
+.tb-msgstrip { text-align: center; }
+
+/* the party rail: a column of portrait circles on the left, the main page on the right */
+.tb-split { display: flex; gap: 10px; align-items: flex-start; }
+.tb-main { flex: 1; min-width: 0; }
+.tb-rail { flex: none; width: 56px; display: flex; flex-direction: column; gap: 8px; position: sticky; top: 4px; align-self: flex-start; }
+.tb-avw { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.tb-av { position: relative; width: 46px; height: 46px; padding: 0; border-radius: 50%; border: 2px solid #6b4a2a; background: #1b0e06; cursor: pointer; font: inherit; color: #f4e6bf; overflow: visible; }
+.tb-av img, .tb-av .ini { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: flex; align-items: center; justify-content: center; font-size: 18px; filter: sepia(.35) brightness(.85); }
+.tb-av[aria-selected="true"] { border-color: #f2d27a; box-shadow: 0 0 0 2px rgba(242,210,122,.35); }
+.tb-av[aria-selected="true"] img, .tb-av[aria-selected="true"] .ini { filter: none; }
+.tb-av.me { box-shadow: 0 0 0 2px #c9a34a; }
+.tb-av.me[aria-selected="true"] { box-shadow: 0 0 0 2px #c9a34a, 0 0 0 5px rgba(242,210,122,.3); }
+.tb-av .c { position: absolute; min-width: 16px; height: 16px; box-sizing: border-box; padding: 0 3px; border-radius: 9px; font: 700 10px/16px system-ui, sans-serif; font-style: normal; text-align: center; color: #1a0d05; border: 1px solid #160c06; }
+.tb-av .tl { top: -4px; left: -5px; background: #e0b84e; }
+.tb-av .tr { top: -4px; right: -5px; background: #79b6d8; }
+.tb-av .bl { bottom: -4px; left: -5px; background: #d9573f; color: #fff; }
+.tb-av .br { bottom: -4px; right: -5px; background: #b48ad6; }
+.tb-av .br.msg { background: #f2d27a; animation: tbpulse 1.6s ease-in-out infinite; }
+@keyframes tbpulse { 50% { transform: scale(1.18); } }
+@media (prefers-reduced-motion: reduce) { .tb-av .br.msg { animation: none; } }
+.tb-avn { font-size: 10px; line-height: 1.1; color: #d9c79a; text-align: center; max-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tb-av.tbl .ini { filter: none; color: #e6c46a; }

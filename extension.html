@@ -32,7 +32,9 @@
   <h1>The Table Board for your browser</h1>
   <p class="sub">A small add-on for the game table. Version 1.0.0</p>
 
-  <p>It keeps the <b>Heat</b>, any <b>chase</b> and the <b>party’s Grit, Luck and Conditions</b> in a panel beside your game, so you never have to hunt for them. The add-on’s icon also shows the current Heat as a number, and turns red while a chase is on.</p>
+  <p>It keeps the <b>Heat</b>, any <b>chase</b> and the <b>party’s Grit, Luck and Conditions</b> in a panel beside your game, so you never have to hunt for them. The add-on’s icon shows the current Heat as a number, with a ring that fills as it rises. Hover over it for a short summary of where you are. Each character has a tab, where you can message the Director in telegram style and read the replies.</p>
+  <div class="box"><b>What the icon says.</b> A number is the Heat. A blue <b>!</b> means a new notice, or a message from the Director, that you have not opened yet (open the panel and it clears). A purple <b>RUN</b> means a chase is on.</div>
+  <div class="box"><b>The party strip.</b> On the Alchemy page, a column of portrait circles appears down the left edge, one for each member of the party. The corners show Grit (gold), Luck (blue), Conditions (red) and, bottom right, a <b>D</b> for the driver in a ride chase or a pulsing envelope for a new message. Tap a circle to open that character in the side panel, and tap the same circle again to close the panel (newer Chrome versions). The little arrow above the circles hides or shows the strip.</div>
   <p>It is read-only. The Director runs the numbers; you just watch them.</p>
 
   <h2>Before you start</h2>
@@ -53,12 +55,12 @@
     <li><b>Click “Load unpacked”.</b> A button appears at the top left once Developer mode is on.</li>
     <li><b>Choose the folder.</b> Pick the unzipped folder called <code>table-board-extension</code>, the one with a file named <code>manifest.json</code> directly inside it. (Windows sometimes makes a folder of that name inside another of the same name. Open the outer one and choose the inner one.) Click “Select Folder”.</li>
     <li><b>Pin it.</b> Click the puzzle-piece icon in the toolbar, then the pin beside “The Last Bequest: Table Board”. A brass “H” icon appears.</li>
-    <li><b>Open the board.</b> Click the icon. The panel opens on the right-hand side of the window; click the icon again to close it. If a number is showing on the icon, that is the Heat.</li>
+    <li><b>Open the board.</b> Click the icon. The panel opens on the right-hand side of the window; click the icon again to close it. If a number is showing on the icon, that is the Heat; a ! means something new from the Director.</li>
   </ol>
   <div class="box">Why “developer mode”? Because the add-on is shared directly from this page rather than through the Chrome Web Store. Switching the mode on only lets you load an add-on from a folder; it does not change anything else.</div>
 
   <h2>What it can and cannot see</h2>
-  <p>It only reads the public table board, the same numbers anyone sees on the desk bookshelf. It cannot see your other tabs, your browsing history, your passwords or anything on other websites. The permissions it asks for are: show a side panel, run a timer to refresh the Heat, and read this website and the Google script that holds the board. Its whole code is a few small text files inside the zip, if you would like to read it.</p>
+  <p>It only reads the public table board, the same numbers anyone sees on the desk bookshelf. It cannot see your other tabs, your browsing history, your passwords or anything on other websites. The permissions it asks for are: show a side panel, run a timer to refresh the Heat, remember which notices you have already seen on your own computer, draw the party strip on the Alchemy page (it only adds the circles and does not read or change anything in Alchemy), and read this website and the Google script that holds the board. Its whole code is a few small text files inside the zip, if you would like to read it.</p>
   <p>The Director button at the bottom of the panel is locked with a code that only the Director has.</p>
 
   <h2>If something goes wrong</h2>
