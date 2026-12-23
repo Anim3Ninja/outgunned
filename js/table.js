@@ -37,18 +37,74 @@
   };
   const num = (v, lo, hi, d) => { v = Number(v); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : d; };
 
+  /* ---- plain-English help, kept short, with nothing that gives away what is coming ---- */
+  const HELP = {
+    heat: ['What does the Heat mean?', `<p><b>Heat is the pressure closing in on you</b>: pursuers, the clock, suspicion, bad luck. It starts at the number of Adventurers at the table, and in a story like this it mostly climbs.</p>
+      <p><b>It goes up when:</b> a Point of No Return ends, someone is left behind (a Sad Goodbye), you dawdle or stretch out a Camp (It\u2019s Late), you are Caught, or you lose a Run. The Director can also raise it for a mistake that deserves some weight.</p>
+      <p><b>What it does:</b> nothing at all until it reaches a star. At 6, 9 and 12 the Director earns a <b>Heat Point</b>, to spend at once or save. A Heat Point buys a complication: an enemy who was ready for you, a fight where nobody can use Feats, a trap that catches up with you, or a deadlier Death Roulette. The Director does not say how many they are holding.</p>
+      <p><b>The ladder:</b></p>
+      <ul class="tb-ladder">%LADDER%</ul>`],
+    grit: ['What do Grit, Luck and Conditions mean?', `<p><b>Grit</b> is how much punishment you can take. When you lose Grit, boxes are marked from the left. It is only lost on <i>Dangerous</i> rolls (running, fighting, being shot at, dodging traps).</p>
+      <ul><li><b>Bad Box (the 8th, gold edge):</b> marking it gives you a Condition.</li>
+      <li><b>Hot Box (the 12th, red edge):</b> marking it gives you 2 Luck on the spot. Your Grit is then full, so the next failed Dangerous Roll sends you to the Death Roulette.</li></ul>
+      <p>Grit comes back at Camp, after a good night\u2019s sleep, or when the Director calls a breather.</p>
+      <p><b>Luck</b> is a small pool you can spend, most often for an extra die on a roll that matters. Everyone starts with one.</p>
+      <p><b>Conditions</b> are lasting effects, each costing you a die until you recover:</p>
+      <ul><li><b>Tired:</b> no penalty, but one step nearer Broken.</li><li><b>Hurt:</b> Brawn rolls.</li><li><b>Nervous:</b> Nerves rolls.</li><li><b>Like a Fool:</b> Smooth rolls.</li><li><b>Distracted:</b> Focus rolls.</li><li><b>Scared:</b> Crime rolls.</li><li><b>Broken:</b> every roll, on top of the others.</li></ul>
+      <p>Less common: <b>Relaxed</b> (good: it soaks up the next Condition), <b>Poisoned</b> (a coin flip each turn, heads loses 1 Grit), <b>Stunned</b> (no Luck for +1 or Feats), <b>Frozen</b> (a worse touch on steady-hand rolls) and <b>Weak</b> (no Free Re-rolls). You can hold three Conditions; a fourth makes you Broken.</p>`]
+  };
+  const CHASE_HELP = {
+    run: 'A Run: every turn each of you makes a Dangerous Reaction Roll. Fail to score at least a Basic after the first turn and you fall behind unless a friend helps. If you lose no Grit you have found an opening: use it to help a friend or to make the next turn easier. Lose all your Grit before it ends and you are caught, not killed.',
+    dash: 'A short dash: two successes in a row and you are clear. Two failures in a row and they have you.',
+    extended: 'Slipping away: the group needs enough successes before too many failures. One slip can spoil it for everybody, so help each other.',
+    timed: 'An escape against the clock: collect enough successes before the turns run out.'
+  };
+  const openHelp = new Set();
+  try { if (!localStorage.getItem('tbHelpSeen')) openHelp.add('heat'); } catch (e) {}
+  function help(key, html) {
+    const h = HELP[key];
+    return `<details class="tb-help" data-k="${key}" ${openHelp.has(key) ? 'open' : ''}><summary>${h[0]}</summary><div class="tb-helpbody">${html || h[1]}</div></details>`;
+  }
+  const LADDER = [
+    ['Building', 'Below 6', (n) => n < 6, 'No Heat Points yet, but every rise is a warning.'],
+    ['\u2605 First Heat Point', '6', (n) => n === 6, 'The Director has earned a Heat Point.'],
+    ['Climbing', '7 and 8', (n) => n === 7 || n === 8, 'Heat Points can be spent at once or saved for later.'],
+    ['\u2605 Second Heat Point', '9', (n) => n === 9, 'Another Heat Point for the Director.'],
+    ['Boiling', '10 and 11', (n) => n === 10 || n === 11, 'Very little room left.'],
+    ['\u2605 Third Heat Point', '12', (n) => n >= 12, 'The top of the clock. The pressure is at its worst.']
+  ];
+  const tierOf = (n) => LADDER.find((t) => t[2](n)) || LADDER[0];
+
   function heatBlock(s) {
-    const h = s.heat || {}, n = num(h.n, 0, 30, 4), pts = num(h.points, 0, 9, 0);
+    const h = s.heat || {}, n = num(h.n, 0, 30, 4);
     const total = Math.max(12, n);
     let g = '';
     for (let i = 1; i <= total; i++) {
       const pt = i === 6 || i === 9 || i === 12;
       g += `<span class="tb-pip ${i <= n ? 'on' : ''} ${pt ? 'pt' : ''}">${pt ? '\u2605' : ''}</span>`;
     }
-    return `<div class="tb-sec"><div class="tb-lab"><span>Heat</span><span>Heat Points banked: ${pts}</span></div>
-      <div class="tb-big">${n}<small>on the Heat track</small></div>
+    const t = tierOf(n);
+    const ladder = LADDER.map((r) => `<li class="${r[2](n) ? 'now' : ''}"><b>${r[1]}: ${r[0]}.</b> ${r[3]}</li>`).join('');
+    return `<div class="tb-sec"><div class="tb-lab"><span>Heat</span><span>${esc(t[0].replace('\u2605 ', ''))}</span></div>
+      <div class="tb-big">${n}<small>${esc(t[3])}</small></div>
       <div class="tb-pips" style="margin-top:7px">${g}</div>
-      <div class="tb-note">A star marks a rung where the party earns a Heat Point.</div></div>`;
+      <div class="tb-note">At each star (6, 9, 12) the Director earns a Heat Point to spend on a complication.</div>
+      ${help('heat', HELP.heat[1].replace('%LADDER%', ladder))}</div>`;
+  }
+
+  function noticeBlock(s) {
+    const list = (Array.isArray(s.notices) ? s.notices : []).filter((x) => x && x.text).slice(0, 5);
+    if (!list.length) return '';
+    const rows = list.map((x) => {
+      const d = new Date(x.t), tm = isNaN(d) ? '' : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return `<li><span class="tb-nt-t">${esc(tm)}</span><span>${esc(String(x.text).slice(0, 200))}</span></li>`;
+    }).join('');
+    return `<div class="tb-sec tb-notices"><div class="tb-lab"><span>\u2709 From the Director</span></div><ul>${rows}</ul></div>`;
+  }
+  function whereBlock(s) {
+    const w = s.scene;
+    if (!w || !w.on || !String(w.text || '').trim()) return '';
+    return `<div class="tb-sec tb-where"><div class="tb-lab"><span>Where we are</span></div><div class="tb-where-t">${esc(String(w.text).slice(0, 60))}</div></div>`;
   }
 
   function chaseBlock(c) {
@@ -75,7 +131,8 @@
     let out = '';
     if (c.outcome === 'clear') out = '<div class="tb-out clear">You are clear</div>';
     else if (c.outcome === 'caught') out = '<div class="tb-out caught">They have you</div>';
-    return `<div class="tb-sec"><div class="tb-chase"><h4>\u2756 ${nm}</h4>${body}${out}</div></div>`;
+    const how = CHASE_HELP[c.kind] ? `<div class="tb-note">${CHASE_HELP[c.kind]}</div>` : '';
+    return `<div class="tb-sec"><div class="tb-chase"><h4>\u2756 ${nm}</h4>${body}${out}${how}</div></div>`;
   }
 
   function partyBlock(s) {
@@ -89,7 +146,7 @@
       return `<div class="tb-pc"><div class="nm"><span>${esc(c.name || c.slug)}</span><em>Luck ${'\u2726'.repeat(luck) || '0'}</em></div>
         <div class="tb-pips">${g}</div>${cond ? `<div class="tb-chips">${cond}</div>` : ''}</div>`;
     }).join('');
-    return `<div class="tb-sec"><div class="tb-lab"><span>The party</span><span>Grit marked</span></div>${rows}</div>`;
+    return `<div class="tb-sec"><div class="tb-lab"><span>The party</span><span>Grit boxes marked</span></div>${rows}<div class="tb-note">Red boxes are marked. The gold-edged 8th is the Bad Box and the red-edged 12th is the Hot Box.</div>${help('grit')}</div>`;
   }
 
   function when(s) {
@@ -102,7 +159,7 @@
     if (mode === 'code') return;
     if (!state) { panel.innerHTML = `<div class="tb-head"><span>The table board</span><button class="tb-x" type="button" aria-label="Close the board">\u00d7</button></div><div class="tb-note ${failed ? 'tb-err' : ''}">${failed ? 'The board could not be reached. Trying again.' : 'Reading the board\u2026'}</div>`; return; }
     panel.innerHTML = `<div class="tb-head"><span>The table board</span><button class="tb-x" type="button" aria-label="Close the board">\u00d7</button></div>
-      ${heatBlock(state)}${chaseBlock(state.chase)}${partyBlock(state)}
+      ${noticeBlock(state)}${whereBlock(state)}${heatBlock(state)}${chaseBlock(state.chase)}${partyBlock(state)}
       <div class="tb-foot"><span class="${failed ? 'tb-err' : ''}">${failed ? 'Connection lost. Showing the last news.' : esc(when(state))}</span><button type="button" data-a="refresh">refresh</button></div>
       <div class="tb-dirbar"><button type="button" class="tb-dirbtn" data-a="director">Director</button></div>`;
   }
@@ -154,6 +211,11 @@
     if (!on) { mode = 'board'; codeMsg = ''; }
     if (on) { mark(false); render(); poll(); }
   }
+  panel.addEventListener('toggle', (e) => {
+    const d = e.target; if (!d || !d.classList || !d.classList.contains('tb-help')) return;
+    if (d.open) openHelp.add(d.dataset.k); else openHelp.delete(d.dataset.k);
+    try { localStorage.setItem('tbHelpSeen', '1'); } catch (x) {}
+  }, true);
   btn.addEventListener('click', () => setOpen(!panelOpen));
   if (shelf) shelf.addEventListener('click', () => setOpen(!panelOpen));
   panel.addEventListener('click', (e) => {

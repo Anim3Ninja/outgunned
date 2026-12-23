@@ -20,6 +20,10 @@
   const CONDITIONS = ['Tired', 'Hurt', 'Nervous', 'Like a Fool', 'Distracted', 'Scared', 'Broken', 'Relaxed', 'Poisoned', 'Stunned', 'Frozen', 'Weak'];
   const KINDS = { run: 'A Run', dash: 'A short dash', extended: 'Slip away', timed: 'Escape against the clock' };
 
+  /* What the players may see for each scene: places only, nothing that gives the next scene away. Editable on the Table tab. */
+  const LABELS = { 1: 'Dinner at the Ritz, Cairo', 2: 'Up the Nile', 3: 'The far bank', 4: 'The ridge', 5: 'The plateau', 6: 'The great doors', 7: 'A hidden passage', 8: 'The Outer Hall', 9: 'The twisted passage', 10: 'The river tunnel', 11: 'Deep underground', 12: 'The priest\u2019s rooms', 13: 'The underground river', 14: 'The Inner Hall', 15: 'The plinth', 16: 'The inner sanctum', 17: 'The way out', 18: 'On the river', 19: 'On the run', 20: 'The Ritz, Cairo', 21: 'The streets of Cairo', 22: 'The aerodrome' };
+  const QUICK = ['Session starts in 10 minutes', 'Taking a short break. Back in 10 minutes.', 'Back at the table now.', 'Please post your Grit, Luck and Conditions in the party chat before we start.', 'That is all for tonight. Thank you for playing.'];
+  const MAX_NOTICES = 5, NOTICE_LEN = 200;
   let M = null;            // decrypted manifest
   let KEY = null;          // CryptoKey
   let cfg = {};            // config.table
@@ -27,7 +31,7 @@
   let S, DIR;              // S = shared state, DIR = Director-only local state
   let tab = 'scenes';
   const saved = store.get(LS, null);
-  S = (saved && saved.state) || { heat: { n: 4, points: 0, earned: [] }, party: [], chase: null };
+  S = (saved && saved.state) || { heat: { n: 4, points: 0, earned: [] }, party: [], chase: null, scene: null, notices: [] };
   DIR = (saved && saved.dir) || { scene: 1, done: [], specials: 0, spTurn: -1 };
 
   /* ---------- crypto ---------- */
@@ -82,11 +86,11 @@
   async function pull() {
     if (!cfg.url) return;
     try {
-      const u = cfg.url + (cfg.url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(cfg.tableWord || '') + '&_=' + Date.now();
+      const u = cfg.url + (cfg.url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(cfg.tableWord || '') + '&token=' + encodeURIComponent(M.token) + '&_=' + Date.now();
       const j = await (await fetch(u)).json();
       if (j && j.ok && j.state) {
         const s = j.state;
-        if ((s.rev || 0) > 0) { S = { heat: s.heat || S.heat, party: s.party || [], chase: s.chase || null, rev: s.rev }; persist(); say('Connected. Board loaded.', 'good'); }
+        if ((s.rev || 0) > 0) { S = { heat: s.heat || S.heat, party: s.party || [], chase: s.chase || null, scene: s.scene || null, notices: Array.isArray(s.notices) ? s.notices : [], rev: s.rev }; persist(); say('Connected. Board loaded.', 'good'); }
         else { say('Connected. The board was empty, so yours is being sent.', ''); push(); }
       } else say('The board did not answer properly. Check the set-up.', 'bad');
     } catch { say('The board could not be reached. Working locally.', 'bad'); }
@@ -106,7 +110,7 @@
       const el = $('#alert');
       if (alert) { el.textContent = 'Director only: ' + alert + ' (tap to dismiss)'; el.hidden = false; } else el.hidden = true;
       [6, 9, 12].forEach((th) => {
-        if (before < th && h.n >= th && !h.earned.includes(th)) { h.earned.push(th); h.points = clamp(h.points + 1, 0, 9); toast('Heat ' + th + ': the party earns a Heat Point.'); }
+        if (before < th && h.n >= th && !h.earned.includes(th)) { h.earned.push(th); h.points = clamp(h.points + 1, 0, 9); toast('Heat ' + th + ': you earn a Heat Point.'); }
       });
     }
   }
@@ -139,14 +143,29 @@
       <h2>All scenes</h2><div class="scenes">${sc.map((s) => `<button type="button" class="scene ${s.n === DIR.scene ? 'cur' : ''} ${DIR.done.includes(s.n) ? 'done' : ''}" data-a="scene-go" data-n="${s.n}"><span class="n">${s.n}</span><span class="t">${esc(s.title)}</span>${DIR.done.includes(s.n) ? '<span class="tick">\u2713</span>' : ''}</button>`).join('')}</div>
       <p class="note">Scene progress is kept on this device only. The players never see it.</p>`;
   }
+  const labelFor = (n) => LABELS[n] || ((M.scenes.find((x) => x.n === n) || {}).title) || '';
+  function viewTable() {
+    const sc = S.scene, on = !!(sc && sc.on), n = DIR.scene;
+    const list = Array.isArray(S.notices) ? S.notices : [];
+    return `<h2>Where we are</h2><div class="card">
+      <div class="row"><label><input type="checkbox" data-a="sc-on" ${on ? 'checked' : ''}> Show this on the players\u2019 board</label></div>
+      <div class="row"><input type="text" id="scText" class="grow" maxlength="60" value="${esc(sc && sc.text != null ? sc.text : labelFor(n))}" aria-label="What the players see">
+        <button type="button" data-a="sc-save">Save wording</button><button type="button" data-a="sc-reset">Use scene ${n}\u2019s</button></div>
+      <p class="note">Scene ${n} (${esc((M.scenes.find((x) => x.n === n) || {}).title || '')}) is where you are. The wording above is what players read, and it follows you when you move scenes. Keep it to a place, never a hint of what is coming.</p></div>
+      <h2>Notices to the table</h2><div class="card">
+      <div class="row"><input type="text" id="ntText" class="grow" maxlength="${NOTICE_LEN}" placeholder="A short note for the players\u2026" aria-label="New notice"><button type="button" class="go" data-a="nt-send">Send</button></div>
+      <div class="chips">${QUICK.map((q, i) => `<button type="button" class="chip" data-a="nt-quick" data-i="${i}">${esc(q.length > 34 ? q.slice(0, 32) + '\u2026' : q)}</button>`).join('')}</div>
+      <p class="note">Players see the newest ${MAX_NOTICES} notices at the top of their board, and the bookshelf glows when a new one arrives. Nothing here goes to Discord.</p></div>
+      <h2>On the board now</h2>${list.length ? list.map((x) => `<div class="card"><div class="row"><span class="grow">${esc(x.text)}</span><button type="button" class="warn" data-a="nt-del" data-id="${esc(x.id)}">Remove</button></div><div class="note">${esc(new Date(x.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}</div></div>`).join('') + '<div class="row"><button type="button" class="warn" data-a="nt-clear">Clear all notices</button></div>' : '<p class="note">No notices.</p>'}`;
+  }
   function viewHeat() {
     const h = S.heat;
     let g = '';
     for (let i = 1; i <= Math.max(12, h.n); i++) { const pt = i === 6 || i === 9 || i === 12; g += `<button type="button" class="pip ${i <= h.n ? 'on' : ''} ${pt ? 'pt' : ''}" data-a="heat-set" data-n="${i}" aria-label="Set Heat to ${i}">${pt ? '\u2605' : ''}</button>`; }
     return `<h2>Heat</h2><div class="card"><div class="row"><span class="big">${h.n}</span>${stepper('heat', h.n, 'Heat')}</div>
       <div class="pips">${g}</div>
-      <p class="note">Tap a square to jump to that Heat. Stars are the rungs (6, 9, 12) that earn a Heat Point. Earned so far: ${h.earned.length ? h.earned.join(', ') : 'none'}.</p></div>
-      <h2>Heat Points banked</h2><div class="card"><div class="row">${stepper('points', h.points, 'Heat Points')}<span class="note">Spend one with the minus button.</span></div></div>
+      <p class="note">Tap a square to jump to that Heat. Stars are the rungs (6, 9, 12) where you earn a Heat Point. Earned so far: ${h.earned.length ? h.earned.join(', ') : 'none'}.</p></div>
+      <h2>Your Heat Points</h2><div class="card"><div class="row">${stepper('points', h.points, 'Heat Points')}<span class="note">These are yours, the Director\u2019s. Players do not see how many you hold. Spend one with the minus button.</span></div></div>
       <h2>Start of the game</h2><div class="card"><div class="row"><button type="button" data-a="heat-party" ${S.party.length ? '' : 'disabled'}>Set Heat to the party size (${S.party.length || 0})</button>
       <button type="button" class="warn" data-a="heat-reset">Reset Heat to 4</button></div></div>`;
   }
@@ -197,11 +216,13 @@
     if (tab === 'sounds') { v.hidden = true; $('#soundsHost').hidden = false; return; }
     $('#soundsHost').hidden = true; v.hidden = false;
     const y = keep ? window.scrollY : 0;
-    v.innerHTML = tab === 'scenes' ? viewScenes() : tab === 'heat' ? viewHeat() : tab === 'chase' ? viewChase() : viewParty();
+    v.innerHTML = tab === 'scenes' ? viewScenes() : tab === 'table' ? viewTable() : tab === 'heat' ? viewHeat() : tab === 'chase' ? viewChase() : viewParty();
     if (keep) window.scrollTo(0, y);
   }
 
   /* ---------- actions ---------- */
+  // while sharing is on, moving scenes carries the players' wording along to the new scene's
+  function followScene() { if (S.scene && S.scene.on) S.scene = { on: true, text: labelFor(DIR.scene) }; }
   function onAction(btn) {
     const a = btn.dataset.a, d = Number(btn.dataset.d || 0), c = S.chase;
     switch (a) {
@@ -212,9 +233,21 @@
       case 'heat-party': S.heat.n = clamp(S.party.length, 0, 30); break;
       case 'heat-reset': if (!confirm('Reset Heat to 4, bank to 0 and forget the earned Heat Points?')) return; S.heat = { n: 4, points: 0, earned: [] }; $('#alert').hidden = true; break;
       case 'points': S.heat.points = clamp(S.heat.points + d, 0, 9); break;
-      case 'scene-': DIR.scene = Math.max(1, DIR.scene - 1); break;
-      case 'scene+': if (!DIR.done.includes(DIR.scene)) DIR.done.push(DIR.scene); DIR.scene = Math.min(M.scenes.length, DIR.scene + 1); break;
-      case 'scene-go': DIR.scene = Number(btn.dataset.n); break;
+      case 'scene-': DIR.scene = Math.max(1, DIR.scene - 1); followScene(); break;
+      case 'scene+': if (!DIR.done.includes(DIR.scene)) DIR.done.push(DIR.scene); DIR.scene = Math.min(M.scenes.length, DIR.scene + 1); followScene(); break;
+      case 'scene-go': DIR.scene = Number(btn.dataset.n); followScene(); break;
+      case 'sc-on': S.scene = { on: btn.checked, text: (S.scene && S.scene.text != null) ? S.scene.text : labelFor(DIR.scene) }; break;
+      case 'sc-save': { const v = ($('#scText').value || '').trim().slice(0, 60); S.scene = { on: !!(S.scene && S.scene.on), text: v || labelFor(DIR.scene), custom: true }; toast('Wording saved.'); break; }
+      case 'sc-reset': S.scene = { on: !!(S.scene && S.scene.on), text: labelFor(DIR.scene) }; break;
+      case 'nt-send': case 'nt-quick': {
+        const raw = a === 'nt-send' ? ($('#ntText').value || '') : QUICK[Number(btn.dataset.i)];
+        const text = raw.trim().slice(0, NOTICE_LEN); if (!text) return;
+        const list = Array.isArray(S.notices) ? S.notices : [];
+        S.notices = [{ id: Date.now().toString(36), t: new Date().toISOString(), text }].concat(list).slice(0, MAX_NOTICES);
+        toast('Notice sent to the board.'); break;
+      }
+      case 'nt-del': S.notices = (S.notices || []).filter((x) => x.id !== btn.dataset.id); break;
+      case 'nt-clear': if (!confirm('Remove every notice from the board?')) return; S.notices = []; break;
       case 'scene-done': DIR.done = DIR.done.includes(DIR.scene) ? DIR.done.filter((x) => x !== DIR.scene) : DIR.done.concat(DIR.scene); break;
       case 'chase-start': { const k = $('#chKind').value; S.chase = newChase(k, $('#chName').value.trim()); break; }
       case 'chase-end': if (!confirm('End the chase and hide it from the players?')) return; S.chase = null; break;
@@ -327,9 +360,13 @@
     if (t) { tab = t.dataset.tab; document.querySelectorAll('[role=tab]').forEach((x) => x.setAttribute('aria-selected', String(x === t))); render(); return; }
     if (e.target.closest('#alert')) { $('#alert').hidden = true; return; }
     if (e.target.closest('#lockBtn')) { store.del(SS, sessionStorage); players.forEach((p) => p.audio.pause()); if (EMBED && window.parent !== window) { window.parent.postMessage('director-lock', location.origin); return; } location.reload(); return; }
-    const b = e.target.closest('[data-a]'); if (b) onAction(b);
+    const b = e.target.closest('[data-a]'); if (b && b.type !== 'checkbox') onAction(b);
   });
-  $('#app').addEventListener('change', (e) => { if (e.target.dataset && e.target.dataset.a === 'c-show') { S.chase.showTotal = e.target.checked; changed(); } });
+  $('#app').addEventListener('change', (e) => {
+    const a = e.target.dataset && e.target.dataset.a;
+    if (a === 'c-show') { S.chase.showTotal = e.target.checked; changed(); }
+    else if (a === 'sc-on') onAction(e.target);
+  });
   $('#lockForm').addEventListener('submit', async (e) => {
     e.preventDefault(); const msg = $('#lockMsg'); msg.textContent = 'Checking\u2026';
     try { const o = await unlock($('#code').value); $('#code').value = ''; await enter(o); }

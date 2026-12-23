@@ -69,3 +69,26 @@
 body.board-page { margin: 0; background: #160c06; min-height: 100vh; }
 .tb-panel.tb-page { position: static; width: auto; max-width: 520px; max-height: none; margin: 0 auto; border: 0; border-radius: 0; background: transparent; box-shadow: none; padding: 12px; font-size: 15px; }
 .tb-panel.tb-page .tb-x { display: none; }
+
+/* help text */
+.tb-help { margin-top: 8px; border: 1px solid rgba(201,163,74,.3); border-radius: 3px; background: rgba(255,240,200,.04); }
+.tb-help summary { cursor: pointer; padding: 7px 10px; font-size: 13px; color: #e6c46a; letter-spacing: .04em; list-style: none; }
+.tb-help summary::-webkit-details-marker { display: none; }
+.tb-help summary::before { content: '? '; display: inline-block; width: 18px; height: 18px; line-height: 18px; text-align: center; margin-right: 6px; border: 1px solid #c9a34a; border-radius: 50%; font-size: 12px; }
+.tb-help[open] summary { border-bottom: 1px dashed rgba(201,163,74,.3); }
+.tb-helpbody { padding: 6px 12px 10px; font-size: 13px; line-height: 1.5; color: #d9c8a0; font-family: Georgia, 'Times New Roman', serif; }
+.tb-helpbody p { margin: 6px 0; } .tb-helpbody ul { margin: 6px 0; padding-left: 1.2em; } .tb-helpbody li { margin-bottom: 4px; }
+.tb-helpbody b { color: #f4e6bf; font-weight: 600; }
+.tb-ladder { list-style: none; padding-left: 0 !important; }
+.tb-ladder li { padding: 5px 8px; border-left: 3px solid rgba(201,163,74,.25); }
+.tb-ladder li.now { border-left-color: #d66a52; background: rgba(166,58,40,.22); }
+.tb-big small { display: block; margin: 4px 0 0; font-size: 12px; letter-spacing: .02em; text-transform: none; font-family: Georgia, serif; color: #cdbb8e; }
+
+/* notices from the Director and the scene card */
+.tb-sec.tb-notices { border: 1px solid rgba(230,196,106,.55); background: rgba(201,163,74,.1); border-radius: 3px; padding: 7px 10px 6px; margin: 0 0 8px; }
+.tb-notices ul { list-style: none; margin: 0; padding: 0; }
+.tb-notices li { display: flex; gap: 9px; padding: 4px 0; border-top: 1px dotted rgba(201,163,74,.3); font-size: 14px; line-height: 1.35; color: #f4e6bf; }
+.tb-notices li:first-child { border-top: 0; }
+.tb-nt-t { flex: none; color: #bfae82; font-size: 12px; padding-top: 2px; }
+.tb-sec.tb-where { padding-bottom: 8px; }
+.tb-where-t { font-size: 19px; color: #f4e6bf; letter-spacing: .02em; }
