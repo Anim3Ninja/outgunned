@@ -44,7 +44,7 @@
   const HELP = {
     heat: ['What does the Heat mean?', `<p><b>Heat is the pressure closing in on you</b>: pursuers, the clock, suspicion, bad luck. It starts at the number of Adventurers at the table, and in a story like this it mostly climbs.</p>
       <p><b>It goes up when:</b> a Point of No Return ends, someone is left behind (a Sad Goodbye), you dawdle or stretch out a Camp (It\u2019s Late), you are Caught, or you lose a Run. The Director can also raise it for a mistake that deserves some weight.</p>
-      <p><b>What it does:</b> nothing at all until it reaches a star. At 6, 9 and 12 the Director earns a <b>Heat Point</b>, to spend at once or save. A Heat Point buys a complication: an enemy who was ready for you, a fight where nobody can use Feats, a trap that catches up with you, or a deadlier Death Roulette. The Director does not say how many they are holding.</p>
+      <p><b>What it does:</b> nothing at all until it reaches a star. At 6, 9 and 12 the Director earns a <b>Heat Point</b>, to spend at once or save. A Heat Point buys a complication: an enemy who was ready for you, a fight where nobody can use Feats, a trap that catches up with you, or one more Lethal Bullet in everyone\u2019s Death Roulette. The Director does not say how many they are holding.</p>
       <p><b>The ladder:</b></p>
       <ul class="tb-ladder">%LADDER%</ul>`],
     grit: ['What do Grit, Luck and Conditions mean?', `<p><b>Grit</b> is how much punishment you can take. When you lose Grit, boxes are marked from the left. It is only lost on <i>Dangerous</i> rolls (running, fighting, being shot at, dodging traps).</p>
@@ -57,6 +57,8 @@
       <p>Less common: <b>Relaxed</b> (good: it soaks up the next Condition), <b>Poisoned</b> (a coin flip each turn, heads loses 1 Grit), <b>Stunned</b> (no Luck for +1 or Feats), <b>Frozen</b> (a worse touch on steady-hand rolls) and <b>Weak</b> (no Free Re-rolls). You can hold three Conditions; a fourth makes you Broken.</p>`]
   };
   HELP.speed = ['How does a ride chase work?', `<p>A ride chase, played with Need and Speed. <b>Need</b> is how far you have to go; <b>Speed</b> is how fast you are going. Each <b>Action Turn</b> you roll to push the ride: a Basic holds your Speed, a Critical adds 1, an Extreme adds 2, an Impossible adds 3, and a failure takes 1 away. At the end of the turn your Need fills by your Speed. Then comes a <b>Reaction Turn</b>, when the road or the pursuit hits back, and each failure costs 1 Speed. Fill Need before any countdown ends. At Speed 5 the driver\u2019s Action Rolls become Gambles, and at Speed 6 (Top Speed) the driver takes -1. Red-edged Need boxes are Hot Boxes: something happens when you reach them.</p>`];
+  HELP.roulette = ['What is the Death Roulette?', `<p>If you have no Grit left and fail a Dangerous Roll, you play the <b>Death Roulette</b>: roll one die. If the result is <b>higher than your Lethal Bullets</b>, you survive, somehow, and you add one more Lethal Bullet. If it is not higher, you are Left for Dead, unless a friend spends a <b>Spotlight</b> to save you at the last second (you then add a Lethal Bullet instead).</p>
+      <p>Everyone starts with <b>1 Lethal Bullet</b>, so every close shave makes the next one riskier. The cylinder below is a six-shooter seen from behind: a round sits in one chamber for each Lethal Bullet, filling from chamber 1. When you roll, the cylinder spins and the chamber that stops at the top is the number you rolled. A loaded chamber is a fail; an empty one is a success, and another chamber is loaded. Lethal Bullets never come out during the story; the cylinder goes back to 1 only when a new campaign starts. When the pressure is on, the Director can also add a Lethal Bullet for everyone at once.</p>`];
   HELP.rail = ['What do the circles and corners mean?', `<p>Each circle is a member of the party. Tap one to open their page; tap the first circle to come back to the table.</p><ul><li><b>Top left, gold:</b> Grit marked.</li><li><b>Top right, blue:</b> Luck left.</li><li><b>Bottom left, red:</b> how many Conditions they have.</li><li><b>Bottom right:</b> <b>D</b> is the driver in a ride chase, and \u2709 is a new message from the Director for you.</li></ul><p>A gold ring marks the character you are playing.</p>`];
   HELP.ride = ['How can each of us help on a ride chase?', `<p><b>The driver</b> rolls <b>Nerves + Drive</b> to steer, swerve and floor it. Spend Luck for +1 die on the roll that matters.</p>
       <p><b>Everyone else is not just luggage.</b> Say what you do, then let the roll follow:</p>
@@ -183,11 +185,11 @@
     const p = Array.isArray(s.party) ? s.party : [];
     if (!p.length) return '<div class="tb-sec"><div class="tb-note">The Director has not set the party yet.</div></div>';
     const rows = p.map((c) => {
-      const grit = num(c.grit, 0, 12, 0), luck = num(c.luck, 0, 9, 1);
+      const grit = num(c.grit, 0, 12, 0), luck = num(c.luck, 0, 9, 1), bul = num(c.bul, 1, 6, 1);
       const cond = (c.cond || []).map((x) => `<span class="tb-chip">${esc(x)}</span>`).join('');
       let g = '';
       for (let i = 1; i <= 12; i++) g += `<span class="tb-pip ${i <= grit ? 'on' : ''} ${i === 8 ? 'bad' : ''} ${i === 12 ? 'hotbox' : ''}" ${i === 8 ? 'title="Bad Box"' : i === 12 ? 'title="Hot Box"' : ''}></span>`;
-      return `<div class="tb-pc"><div class="nm"><span>${esc(c.name || c.slug)}</span><em>Luck ${'\u2726'.repeat(luck) || '0'}</em></div>
+      return `<div class="tb-pc"><div class="nm"><span>${esc(c.name || c.slug)}</span><em>Luck ${'\u2726'.repeat(luck) || '0'} \u00b7 Bullets ${bul}</em></div>
         <div class="tb-pips">${g}</div>${cond ? `<div class="tb-chips">${cond}</div>` : ''}</div>`;
     }).join('');
     return `<div class="tb-sec"><div class="tb-lab"><span>The party</span><span>Grit boxes marked</span></div>${rows}${help('rail')}<div class="tb-note">Red boxes are marked. The gold-edged 8th is the Bad Box and the red-edged 12th is the Hot Box.</div>${help('grit')}</div>`;
@@ -220,13 +222,98 @@
       const face = ch.portrait ? `<img src="${esc(ch.portrait)}" alt="">` : `<span class="ini">${esc(String(m.name || m.slug).slice(0, 1))}</span>`;
       return `<div class="tb-avw"><button type="button" role="tab" data-tab="${esc(m.slug)}" aria-selected="${tabSel === m.slug}" aria-label="${esc(tip)}" title="${esc(tip)}" class="tb-av ${mine ? 'me' : ''}">${face}<i class="c tl">${grit}</i><i class="c tr">${luck}</i>${nc ? `<i class="c bl">${nc}</i>` : ''}${br ? `<i class="c br ${msg ? 'msg' : ''}">${br}</i>` : ''}</button><span class="tb-avn">${esc(ch.short || m.name || m.slug)}</span></div>`;
     }).join('');
-    return `<nav class="tb-rail" role="tablist" aria-label="The party"><div class="tb-avw"><button type="button" role="tab" data-tab="table" aria-selected="${tabSel === 'table'}" aria-label="The table" title="The table" class="tb-av tbl"><span class="ini">\u2756</span></button><span class="tb-avn">Table</span></div>${items}</nav>`;
+    return `<nav class="tb-rail" role="tablist" aria-label="The party"><div class="tb-avw"><button type="button" role="tab" data-tab="table" aria-selected="${tabSel === 'table'}" aria-label="The table" title="The table" class="tb-av tbl"><span class="ini">\u2756</span></button><span class="tb-avn">Table</span></div>${items}<div class="tb-avw"><button type="button" class="tb-av dir" data-a="director" aria-label="Director (asks for the Director code)" title="Director (asks for the Director code)"><img alt="" src="assets/extension/director-icon.jpg"></button><span class="tb-avn">Director</span></div></nav>`;
   }
+
+
+  /* ===== the Death Roulette: the back of a six-shooter. Rounds fill chambers 1..N. A roll of r brings chamber r to the top:
+     a loaded chamber (r is not above the Lethal Bullets) is a fail; an empty one survives and another chamber is filled. ===== */
+  const rl = { busy: false, dirty: false };
+  const restDeg = (r) => (360 - ((num(r, 1, 6, 1) - 1) * 60)) % 360;
+  function cylinder(bul, last) {
+    const cx = 110, cy = 128, R = 94, ring = 55, f = (n) => n.toFixed(1);
+    let ch = '', rim = '';
+    // a ratchet star for the hub: six teeth
+    let star = ''; for (let i = 0; i < 6; i++) { const a = i * 60; star += `<path d="M-4.5 -21.5 L4.5 -21.5 L6 -15.5 L-6 -15.5 Z" transform="rotate(${a})" fill="#23262b" stroke="#0d0e10" stroke-width="1"/>`; }
+    for (let k = 1; k <= 6; k++) {
+      const a = (k - 1) * Math.PI / 3, x = cx + ring * Math.sin(a), y = cy - ring * Math.cos(a);
+      const nx = cx + 85 * Math.sin(a), ny = cy - 85 * Math.cos(a);
+      ch += `<g><circle cx="${f(x)}" cy="${f(y)}" r="27" fill="url(#tbRim)" stroke="#6f7478" stroke-width="1.2"/>`;
+      if (k <= bul) {
+        ch += `<circle cx="${f(x)}" cy="${f(y)}" r="23.5" fill="url(#tbBrass)" stroke="#7d5413" stroke-width="1.6"/><circle cx="${f(x)}" cy="${f(y)}" r="19" fill="none" stroke="rgba(110,72,12,.55)" stroke-width="1.4"/><circle cx="${f(x)}" cy="${f(y)}" r="9.5" fill="url(#tbPrimer)" stroke="#5d646b" stroke-width="1.4"/><ellipse cx="${f(x - 3)}" cy="${f(y - 3.5)}" rx="3.2" ry="2" fill="rgba(255,255,255,.85)"/><path d="M${f(x - 17)} ${f(y - 7)}a19 19 0 0 1 12 -11" fill="none" stroke="rgba(255,246,205,.75)" stroke-width="2.4" stroke-linecap="round"/>`;
+      } else {
+        ch += `<circle cx="${f(x)}" cy="${f(y)}" r="23" fill="url(#tbBore)" stroke="#2b2d30" stroke-width="1.6"/><ellipse cx="${f(x + 2.5)}" cy="${f(y + 3.5)}" rx="13.5" ry="13" fill="#0b0b0c" stroke="#4a4e52" stroke-width="1.6"/><ellipse cx="${f(x - 6)}" cy="${f(y - 9)}" rx="9" ry="3.4" fill="rgba(255,255,255,.12)" transform="rotate(-35 ${f(x - 6)} ${f(y - 9)})"/>`;
+      }
+      ch += `<text x="${f(nx)}" y="${f(ny + 3)}" text-anchor="middle" font-size="9" font-weight="700" font-family="system-ui,sans-serif" fill="#5b5f63" transform="rotate(${(k - 1) * 60} ${f(nx)} ${f(ny)})">${k}</text></g>`;
+    }
+    return `<svg class="tb-cyl" viewBox="0 0 220 236" role="img" aria-label="A revolver cylinder from behind with ${bul} of 6 chambers loaded">
+      <defs>
+        <radialGradient id="tbNickel" cx=".38" cy=".3" r=".95"><stop offset="0" stop-color="#f3f3f1"/><stop offset=".45" stop-color="#c3c5c6"/><stop offset="1" stop-color="#7d8285"/></radialGradient>
+        <radialGradient id="tbRim" cx=".4" cy=".35" r=".9"><stop offset="0" stop-color="#fafaf8"/><stop offset="1" stop-color="#9b9fa2"/></radialGradient>
+        <radialGradient id="tbBore" cx=".4" cy=".35" r=".9"><stop offset="0" stop-color="#4a4d51"/><stop offset="1" stop-color="#17181a"/></radialGradient>
+        <radialGradient id="tbBrass" cx=".35" cy=".28" r=".9"><stop offset="0" stop-color="#ffe9a0"/><stop offset=".5" stop-color="#e0a82e"/><stop offset="1" stop-color="#9a6612"/></radialGradient>
+        <radialGradient id="tbPrimer" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#c9d0d6"/><stop offset="1" stop-color="#7d868e"/></radialGradient>
+        <radialGradient id="tbHub" cx=".4" cy=".35" r=".9"><stop offset="0" stop-color="#6d7479"/><stop offset="1" stop-color="#1f2225"/></radialGradient>
+        <radialGradient id="tbPin" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#fff2b0"/><stop offset="1" stop-color="#b9831d"/></radialGradient>
+      </defs>
+      <ellipse cx="${cx}" cy="${cy + 10}" rx="${R + 8}" ry="${R + 4}" fill="rgba(0,0,0,.35)"/>
+      <g id="tbCyl" style="transform-origin:${cx}px ${cy}px;transform:rotate(${restDeg(last ? last.r : 1)}deg)">
+        <circle cx="${cx}" cy="${cy}" r="${R}" fill="url(#tbNickel)" stroke="#5d6165" stroke-width="2"/><circle cx="${cx}" cy="${cy}" r="${R - 5}" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.2"/>
+        ${ch}
+        <circle cx="${cx}" cy="${cy}" r="29" fill="url(#tbRim)" stroke="#6f7478" stroke-width="1.2" opacity=".9"/>
+        <g transform="translate(${cx} ${cy})"><circle r="26.5" fill="url(#tbHub)" stroke="#0d0e10" stroke-width="1.5"/>${star}<circle r="14" fill="#3a3f44" stroke="#0d0e10" stroke-width="1.5"/><circle r="10.5" fill="url(#tbHub)"/><circle r="4.2" fill="url(#tbPin)" stroke="#6b470c" stroke-width="1"/></g>
+      </g>
+      <path d="M110 33l-9 -17h18z" fill="#e6c46a" stroke="#6b470c" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+  }
+  const QUIPS = [
+    'Lady Luck gave you a wink and a nod.', 'Not today, Mr. Reaper. The picture isn\u2019t finished with you yet.', 'Close as a coat of paint, pal, but still standing.',
+    'The Reaper tipped his hat and walked on.', 'Somebody up there likes you, and he\u2019s got a good arm.', 'A near thing, old sport. A very near thing.',
+    'Swell luck! Don\u2019t spend it all in one place.', 'More lives than an alley cat in a fish market.', 'Holy smoke, you dodged the undertaker again.',
+    'Gee whiz, even the bullet blinked.', 'By the skin of your teeth, brother!', 'The undertaker will have to wait. He\u2019s got other fish to fry.',
+    'Hot dog! Still ticking.', 'Fortune smiles upon the foolhardy.', 'You cheated the Grim Reaper out of a good evening\u2019s work.',
+    'Cripes, that was close, but the show goes on!', 'The cylinder clicked, the crowd gasped, and the hero lived to fight another day.',
+    'Well, stop the presses: the Adventurer lives!'
+  ];
+  const BAD_QUIPS = [
+    'The cylinder stops, and the room goes very quiet.', 'Lady Luck looked the other way.', 'The Reaper tips his hat, and this time he means it.',
+    'Curtains, pal. The final reel has run out.', 'The undertaker gets his evening after all.', 'The click you were hoping for turned into a bang.',
+    'Hold the front page: the Adventurer takes a bow.', 'The wheel of fortune has no more good news for you.', 'A cruel turn of the cylinder, friend.',
+    'The lights dim, the orchestra swells, and the hero is gone.', 'Fate dealt from the bottom of the deck.', 'Luck ran dry, old sport.',
+    'The final curtain falls with a thunderclap.', 'The Reaper collects at last.', 'Not even a four-leaf clover could help now.',
+    'Gee whiz, that one had your name engraved on it.', 'The newsreel fades to black.'
+  ];
+  const quipOf = (d, pool) => { pool = pool || QUIPS; const q = Number(d.q); if (Number.isFinite(q) && q >= 0) return pool[q % pool.length]; let h = 0; String(d.t || d.r).split('').forEach((c) => { h = (h * 31 + c.charCodeAt(0)) % 9973; }); return pool[h % pool.length]; };
+  function rouletteNote(m) {
+    const d = m && m.dr; if (!d) return '';
+    if (d.f && d.s) return `<div class="tb-note tb-roul good">Chamber ${d.r} came up <b>loaded</b>, but a friend spent a Spotlight to save you. Another round goes in.</div>`;
+    return d.f ? `<div class="tb-note tb-roul bad">Chamber ${d.r} came up <b>loaded</b>. ${esc(quipOf(d, BAD_QUIPS))} <span class="tb-quiet">(Left for Dead, unless a friend spends a Spotlight to save you.)</span></div>`
+      : `<div class="tb-note tb-roul good">Chamber ${d.r} came up <b>empty</b>. ${esc(quipOf(d))} <span class="tb-quiet">(+1 Lethal Bullet)</span></div>`;
+  }
+  function saveMe() {
+    const m = partyOf(state).find((x) => x.slug === me); if (!m || !state.playerEdit || rl.busy || !(m.dr && m.dr.f && !m.dr.s)) return;
+    editMine({ bul: Math.min(6, num(m.bul, 1, 6, 1) + 1), dr: { r: m.dr.r, f: 1, s: 1, q: m.dr.q } });
+  }
+  function spinTo(r) {
+    const m = partyOf(state).find((x) => x.slug === me); if (!m || !state.playerEdit || rl.busy) return;
+    const bul = num(m.bul, 1, 6, 1), el = panel.querySelector('#tbCyl'); if (!el) return;
+    const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, ms = calm ? 300 : 3600;
+    rl.busy = true; rl.dirty = false;
+    panel.querySelectorAll('[data-a="roll"],[data-a="rolled"],[data-a="spot"]').forEach((b) => { b.disabled = true; });
+    el.getBoundingClientRect();
+    el.style.transition = `transform ${ms}ms cubic-bezier(.12,.62,.16,1)`;
+    el.style.transform = `rotate(${1800 + restDeg(r)}deg)`;
+    setTimeout(() => {
+      rl.busy = false;
+      const fail = r <= bul;
+      editMine({ bul: fail ? bul : Math.min(6, bul + 1), dr: { r, f: fail ? 1 : 0, q: Math.floor(Math.random() * 100) } });
+    }, ms + 250);
+  }
+  const rollD6 = () => { const a = new Uint32Array(1); let v; do { crypto.getRandomValues(a); v = a[0]; } while (v >= 4294967292); return (v % 6) + 1; };
 
   function characterBlock(s, m) {
     const ch = chars.find((c) => c.slug === m.slug) || {};
     const mine = !!s.playerEdit && me === m.slug;
-    const grit = num(m.grit, 0, 12, 0), luck = num(m.luck, 0, 9, 1), held = Array.isArray(m.cond) ? m.cond : [];
+    const grit = num(m.grit, 0, 12, 0), luck = num(m.luck, 0, 9, 1), bul = num(m.bul, 1, 6, 1), held = Array.isArray(m.cond) ? m.cond : [];
     let g = '';
     for (let i = 1; i <= 12; i++) {
       const cls = `tb-pip lg ${i <= grit ? 'on' : ''} ${i === 8 ? 'bad' : ''} ${i === 12 ? 'hotbox' : ''}`;
@@ -245,7 +332,8 @@
       <div class="tb-lab" style="margin-top:8px"><span>Grit</span><span>${grit} of 12 marked</span></div><div class="tb-pips">${g}</div>
       <div class="tb-note">Gold edge: the Bad Box (a Condition). Red edge: the Hot Box (2 Luck, and the next failed Dangerous Roll sends you to the Death Roulette).</div>
       <div class="tb-lab" style="margin-top:8px"><span>Luck</span><span>${mine ? `<button type="button" class="tb-step" data-a="luck" data-d="-1" aria-label="Luck down">\u2212</button> <b>${luck}</b> <button type="button" class="tb-step" data-a="luck" data-d="1" aria-label="Luck up">+</button>` : '\u2726'.repeat(luck) || '0'}</span></div>
-      <div class="tb-lab" style="margin-top:8px"><span>Conditions</span></div><div class="tb-chips">${chips}</div>${saveMsg ? `<div class="tb-note tb-err">${esc(saveMsg)}</div>` : ''}${sheet}${help('grit')}</div>${isMe ? noticeBlock(s, true) : ''}${telegramBlock(m, ch, isMe)}`;
+      <div class="tb-lab" style="margin-top:8px"><span>Death Roulette: Lethal Bullets</span><span>${bul} of 6</span></div><div class="tb-cylwrap">${cylinder(bul, m.dr)}</div>${rouletteNote(m)}${mine ? `<div class="tb-rollrow"><button type="button" class="tb-dirbtn" data-a="roll">Roll the Death Roulette</button><span class="tb-note">or tap the number you rolled on your own die:</span>${m.dr && m.dr.f && !m.dr.s ? '<button type="button" class="tb-dirbtn" data-a="spot">A friend spends a Spotlight to save me</button>' : ''}<span class="tb-nums">${[1,2,3,4,5,6].map((n) => `<button type="button" class="tb-step" data-a="rolled" data-n="${n}" aria-label="I rolled a ${n}">${n}</button>`).join('')}</span></div>` : ''}
+      <div class="tb-lab" style="margin-top:8px"><span>Conditions</span></div><div class="tb-chips">${chips}</div>${saveMsg ? `<div class="tb-note tb-err">${esc(saveMsg)}</div>` : ''}${sheet}${help('grit')}${help('roulette')}</div>${isMe ? noticeBlock(s, true) : ''}${telegramBlock(m, ch, isMe)}`;
   }
 
   /* ===== messages with the Director: one thread per character, kept on the board's own server ===== */
@@ -312,7 +400,7 @@
     for (const slug of Object.keys(jobs)) {
       const m = partyOf(state).find((x) => x.slug === slug); if (!m) continue;
       try {
-        const r = await fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: cfg.tableWord || '', player: { slug, grit: m.grit, luck: m.luck, cond: m.cond || [] } }) });
+        const r = await fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: cfg.tableWord || '', player: { slug, grit: m.grit, luck: m.luck, bul: num(m.bul, 1, 6, 1), dr: m.dr ? { r: m.dr.r, f: m.dr.f, s: m.dr.s ? 1 : 0, q: m.dr.q } : undefined, cond: m.cond || [] } }) });
         const j = await r.json();
         if (!j || !j.ok) throw new Error((j && j.error) || 'refused');
         saveMsg = ''; m.mr = j.mr; seenRev = j.rev;
@@ -336,6 +424,7 @@
   let tabPosted = '';
   function render() {
     if (mode === 'code') return;
+    if (rl.busy) { rl.dirty = true; return; }
     if (tabSel !== tabPosted) { tabPosted = tabSel; try { if (window.parent !== window) window.parent.postMessage({ type: 'tb-tab', slug: tabSel }, '*'); } catch (e) {} }
     if (!state) { panel.innerHTML = `<div class="tb-head"><span>The table board</span><button class="tb-x" type="button" aria-label="Close the board">\u00d7</button></div><div class="tb-note ${failed ? 'tb-err' : ''}">${failed ? 'The board could not be reached. Trying again.' : 'Reading the board\u2026'}</div>`; return; }
     const mem = partyOf(state).find((x) => x.slug === tabSel);
@@ -412,6 +501,7 @@
   });
   window.addEventListener('message', (e) => {      // the extension's strip on the Alchemy page asks for a character's page
     const d = e.data; if (e.source !== window.parent || !d || d.type !== 'tb-goto' || typeof d.slug !== 'string') return;
+    if (d.slug === 'director') { mode = 'code'; codeMsg = ''; renderCode(); return; }
     if (d.slug === 'table' || partyOf(state || {}).some((x) => x.slug === d.slug)) { tabSel = d.slug; render(); }
   });
   btn.addEventListener('click', () => setOpen(!panelOpen));
@@ -428,6 +518,10 @@
     else if (e.target.closest('[data-a="gomsg"]')) { tabSel = me; render(); }
     else if (e.target.closest('[data-a="grit"]')) { const n = Number(e.target.closest('[data-a="grit"]').dataset.n), m = partyOf(state).find((x) => x.slug === me); if (m) editMine({ grit: num(m.grit, 0, 12, 0) === n ? n - 1 : n }); }
     else if (e.target.closest('[data-a="luck"]')) { const d = Number(e.target.closest('[data-a="luck"]').dataset.d), m = partyOf(state).find((x) => x.slug === me); if (m) editMine({ luck: num(num(m.luck, 0, 9, 1) + d, 0, 9, 1) }); }
+    else if (e.target.closest('[data-a="roll"]')) spinTo(rollD6());
+    else if (e.target.closest('[data-a="rolled"]')) spinTo(Number(e.target.closest('[data-a="rolled"]').dataset.n));
+    else if (e.target.closest('[data-a="spot"]')) saveMe();
+    else if (e.target.closest('[data-a="bul"]')) { const d = Number(e.target.closest('[data-a="bul"]').dataset.d), m = partyOf(state).find((x) => x.slug === me); if (m) editMine({ bul: num(num(m.bul, 1, 6, 1) + d, 1, 6, 1) }); }
     else if (e.target.closest('[data-a="cond"]')) { const c = e.target.closest('[data-a="cond"]').dataset.c, m = partyOf(state).find((x) => x.slug === me); if (m) { const h = Array.isArray(m.cond) ? m.cond : []; editMine({ cond: h.includes(c) ? h.filter((y) => y !== c) : h.concat(c) }); } }
   });
 

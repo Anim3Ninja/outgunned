@@ -109,7 +109,8 @@
         const m = S.party.find((x) => x.slug === sm.slug);
         if (!m || (Number(sm.mr) || 0) <= (Number(m.mr) || 0)) return;
         const before = m.grit;
-        m.grit = sm.grit; m.luck = sm.luck; m.cond = Array.isArray(sm.cond) ? sm.cond : []; m.mr = sm.mr; hit = true;
+        m.grit = sm.grit; m.luck = sm.luck; const newRoll = sm.dr && (!m.dr || m.dr.t !== sm.dr.t); m.bul = sm.bul; m.dr = sm.dr; m.cond = Array.isArray(sm.cond) ? sm.cond : []; m.mr = sm.mr; hit = true;
+        if (newRoll) toast(m.name + ' spun the Death Roulette: chamber ' + sm.dr.r + (sm.dr.f ? (sm.dr.s ? ' was loaded, but a friend\u2019s Spotlight saved them.' : ' was loaded. Left for Dead unless a friend spends a Spotlight.') : ' was empty. Survived.'));
         if (before < 8 && m.grit >= 8) toast(m.name + ' marked the Bad Box: a Condition.');
         else if (before < 12 && m.grit >= 12) toast(m.name + ' marked the Hot Box: 2 Luck.');
       });
@@ -382,10 +383,13 @@
     const inP = (slug) => S.party.some((p) => p.slug === slug);
     let h = `<h2>Who is at the table</h2><div class="chips">${chars.map((c) => `<button type="button" class="chip ${inP(c.slug) ? 'on' : ''}" data-a="p-toggle" data-s="${esc(c.slug)}">${esc(c.short || c.name)}</button>`).join('')}</div>`;
     h += '<p class="note">Tap a name to add or remove them. Only these appear on the players\u2019 board.</p>';
+    h += `<div class="card"><div class="row"><b>Heat effect: Unrelenting</b><span class="note">You hold ${S.heat.points} Heat Point${S.heat.points === 1 ? '' : 's'}</span></div><p class="note">Spend 1 Heat Point to add a Lethal Bullet to every Adventurer\u2019s Death Roulette. Players cannot take one back; only you can lower a count here.</p><button type="button" data-a="p-unrel" ${S.heat.points < 1 ? 'disabled' : ''}>Spend 1 Heat Point: add a Lethal Bullet to everyone</button></div>`;
     h += S.party.map((p, i) => {
       let g = ''; for (let n = 1; n <= 12; n++) g += `<button type="button" class="pip ${n <= p.grit ? 'on' : ''} ${n === 8 ? 'bad' : ''} ${n === 12 ? 'hotbox' : ''}" data-a="p-grit" data-i="${i}" data-n="${n}" aria-label="Grit box ${n}"></button>`;
       return `<div class="card"><div class="row"><b>${esc(p.name)}</b><span class="note">Grit marked: ${p.grit} of 12</span></div><div class="pips">${g}</div>
         <div class="row"><span class="lab">Luck</span>${stepper('p-luck:' + i, p.luck, 'Luck')}</div>
+        <div class="row"><span class="lab">Lethal Bullets (Death Roulette)</span>${stepper('p-bul:' + i, clamp(Number(p.bul) || 1, 1, 6), 'Lethal Bullets')}</div>
+        ${p.dr ? `<p class="note">Last Death Roulette: chamber ${p.dr.r}, ${p.dr.f ? (p.dr.s ? 'loaded, saved by a friend\u2019s Spotlight.' : 'loaded. Left for Dead unless a friend spends a Spotlight.') : 'empty. Survived.'}</p>` : ''}
         <div class="lab">Conditions</div><div class="chips">${CONDITIONS.map((x) => `<button type="button" class="chip ${p.cond.includes(x) ? 'on' : ''}" data-a="p-cond" data-i="${i}" data-c="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>`;
     }).join('');
     return h;
@@ -471,14 +475,16 @@
       case 'c-tturn': c.turn = clamp(c.turn + d, 0, 21); c.outcome = outcomeOf(c); break;
       case 'p-toggle': {
         const s = btn.dataset.s, at = S.party.findIndex((p) => p.slug === s);
-        if (at >= 0) S.party.splice(at, 1); else S.party.push({ slug: s, name: nameOf(s), grit: 0, luck: 1, cond: [], mr: 0 });
+        if (at >= 0) S.party.splice(at, 1); else S.party.push({ slug: s, name: nameOf(s), grit: 0, luck: 1, bul: 1, cond: [], mr: 0 });
         break;
       }
       case 'p-grit': { const p = S.party[Number(btn.dataset.i)], n = Number(btn.dataset.n); p.grit = p.grit === n ? n - 1 : n;
         if (p.grit === 8 && n === 8) toast(p.name + ' marks the Bad Box: a Condition.'); if (p.grit === 12) toast(p.name + ' marks the Hot Box: 2 Luck.'); break; }
+      case 'p-unrel': if (S.heat.points < 1) { toast('You have no Heat Points to spend.'); return; } S.heat.points = clamp(S.heat.points - 1, 0, 9); S.party.forEach((p) => { p.bul = clamp((Number(p.bul) || 1) + 1, 1, 6); }); toast('Unrelenting: you spend a Heat Point and everyone adds a Lethal Bullet.'); break;
       case 'p-cond': { const p = S.party[Number(btn.dataset.i)], x = btn.dataset.c; p.cond = p.cond.includes(x) ? p.cond.filter((y) => y !== x) : p.cond.concat(x); break; }
       default:
         if (a && a.startsWith('p-luck:')) { const p = S.party[Number(a.split(':')[1])]; p.luck = clamp(p.luck + d, 0, 9); }
+        else if (a && a.startsWith('p-bul:')) { const p = S.party[Number(a.split(':')[1])]; p.bul = clamp((Number(p.bul) || 1) + d, 1, 6); }
         else return;
     }
     changed();

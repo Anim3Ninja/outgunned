@@ -151,3 +151,16 @@ textarea.tb-in { resize: vertical; min-height: 72px; }
 @media (prefers-reduced-motion: reduce) { .tb-av .br.msg { animation: none; } }
 .tb-avn { font-size: 10px; line-height: 1.1; color: #d9c79a; text-align: center; max-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tb-av.tbl .ini { filter: none; color: #e6c46a; }
+
+.tb-av.dir { border-color: #2e8f86; }
+.tb-av.dir img { filter: none !important; }
+.tb-cylwrap { display: flex; justify-content: center; margin: 6px 0 2px; }
+.tb-cyl { width: 100%; max-width: 210px; height: auto; display: block; }
+.tb-roul { text-align: center; }
+.tb-roul.bad { color: #ffb4a0; }
+.tb-roul.good { color: #cfe6b0; }
+.tb-rollrow { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 6px; }
+.tb-nums { display: flex; gap: 6px; }
+.tb-rollrow button:disabled, .tb-nums button:disabled { opacity: .45; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .tb-cyl #tbCyl { transition: none !important; } }
+.tb-quiet { color: #a89870; font-size: 11px; white-space: nowrap; }
