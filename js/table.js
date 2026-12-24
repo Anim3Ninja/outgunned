@@ -650,7 +650,7 @@
     if (rr.phase !== 'done' || rr.gritDone || (!rr.danger && !rr.gamble)) return;
     const c = gritCalc(setsOf(rr.dice, rr.dead)); if (!c || c.total <= 0) return;
     rr.gritDone = true;
-    if (c.open <= 0) { rr.gritMsg = 'You have no Grit left. Losing Grit now sends you to the Death Roulette: roll it above.'; return; }
+    if (c.open <= 0) { rr.gritMsg = 'You have no Grit left. Losing Grit now sends you to the Death Roulette: roll it below, under your stats.'; return; }
     if (!state.playerEdit || me !== c.m.slug) { rr.gritMsg = `Ask the Director to mark ${Math.min(c.total, c.open)} Grit for you.`; return; }
     const g = markGrit(c.m, c.total); rr.gritMsg = g.msg; editMine(g.patch);
   }
@@ -853,13 +853,14 @@
       ? `<div class="tb-note">You are playing ${esc(m.name || ch.name)}. ${s.playerEdit ? 'Tap a Grit box to set how many are marked; tap it again to take one back. Luck and Conditions are yours to change too.' : 'The Director marks Grit, Luck and Conditions for now. They may let you tick your own later.'} <button type="button" class="tb-link" data-a="notme">Not me</button></div>`
       : `<div class="tb-me"><button type="button" class="tb-dirbtn" data-a="me" data-s="${esc(m.slug)}">I am playing ${esc(m.name || ch.name)}</button></div>${s.playerEdit ? '' : '<div class="tb-note">The Director marks Grit, Luck and Conditions for now. Choosing your character lets you read your telegrams and send your own.</div>'}`;
     const sheet = ch.sheet ? `<div class="tb-note"><a href="${esc(ch.sheet)}" target="_blank" rel="noopener">Open ${esc(m.name || ch.name)}\u2019s character sheet (PDF)</a></div>` : '';
+    const roulette = `<div class="tb-sec">
+      <div class="tb-lab" style="margin-top:8px"><span>Death Roulette: Lethal Bullets</span><span>${bul} of 6</span></div><div class="tb-cylwrap">${cylinder(bul, m.dr)}</div>${rouletteNote(m)}${mine ? `<div class="tb-rollrow"><button type="button" class="tb-dirbtn" data-a="roll">Roll the Death Roulette</button><span class="tb-note">or tap the number you rolled on your own die:</span>${m.dr && m.dr.f && !m.dr.s ? '<button type="button" class="tb-dirbtn" data-a="spot">A friend spends a Spotlight to save me</button>' : ''}<span class="tb-nums">${[1,2,3,4,5,6].map((n) => `<button type="button" class="tb-step" data-a="rolled" data-n="${n}" aria-label="I rolled a ${n}">${n}</button>`).join('')}</span></div>` : ''}${help('roulette')}</div>`;
     return `<div class="tb-sec">${head}${who}
       <div class="tb-lab" style="margin-top:8px"><span>Grit</span><span>${grit} of 12 marked</span></div><div class="tb-pips">${g}</div>
       <div class="tb-note">Gold edge: the Bad Box (a Condition). Red edge: the Hot Box (2 Luck, and the next failed Dangerous Roll sends you to the Death Roulette).</div>
       <div class="tb-lab" style="margin-top:8px"><span>Luck</span><span>${mine ? `<button type="button" class="tb-step" data-a="luck" data-d="-1" aria-label="Luck down">\u2212</button> <b>${luck}</b> <button type="button" class="tb-step" data-a="luck" data-d="1" aria-label="Luck up">+</button>` : '\u2726'.repeat(luck) || '0'}</span></div>
       ${spotBlock(m, mine)}${coinBlock(isMe)}
-      <div class="tb-lab" style="margin-top:8px"><span>Death Roulette: Lethal Bullets</span><span>${bul} of 6</span></div><div class="tb-cylwrap">${cylinder(bul, m.dr)}</div>${rouletteNote(m)}${mine ? `<div class="tb-rollrow"><button type="button" class="tb-dirbtn" data-a="roll">Roll the Death Roulette</button><span class="tb-note">or tap the number you rolled on your own die:</span>${m.dr && m.dr.f && !m.dr.s ? '<button type="button" class="tb-dirbtn" data-a="spot">A friend spends a Spotlight to save me</button>' : ''}<span class="tb-nums">${[1,2,3,4,5,6].map((n) => `<button type="button" class="tb-step" data-a="rolled" data-n="${n}" aria-label="I rolled a ${n}">${n}</button>`).join('')}</span></div>` : ''}
-      <div class="tb-lab" style="margin-top:8px"><span>Conditions</span></div><div class="tb-chips">${chips}</div>${saveMsg ? `<div class="tb-note tb-err">${esc(saveMsg)}</div>` : ''}${sheet}${help('grit')}${help('roulette')}</div>${rollerBlock(m, mine)}${statsBlock(m, isMe)}${customBlock(m, isMe)}${featsBlock(m)}${isMe ? noticeBlock(s, true) : ''}${isMe ? recBlock() : ''}${telegramBlock(m, ch, isMe)}`;
+      <div class="tb-lab" style="margin-top:8px"><span>Conditions</span></div><div class="tb-chips">${chips}</div>${saveMsg ? `<div class="tb-note tb-err">${esc(saveMsg)}</div>` : ''}${sheet}${help('grit')}</div>${rollerBlock(m, mine)}${statsBlock(m, isMe)}${customBlock(m, isMe)}${featsBlock(m)}${roulette}${isMe ? noticeBlock(s, true) : ''}${isMe ? recBlock() : ''}${telegramBlock(m, ch, isMe)}`;
   }
 
   /* ===== messages with the Director: one thread per character, kept on the board's own server ===== */
