@@ -192,9 +192,10 @@
   }
 
   /* ---------- ready check (automatic) and the Discord widget ---------- */
-  let READY = null, DW = null, dwT = 0, readyT = 0;
+  let READY = null, READY_AT = 0, DW = null, dwT = 0, readyT = 0;
+  const LIVE = 180000;   // an install counts only if it said hello in the last three minutes
   const CHECKS = ['Everyone is in the Discord server and in the voice channel', 'Everyone is signed in to Alchemy and has joined the game', 'Recording consent is confirmed', 'The scene, Heat and chase on the board are set for tonight'];
-  const EXT_NOW = '1.4.0';
+  const EXT_NOW = '1.6.0';
   const ago = (ms) => { const m = Math.round(ms / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
   const vOld = (v) => { const a = String(v || '0').split('.').map(Number), b = EXT_NOW.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((a[i] || 0) !== b[i]) return (a[i] || 0) < b[i]; } return false; };
   const isDirMe = () => { try { return localStorage.getItem('tbMe') === 'director'; } catch { return false; } };
@@ -204,22 +205,77 @@
     fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: cfg.tableWord || '', hello: { iid, slug: 'director', ext: false, v: '', strip: false } }) }).catch(() => {});
   }
   setInterval(dirHello, 120000); setTimeout(dirHello, 1500);
+  /* where the install says it is on Alchemy (an install older than 1.6.0 can only say that an Alchemy page is open) */
+  const AL = { game: ['ok', 'in the game'], join: ['warn', 'at the join screen'], app: ['warn', 'on Alchemy, not in a game'], login: ['warn', 'at the sign-in page'] };
+  function alCell(mine) {
+    const a = mine.find((x) => x.al), old = !a && mine.find((x) => x.strip);
+    if (a) { const [c, t] = AL[a.al]; return `<td class="${c}">${c === 'ok' ? '\u2713' : '\u2013'} <small>${t}</small></td>`; }
+    if (old) return '<td class="warn">\u2013 <small>on Alchemy (update the extension to see more)</small></td>';
+    return '<td class="no">\u2013</td>';
+  }
+  const REC_MS = 14 * 3600 * 1000;   // a recording tick counts for one session
+  /* the live picture: who is online, where they are on Alchemy, whether they have opened the Director's last message and ticked "happy to be recorded" */
+  function readyInfo() {
+    const now = READY ? READY.now + (Date.now() - READY_AT) : Date.now(), inst = READY && Date.now() - READY_AT < 60000 ? READY.installs.filter((x) => now - x.t < LIVE) : [];   // live installs only
+    const mk = (READY && READY.marks) || {}, ld = (READY && READY.lastd) || {};
+    const mkP = (slug, name) => {
+      const mine = inst.filter((x) => x.slug === slug).sort((a, b) => b.t - a.t), a = mine.find((x) => x.al), cs = Number(mk[slug] && mk[slug].cs) || 0;
+      return { slug, name, mine, best: mine[0], ext: mine.find((x) => x.ext), al: a ? a.al : '', msg: !ld[slug] ? 'none' : (mk[slug] && mk[slug].rd === ld[slug]) ? 'read' : 'unread', rec: cs > 0 && now - cs < REC_MS };
+    };
+    const party = (S.party || []).map((m) => mkP(m.slug, m.name));
+    const others = [...new Set(inst.filter((x) => x.slug && x.slug !== 'director' && !(S.party || []).some((m) => m.slug === x.slug)).map((x) => x.slug))].map((sl) => mkP(sl, nameOf(sl)));
+    return { party, others, dir: mkP('director', 'Director (you)'), unmatched: inst.filter((x) => !x.slug).length };
+  }
+  const tdc = (cls, ok, text) => `<td class="${cls}">${ok ? '\u2713' : '\u2013'}${text ? ' <small>' + esc(text) + '</small>' : ''}</td>`;
+  function readyRow(p, o) {   // o.dir: the Director's own row; o.extra: online but not in tonight's party
+    const ext = p.ext, board = tdc(p.best ? 'ok' : 'no', !!p.best, p.best ? (ext ? 'extension' : 'in a browser') : '');
+    const exC = tdc(ext ? (vOld(ext.v) ? 'warn' : 'ok') : 'no', !!ext, ext ? 'v' + ext.v + (vOld(ext.v) ? ' (old)' : '') : '');
+    const msg = o.dir || o.extra ? '<td class="no">\u2013</td>' : p.msg === 'none' ? '<td class="no"><small>none sent</small></td>' : tdc(p.msg === 'read' ? 'ok' : 'warn', p.msg === 'read', p.msg === 'read' ? 'read' : 'not read');
+    const rec = o.dir || o.extra ? '<td class="no">\u2013</td>' : tdc(p.rec ? 'ok' : 'no', p.rec, '');
+    return `<tr class="${o.extra ? 'xtra' : ''}"><th>${esc(p.name)}${o.extra ? ' <small>(not in tonight\u2019s party)</small>' : ''}</th>${board}${exC}${alCell(p.mine)}${msg}${rec}<td>${p.best ? '<b class="ok">online</b>' : '<span class="off">offline</span>'}</td></tr>`;
+  }
   function readyRows() {
-    const now = READY ? READY.now : Date.now(), inst = READY ? READY.installs : [];
-    const rows = (S.party || []).map((m) => {
-      const mine = inst.filter((x) => x.slug === m.slug).sort((a, b) => b.t - a.t), best = mine[0], ext = mine.find((x) => x.ext), strip = mine.find((x) => x.strip && now - x.t < 180000);
-      const live = best && now - best.t < 180000;
-      const cell = (ok, text, warn) => `<td class="${ok ? 'ok' : warn ? 'warn' : 'no'}">${ok ? '\u2713' : '\u2013'}${text ? ' <small>' + esc(text) + '</small>' : ''}</td>`;
-      return `<tr><th>${esc(m.name)}</th>${cell(!!best, best ? (ext ? 'extension' : 'in a browser') : '')}${cell(!!ext, ext ? 'v' + ext.v + (vOld(ext.v) ? ' (old)' : '') : '', ext && vOld(ext.v))}${cell(!!strip, '')}<td>${best ? (live ? '<b class="ok">now</b>' : esc(ago(now - best.t))) : 'not seen yet'}</td></tr>`;
-    }).join('');
-    const dm = inst.filter((x) => x.slug === 'director').sort((a, b) => b.t - a.t), db = dm[0], dext = dm.find((x) => x.ext), dstrip = dm.find((x) => x.strip && now - x.t < 180000);
-    const dcell = (ok, text, warn) => `<td class="${ok ? 'ok' : warn ? 'warn' : 'no'}">${ok ? '\u2713' : '\u2013'}${text ? ' <small>' + esc(text) + '</small>' : ''}</td>`;
-    const drow = isDirMe() ? `<tr><th>Director (you)</th>${dcell(!!db, db ? (dext ? 'extension' : 'in a browser') : '')}${dcell(!!dext, dext ? 'v' + dext.v + (vOld(dext.v) ? ' (old)' : '') : '', dext && vOld(dext.v))}${dcell(!!dstrip, '')}<td>${db ? (now - db.t < 180000 ? '<b class="ok">now</b>' : esc(ago(now - db.t))) : 'not seen yet'}</td></tr>` : '';
-    const unmatched = inst.filter((x) => !x.slug && now - x.t < 86400000).length;
-    return { rows: drow + rows, unmatched };
+    const I = readyInfo();
+    return { rows: (isDirMe() ? readyRow(I.dir, { dir: true }) : '') + I.party.map((p) => readyRow(p, {})).join('') + I.others.map((p) => readyRow(p, { extra: true })).join(''), unmatched: I.unmatched, I };
+  }
+  /* the headline numbers, and the four checklist items that can be worked out by themselves */
+  function readySummary(I) {
+    const n = I.party.length, on = I.party.filter((p) => p.best), ing = I.party.filter((p) => p.al === 'game'), rec = I.party.filter((p) => p.rec);
+    const sent = I.party.filter((p) => p.msg !== 'none'), unread = I.party.filter((p) => p.msg === 'unread');
+    const voice = DW && DW.ok ? DW.members.filter((m) => m.c).length : null;
+    const missing = I.party.filter((p) => p.al !== 'game').map((p) => p.name + (p.best ? (p.al === 'join' ? ' (at the join screen)' : p.al ? ' (not in the game)' : ' (online, Alchemy not seen)') : ' (offline)'));
+    const sc = S.scene, heatN = Number(S.heat && S.heat.n), probs = [];
+    if (!(sc && sc.on)) probs.push('the scene is not shown on the board');
+    if (S.chase && !S.chase.outcome) probs.push('a chase is still running');
+    const checks = [
+      { ok: n > 0 && voice != null && voice >= n + 1, text: voice == null ? 'The Discord widget is not available.' : voice + ' in voice; ' + (n + 1) + ' expected (the players plus you).' },
+      { ok: n > 0 && ing.length === n, text: ing.length + ' of ' + n + ' in the game.' },
+      { ok: n > 0 && rec.length === n, text: rec.length + ' of ' + n + ' have ticked on their board.' },
+      { ok: n > 0 && !probs.length, text: probs.length ? 'Check: ' + probs.join('; ') + '.' : 'Scene shown, no chase running. Heat is ' + heatN + '.' }
+    ];
+    return { n, on, ing, rec, sent, unread, voice, missing, checks };
+  }
+  /* a short note on your screen when someone comes or goes while you are watching this tab */
+  let PREVR = null;
+  function readyAlerts() {
+    const I = readyInfo(), cur = {}, out = [];
+    I.party.concat(I.others).forEach((p) => { cur[p.slug] = { name: p.name, on: !!p.best, game: p.al === 'game', rec: p.rec, read: p.msg === 'read' }; });
+    if (PREVR) {
+      Object.keys(cur).forEach((k) => {
+        const a = PREVR[k], b = cur[k];
+        if (!a) { if (b.on) out.push(b.name + ' is online'); return; }
+        if (!a.on && b.on) out.push(b.name + ' is online'); else if (a.on && !b.on) out.push(b.name + ' has dropped off');
+        if (!a.game && b.game) out.push(b.name + ' is in the game');
+        if (!a.rec && b.rec) out.push(b.name + ' agreed to recording');
+        if (!a.read && b.read) out.push(b.name + ' has read your message');
+      });
+      Object.keys(PREVR).forEach((k) => { if (!cur[k] && PREVR[k].on) out.push(PREVR[k].name + ' has dropped off'); });
+    }
+    PREVR = cur; if (out.length) toast(out.slice(0, 3).join(' \u00b7 ') + (out.length > 3 ? ' \u00b7 and ' + (out.length - 3) + ' more' : '') + '.');
   }
   function viewReady() {
-    const { rows, unmatched } = readyRows(), done = DIR.checks || [];
+    const { rows, unmatched, I } = readyRows(), done = DIR.checks || [], sm = readySummary(I), allIn = sm.n > 0 && sm.ing.length === sm.n;
+    const banner = sm.n === 0 ? '<div class="rsum warn"><b>No characters are in tonight\u2019s party yet.</b><br><small>Pick who is playing on the Party tab and they will appear here.</small></div>' : `<div class="rsum ${allIn ? 'ok' : 'warn'}"><b>${allIn ? 'Everyone is in the game.' : sm.ing.length + ' of ' + sm.n + ' are in the game.'}</b>${allIn ? '' : '<br><small>Waiting for ' + esc(sm.missing.join(', ')) + '.</small>'}<div class="rchips"><span>Online ${sm.on.length}/${sm.n}</span><span>Discord voice ${sm.voice == null ? '?' : sm.voice}/${sm.n + 1}</span><span>Recording ${sm.rec.length}/${sm.n}</span><span>${sm.sent.length ? (sm.unread.length ? sm.unread.length + ' not read your message' : 'Message read by all') : 'No message sent'}</span></div></div>`;
     const dw = DW;
     let dh;
     if (!dcfg.guildId) dh = '<p class="note">The Discord server is not set in data/config.json yet.</p>';
@@ -233,17 +289,18 @@
       const rest = (by[''] || []).map((m) => `<span class="pill">${dot(m.s)}${esc(m.n)}${m.g ? ' <small>' + esc(m.g) + '</small>' : ''}</span>`).join('');
       dh = `<div class="row"><b class="grow">${esc(dw.name)}</b><span>${dw.online} online</span></div>${voice || '<p class="note">Nobody is in a voice channel.</p>'}<div class="vc"><b>Online, not in voice</b><div>${rest || '<small>nobody</small>'}</div></div><p class="note">The widget shows up to 100 members who are online and have not hidden themselves. It updates about every minute.</p>`;
     }
-    return `<h2>Set up, checked automatically</h2><div class="card"><div class="row"><label><input type="checkbox" data-a="rd-dirme" ${isDirMe() ? 'checked' : ''}> I am playing as the Director on this device</label></div><p class="note">${isDirMe() ? 'You are listed below and no character is chosen on this device.' : 'Tick this if you are running the game from this device. It clears any character chosen on this device and adds you to the list below.'}</p><table class="rdy"><thead><tr><th>Player</th><th>Board</th><th>Extension</th><th>Strip on Alchemy</th><th>Last seen</th></tr></thead><tbody>${rows || '<tr><td colspan="5">The party is not set yet.</td></tr>'}</tbody></table>
-      <p class="note">${unmatched ? unmatched + (unmatched === 1 ? ' install has' : ' installs have') + ' not picked a character yet. ' : ''}Players show here once they open the board with their character chosen. Each install only reports its character, the extension version and whether the strip is on an Alchemy page. \u201cnow\u201d means seen in the last three minutes.</p></div>
-      <h2>Your checklist</h2><div class="card">${CHECKS.map((c, i) => `<div class="row"><label><input type="checkbox" data-a="rd-chk" data-i="${i}" ${done.includes(i) ? 'checked' : ''}> ${esc(c)}</label></div>`).join('')}<div class="row"><button type="button" data-a="rd-reset">Clear the checklist</button></div></div>
+    return `<h2>Set up, checked automatically</h2><div class="card">${banner}<div class="row"><label><input type="checkbox" data-a="rd-dirme" ${isDirMe() ? 'checked' : ''}> I am playing as the Director on this device</label></div><p class="note">${isDirMe() ? 'You are listed below and no character is chosen on this device.' : 'Tick this if you are running the game from this device. It clears any character chosen on this device and adds you to the list below.'}</p><table class="rdy"><thead><tr><th>Player</th><th>Board</th><th>Extension</th><th>Alchemy</th><th>Message</th><th>Recording</th><th>Status</th></tr></thead><tbody>${rows || '<tr><td colspan="7">The party is not set yet.</td></tr>'}</tbody></table>
+      <p class="note">${unmatched ? unmatched + (unmatched === 1 ? ' install has' : ' installs have') + ' not picked a character yet. ' : ''}This table is live: a player shows as online only while their board or extension has been heard from in the last three minutes. When they close it or log off, their ticks clear within a few minutes and they show as offline. Message shows whether that player has opened your latest message. Recording shows who has ticked \u201chappy to be recorded\u201d on their board tonight (a tick lasts about 14 hours). Both stay on after a player goes offline, since they are about tonight rather than this minute. Each install only reports its character, the extension version and where the player is on Alchemy (in the game, at the join screen, elsewhere on the site or at the sign-in page). It cannot see anything else on their screen, and it cannot tell whether a player is signed in to the right account.</p><div class="row"><button type="button" data-a="rd-clrrec">Clear everyone\u2019s recording ticks</button></div></div>
+      <h2>Your checklist</h2><div class="card">${CHECKS.map((c, i) => { const au = sm.checks[i]; return `<div class="row"><label><input type="checkbox" data-a="rd-chk" data-i="${i}" ${au.ok || done.includes(i) ? 'checked' : ''} ${au.ok ? 'disabled' : ''}> ${esc(c)}</label></div><p class="note chk ${au.ok ? 'ok' : ''}">${au.ok ? 'Checked automatically. ' : 'Not yet. '}${esc(au.text)}</p>`; }).join('')}<div class="row"><button type="button" data-a="rd-reset">Clear the checklist</button> <button type="button" data-a="rd-clrrec">Clear recording ticks (new session)</button></div></div>
       <h2>Discord</h2><div class="card">${dh}<div class="row"><button type="button" data-a="rd-refresh">Refresh</button></div></div>`;
   }
   async function takeReady() {
+    if (tab !== 'ready') PREVR = null;
     if (tab !== 'ready' || !cfg.url || !M || document.hidden) return;
     try {
       const u = cfg.url + (cfg.url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(cfg.tableWord || '') + '&token=' + encodeURIComponent(M.token) + '&ready=1&_=' + Date.now();
       const j = await (await fetch(u)).json();
-      if (j && j.ok) { const before = JSON.stringify(READY); READY = j; if (JSON.stringify(j) !== before) { const ae = document.activeElement; if (!(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))) render(true); } }
+      if (j && j.ok) { const before = JSON.stringify(READY); READY = j; READY_AT = Date.now(); try { readyAlerts(); } catch {} if (JSON.stringify(j) !== before) { const ae = document.activeElement; if (!(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))) render(true); } }
     } catch {}
   }
   async function takeDiscord(force) {
@@ -266,6 +323,10 @@
     const a = btn.dataset.a;
     if (a === 'rd-chk') { const i = Number(btn.dataset.i), c = DIR.checks || []; DIR.checks = btn.checked ? c.concat(i) : c.filter((x) => x !== i); persist(); }
     else if (a === 'rd-reset') { DIR.checks = []; persist(); render(true); }
+    else if (a === 'rd-clrrec') {
+      if (!confirm('Clear everyone\u2019s recording ticks? Use this at the start of a new session.')) return;
+      fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: cfg.tableWord || '', token: M.token, clearConsent: true }) }).then(() => { toast('Recording ticks cleared.'); takeReady(); }).catch(() => toast('Could not clear them. Try again.'));
+    }
     else if (a === 'rd-refresh') { takeReady(); takeDiscord(true); }
     else if (a === 'rd-dirme') {
       const on = !!btn.checked;

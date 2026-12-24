@@ -340,7 +340,7 @@
       <div class="tb-note">Gold edge: the Bad Box (a Condition). Red edge: the Hot Box (2 Luck, and the next failed Dangerous Roll sends you to the Death Roulette).</div>
       <div class="tb-lab" style="margin-top:8px"><span>Luck</span><span>${mine ? `<button type="button" class="tb-step" data-a="luck" data-d="-1" aria-label="Luck down">\u2212</button> <b>${luck}</b> <button type="button" class="tb-step" data-a="luck" data-d="1" aria-label="Luck up">+</button>` : '\u2726'.repeat(luck) || '0'}</span></div>
       <div class="tb-lab" style="margin-top:8px"><span>Death Roulette: Lethal Bullets</span><span>${bul} of 6</span></div><div class="tb-cylwrap">${cylinder(bul, m.dr)}</div>${rouletteNote(m)}${mine ? `<div class="tb-rollrow"><button type="button" class="tb-dirbtn" data-a="roll">Roll the Death Roulette</button><span class="tb-note">or tap the number you rolled on your own die:</span>${m.dr && m.dr.f && !m.dr.s ? '<button type="button" class="tb-dirbtn" data-a="spot">A friend spends a Spotlight to save me</button>' : ''}<span class="tb-nums">${[1,2,3,4,5,6].map((n) => `<button type="button" class="tb-step" data-a="rolled" data-n="${n}" aria-label="I rolled a ${n}">${n}</button>`).join('')}</span></div>` : ''}
-      <div class="tb-lab" style="margin-top:8px"><span>Conditions</span></div><div class="tb-chips">${chips}</div>${saveMsg ? `<div class="tb-note tb-err">${esc(saveMsg)}</div>` : ''}${sheet}${help('grit')}${help('roulette')}</div>${isMe ? noticeBlock(s, true) : ''}${telegramBlock(m, ch, isMe)}`;
+      <div class="tb-lab" style="margin-top:8px"><span>Conditions</span></div><div class="tb-chips">${chips}</div>${saveMsg ? `<div class="tb-note tb-err">${esc(saveMsg)}</div>` : ''}${sheet}${help('grit')}${help('roulette')}</div>${isMe ? noticeBlock(s, true) : ''}${isMe ? recBlock() : ''}${telegramBlock(m, ch, isMe)}`;
   }
 
   /* ===== messages with the Director: one thread per character, kept on the board's own server ===== */
@@ -348,6 +348,23 @@
   const lastMsgId = () => { const a = thread.msgs.filter((x) => x.f === 'd'); return a.length ? a[a.length - 1].id : ''; };
   const unread = () => !!(me && threadFor === me && lastMsgId() && lastMsgId() !== (function () { try { return localStorage.getItem(seenKey()) || ''; } catch (e) { return ''; } })());
   const markRead = () => { if (me && threadFor === me && lastMsgId()) { try { localStorage.setItem(seenKey(), lastMsgId()); } catch (e) {} } };
+  /* quiet receipts for the Director's ready check: the last Director message this player opened, and whether they ticked "happy to be recorded" tonight (a tick lasts one session) */
+  const REC_MS = 14 * 3600 * 1000, recKey = () => 'tbRec_' + me;
+  const recAt = () => { try { return Number(localStorage.getItem(recKey())) || 0; } catch (e) { return 0; } };
+  const recOn = () => !!me && me !== DIRME && Date.now() - recAt() < REC_MS;
+  let sentMark = '';
+  function sendMark(extra) {
+    if (!cfg || !cfg.url || !me || me === DIRME) return;
+    fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: cfg.tableWord || '', mark: Object.assign({ slug: me }, extra) }) }).catch(() => {});
+  }
+  function syncMark() {      // once per change; an untick is sent from the tick box itself
+    if (!me || me === DIRME) return;
+    let seen = ''; try { seen = localStorage.getItem(seenKey()) || ''; } catch (e) {}
+    const sig = me + '|' + seen + '|' + (recOn() ? recAt() : 0); if (sig === sentMark) return; sentMark = sig;
+    const x = {}; if (seen) x.rd = seen; if (recOn()) x.cs = recAt();
+    if (x.rd || x.cs) sendMark(x);
+  }
+  const recBlock = () => `<div class="tb-sec"><label class="tb-check"><input type="checkbox" id="tbRec" ${recOn() ? 'checked' : ''}> I am happy for tonight\u2019s session to be recorded</label><div class="tb-note">Tick this once each session. The Director sees only that you have ticked it. You can untick it at any time.</div></div>`;
   const hm = (t) => { const d = new Date(t); return isNaN(d) ? '' : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
   function threadHtml() {
     if (!thread.msgs.length) return '<div class="tb-note">Nothing on the wire yet.</div>';
@@ -437,6 +454,7 @@
     const mem = partyOf(state).find((x) => x.slug === tabSel);
     if (tabSel !== 'table' && !mem) tabSel = 'table';
     if (mem && mem.slug === me && panelOpen) markRead();
+    syncMark();
     const strip = (!mem && unread()) ? `<div class="tb-sec tb-msgstrip"><button type="button" class="tb-dirbtn" data-tab="${esc(me)}" data-a="gomsg">\u2709 A message from the Director</button></div>` : '';
     const content = mem ? characterBlock(state, mem) : `${strip}${noticeBlock(state)}${whereBlock(state)}${heatBlock(state)}${chaseBlock(state.chase)}${partyBlock(state)}`;
     panel.innerHTML = `<div class="tb-head"><span>The table board</span><button class="tb-x" type="button" aria-label="Close the board">\u00d7</button></div>
@@ -506,7 +524,14 @@
     if (d.open) openHelp.add(d.dataset.k); else openHelp.delete(d.dataset.k);
     try { localStorage.setItem('tbHelpSeen', '1'); } catch (x) {}
   }, true);
-  panel.addEventListener('change', (e) => { if (e.target && e.target.id === 'tbDirMe') wantDir = e.target.checked; });
+  panel.addEventListener('change', (e) => {
+    if (e.target && e.target.id === 'tbDirMe') wantDir = e.target.checked;
+    else if (e.target && e.target.id === 'tbRec') {
+      const on = !!e.target.checked, t = Date.now();
+      try { if (on) localStorage.setItem(recKey(), String(t)); else localStorage.removeItem(recKey()); } catch (x) {}
+      sentMark = ''; sendMark({ cs: on ? t : 0 });
+    }
+  });
   panel.addEventListener('input', (e) => {
     if (e.target.id === 'tgText') { tgDraft = e.target.value; const pr = panel.querySelector('#tgPre'); if (pr) pr.textContent = telegramize(tgDraft) || '\u2026'; }
   });
