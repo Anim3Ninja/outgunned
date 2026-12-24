@@ -18,7 +18,8 @@
   const EMBED = /[?&]embed=1/.test(location.search);
   if (EMBED) document.documentElement.classList.add('embed');
   const CONDITIONS = ['Tired', 'Hurt', 'Nervous', 'Like a Fool', 'Distracted', 'Scared', 'Broken', 'Relaxed', 'Poisoned', 'Stunned', 'Frozen', 'Weak'];
-  const KINDS = { run: 'A Run (on foot)', speed: 'A ride chase (Need and Speed)', dash: 'A short dash', extended: 'Slip away', timed: 'Escape against the clock' };
+  const RR = (k) => (window.ruleRef ? window.ruleRef(k) : '');      // where a rule is in the books (js/rules.js)
+  const KINDS = { run: 'A Run (on foot)', speed: 'A ride chase (Need and Speed)', dash: 'A short dash', extended: 'Slip away', timed: 'Escape against the clock', pool: 'A sneak away (pooled roll)', battle: 'An air battle' };
 
   /* What the players may see for each scene: places only, nothing that gives the next scene away. Editable on the Table tab. */
   const LABELS = { 1: 'Dinner at the Ritz, Cairo', 2: 'Up the Nile', 3: 'The far bank', 4: 'The ridge', 5: 'The plateau', 6: 'The great doors', 7: 'A hidden passage', 8: 'The Outer Hall', 9: 'The twisted passage', 10: 'The river tunnel', 11: 'Deep underground', 12: 'The priest\u2019s rooms', 13: 'The underground river', 14: 'The Inner Hall', 15: 'The plinth', 16: 'The inner sanctum', 17: 'The way out', 18: 'On the river', 19: 'On the run', 20: 'The Ritz, Cairo', 21: 'The streets of Cairo', 22: 'The aerodrome' };
@@ -195,7 +196,7 @@
   let READY = null, READY_AT = 0, DW = null, dwT = 0, readyT = 0;
   const LIVE = 180000;   // an install counts only if it said hello in the last three minutes
   const CHECKS = ['Everyone is in the Discord server and in the voice channel', 'Everyone is signed in to Alchemy and has joined the game', 'Recording consent is confirmed', 'The scene, Heat and chase on the board are set for tonight'];
-  const EXT_NOW = '1.6.0';
+  const EXT_NOW = '1.7.0';
   const ago = (ms) => { const m = Math.round(ms / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
   const vOld = (v) => { const a = String(v || '0').split('.').map(Number), b = EXT_NOW.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((a[i] || 0) !== b[i]) return (a[i] || 0) < b[i]; } return false; };
   const isDirMe = () => { try { return localStorage.getItem('tbMe') === 'director'; } catch { return false; } };
@@ -213,25 +214,24 @@
     if (old) return '<td class="warn">\u2013 <small>on Alchemy (update the extension to see more)</small></td>';
     return '<td class="no">\u2013</td>';
   }
-  const REC_MS = 14 * 3600 * 1000;   // a recording tick counts for one session
   /* the live picture: who is online, where they are on Alchemy, whether they have opened the Director's last message and ticked "happy to be recorded" */
   function readyInfo() {
     const now = READY ? READY.now + (Date.now() - READY_AT) : Date.now(), inst = READY && Date.now() - READY_AT < 60000 ? READY.installs.filter((x) => now - x.t < LIVE) : [];   // live installs only
-    const mk = (READY && READY.marks) || {}, ld = (READY && READY.lastd) || {};
+    const mk = (READY && READY.marks) || {}, ld = (READY && READY.lastd) || {}, ask = (READY && READY.ask && READY.ask.id) || '';
     const mkP = (slug, name) => {
-      const mine = inst.filter((x) => x.slug === slug).sort((a, b) => b.t - a.t), a = mine.find((x) => x.al), cs = Number(mk[slug] && mk[slug].cs) || 0;
-      return { slug, name, mine, best: mine[0], ext: mine.find((x) => x.ext), al: a ? a.al : '', msg: !ld[slug] ? 'none' : (mk[slug] && mk[slug].rd === ld[slug]) ? 'read' : 'unread', rec: cs > 0 && now - cs < REC_MS };
+      const mine = inst.filter((x) => x.slug === slug).sort((a, b) => b.t - a.t), a = mine.find((x) => x.al), ans = ask && mk[slug] && mk[slug].aq === ask ? mk[slug].a : '';
+      return { slug, name, mine, best: mine[0], ext: mine.find((x) => x.ext), al: a ? a.al : '', msg: !ld[slug] ? 'none' : (mk[slug] && mk[slug].rd === ld[slug]) ? 'read' : 'unread', rec: ans === 'y', no: ans === 'n', ask: !!ask };
     };
     const party = (S.party || []).map((m) => mkP(m.slug, m.name));
     const others = [...new Set(inst.filter((x) => x.slug && x.slug !== 'director' && !(S.party || []).some((m) => m.slug === x.slug)).map((x) => x.slug))].map((sl) => mkP(sl, nameOf(sl)));
-    return { party, others, dir: mkP('director', 'Director (you)'), unmatched: inst.filter((x) => !x.slug).length };
+    return { party, others, ask: !!ask, dir: mkP('director', 'Director (you)'), unmatched: inst.filter((x) => !x.slug).length };
   }
   const tdc = (cls, ok, text) => `<td class="${cls}">${ok ? '\u2713' : '\u2013'}${text ? ' <small>' + esc(text) + '</small>' : ''}</td>`;
   function readyRow(p, o) {   // o.dir: the Director's own row; o.extra: online but not in tonight's party
     const ext = p.ext, board = tdc(p.best ? 'ok' : 'no', !!p.best, p.best ? (ext ? 'extension' : 'in a browser') : '');
     const exC = tdc(ext ? (vOld(ext.v) ? 'warn' : 'ok') : 'no', !!ext, ext ? 'v' + ext.v + (vOld(ext.v) ? ' (old)' : '') : '');
     const msg = o.dir || o.extra ? '<td class="no">\u2013</td>' : p.msg === 'none' ? '<td class="no"><small>none sent</small></td>' : tdc(p.msg === 'read' ? 'ok' : 'warn', p.msg === 'read', p.msg === 'read' ? 'read' : 'not read');
-    const rec = o.dir || o.extra ? '<td class="no">\u2013</td>' : tdc(p.rec ? 'ok' : 'no', p.rec, '');
+    const rec = o.dir || o.extra ? '<td class="no">\u2013</td>' : !p.ask ? '<td class="no"><small>not asked</small></td>' : p.rec ? '<td class="ok">\u2713 <small>yes</small></td>' : p.no ? '<td class="bad">\u2717 <small>no</small></td>' : '<td class="warn">\u2013 <small>waiting</small></td>';
     return `<tr class="${o.extra ? 'xtra' : ''}"><th>${esc(p.name)}${o.extra ? ' <small>(not in tonight\u2019s party)</small>' : ''}</th>${board}${exC}${alCell(p.mine)}${msg}${rec}<td>${p.best ? '<b class="ok">online</b>' : '<span class="off">offline</span>'}</td></tr>`;
   }
   function readyRows() {
@@ -240,7 +240,7 @@
   }
   /* the headline numbers, and the four checklist items that can be worked out by themselves */
   function readySummary(I) {
-    const n = I.party.length, on = I.party.filter((p) => p.best), ing = I.party.filter((p) => p.al === 'game'), rec = I.party.filter((p) => p.rec);
+    const n = I.party.length, on = I.party.filter((p) => p.best), ing = I.party.filter((p) => p.al === 'game'), rec = I.party.filter((p) => p.rec), recNo = I.party.filter((p) => p.no), recWait = I.party.filter((p) => I.ask && !p.rec && !p.no);
     const sent = I.party.filter((p) => p.msg !== 'none'), unread = I.party.filter((p) => p.msg === 'unread');
     const voice = DW && DW.ok ? DW.members.filter((m) => m.c).length : null;
     const missing = I.party.filter((p) => p.al !== 'game').map((p) => p.name + (p.best ? (p.al === 'join' ? ' (at the join screen)' : p.al ? ' (not in the game)' : ' (online, Alchemy not seen)') : ' (offline)'));
@@ -250,23 +250,23 @@
     const checks = [
       { ok: n > 0 && voice != null && voice >= n + 1, text: voice == null ? 'The Discord widget is not available.' : voice + ' in voice; ' + (n + 1) + ' expected (the players plus you).' },
       { ok: n > 0 && ing.length === n, text: ing.length + ' of ' + n + ' in the game.' },
-      { ok: n > 0 && rec.length === n, text: rec.length + ' of ' + n + ' have ticked on their board.' },
+      { ok: n > 0 && rec.length === n, text: !I.ask ? 'You have not asked yet. Press \u201cAsk the players now\u201d under the table.' : rec.length + ' of ' + n + ' said yes' + (recNo.length ? '; ' + recNo.map((p) => p.name).join(', ') + ' said no' : '') + (recWait.length ? '; waiting for ' + recWait.map((p) => p.name).join(', ') : '') + '.' },
       { ok: n > 0 && !probs.length, text: probs.length ? 'Check: ' + probs.join('; ') + '.' : 'Scene shown, no chase running. Heat is ' + heatN + '.' }
     ];
-    return { n, on, ing, rec, sent, unread, voice, missing, checks };
+    return { n, on, ing, rec, recNo, recWait, asked: I.ask, sent, unread, voice, missing, checks };
   }
   /* a short note on your screen when someone comes or goes while you are watching this tab */
   let PREVR = null;
   function readyAlerts() {
     const I = readyInfo(), cur = {}, out = [];
-    I.party.concat(I.others).forEach((p) => { cur[p.slug] = { name: p.name, on: !!p.best, game: p.al === 'game', rec: p.rec, read: p.msg === 'read' }; });
+    I.party.concat(I.others).forEach((p) => { cur[p.slug] = { name: p.name, on: !!p.best, game: p.al === 'game', rec: p.rec, no: p.no, read: p.msg === 'read' }; });
     if (PREVR) {
       Object.keys(cur).forEach((k) => {
         const a = PREVR[k], b = cur[k];
         if (!a) { if (b.on) out.push(b.name + ' is online'); return; }
         if (!a.on && b.on) out.push(b.name + ' is online'); else if (a.on && !b.on) out.push(b.name + ' has dropped off');
         if (!a.game && b.game) out.push(b.name + ' is in the game');
-        if (!a.rec && b.rec) out.push(b.name + ' agreed to recording');
+        if (!a.rec && b.rec) out.push(b.name + ' said yes to recording'); if (!a.no && b.no) out.push(b.name + ' said NO to recording');
         if (!a.read && b.read) out.push(b.name + ' has read your message');
       });
       Object.keys(PREVR).forEach((k) => { if (!cur[k] && PREVR[k].on) out.push(PREVR[k].name + ' has dropped off'); });
@@ -275,7 +275,7 @@
   }
   function viewReady() {
     const { rows, unmatched, I } = readyRows(), done = DIR.checks || [], sm = readySummary(I), allIn = sm.n > 0 && sm.ing.length === sm.n;
-    const banner = sm.n === 0 ? '<div class="rsum warn"><b>No characters are in tonight\u2019s party yet.</b><br><small>Pick who is playing on the Party tab and they will appear here.</small></div>' : `<div class="rsum ${allIn ? 'ok' : 'warn'}"><b>${allIn ? 'Everyone is in the game.' : sm.ing.length + ' of ' + sm.n + ' are in the game.'}</b>${allIn ? '' : '<br><small>Waiting for ' + esc(sm.missing.join(', ')) + '.</small>'}<div class="rchips"><span>Online ${sm.on.length}/${sm.n}</span><span>Discord voice ${sm.voice == null ? '?' : sm.voice}/${sm.n + 1}</span><span>Recording ${sm.rec.length}/${sm.n}</span><span>${sm.sent.length ? (sm.unread.length ? sm.unread.length + ' not read your message' : 'Message read by all') : 'No message sent'}</span></div></div>`;
+    const banner = sm.n === 0 ? '<div class="rsum warn"><b>No characters are in tonight\u2019s party yet.</b><br><small>Pick who is playing on the Party tab and they will appear here.</small></div>' : `<div class="rsum ${allIn ? 'ok' : 'warn'}"><b>${allIn ? 'Everyone is in the game.' : sm.ing.length + ' of ' + sm.n + ' are in the game.'}</b>${allIn ? '' : '<br><small>Waiting for ' + esc(sm.missing.join(', ')) + '.</small>'}<div class="rchips"><span>Online ${sm.on.length}/${sm.n}</span><span>Discord voice ${sm.voice == null ? '?' : sm.voice}/${sm.n + 1}</span><span>${sm.asked ? 'Recording ' + sm.rec.length + '/' + sm.n + ' yes' + (sm.recNo.length ? ', ' + sm.recNo.length + ' no' : '') : 'Recording not asked'}</span><span>${sm.sent.length ? (sm.unread.length ? sm.unread.length + ' not read your message' : 'Message read by all') : 'No message sent'}</span></div></div>`;
     const dw = DW;
     let dh;
     if (!dcfg.guildId) dh = '<p class="note">The Discord server is not set in data/config.json yet.</p>';
@@ -290,8 +290,8 @@
       dh = `<div class="row"><b class="grow">${esc(dw.name)}</b><span>${dw.online} online</span></div>${voice || '<p class="note">Nobody is in a voice channel.</p>'}<div class="vc"><b>Online, not in voice</b><div>${rest || '<small>nobody</small>'}</div></div><p class="note">The widget shows up to 100 members who are online and have not hidden themselves. It updates about every minute.</p>`;
     }
     return `<h2>Set up, checked automatically</h2><div class="card">${banner}<div class="row"><label><input type="checkbox" data-a="rd-dirme" ${isDirMe() ? 'checked' : ''}> I am playing as the Director on this device</label></div><p class="note">${isDirMe() ? 'You are listed below and no character is chosen on this device.' : 'Tick this if you are running the game from this device. It clears any character chosen on this device and adds you to the list below.'}</p><table class="rdy"><thead><tr><th>Player</th><th>Board</th><th>Extension</th><th>Alchemy</th><th>Message</th><th>Recording</th><th>Status</th></tr></thead><tbody>${rows || '<tr><td colspan="7">The party is not set yet.</td></tr>'}</tbody></table>
-      <p class="note">${unmatched ? unmatched + (unmatched === 1 ? ' install has' : ' installs have') + ' not picked a character yet. ' : ''}This table is live: a player shows as online only while their board or extension has been heard from in the last three minutes. When they close it or log off, their ticks clear within a few minutes and they show as offline. Message shows whether that player has opened your latest message. Recording shows who has ticked \u201chappy to be recorded\u201d on their board tonight (a tick lasts about 14 hours). Both stay on after a player goes offline, since they are about tonight rather than this minute. Each install only reports its character, the extension version and where the player is on Alchemy (in the game, at the join screen, elsewhere on the site or at the sign-in page). It cannot see anything else on their screen, and it cannot tell whether a player is signed in to the right account.</p><div class="row"><button type="button" data-a="rd-clrrec">Clear everyone\u2019s recording ticks</button></div></div>
-      <h2>Your checklist</h2><div class="card">${CHECKS.map((c, i) => { const au = sm.checks[i]; return `<div class="row"><label><input type="checkbox" data-a="rd-chk" data-i="${i}" ${au.ok || done.includes(i) ? 'checked' : ''} ${au.ok ? 'disabled' : ''}> ${esc(c)}</label></div><p class="note chk ${au.ok ? 'ok' : ''}">${au.ok ? 'Checked automatically. ' : 'Not yet. '}${esc(au.text)}</p>`; }).join('')}<div class="row"><button type="button" data-a="rd-reset">Clear the checklist</button> <button type="button" data-a="rd-clrrec">Clear recording ticks (new session)</button></div></div>
+      <div class="row"><button type="button" data-a="rd-ask">${sm.asked ? 'Ask again (new question)' : 'Ask the players now'}</button> ${sm.asked ? '<button type="button" data-a="rd-askstop">Close the question</button>' : ''}</div><p class="note">${sm.asked ? 'The question is open: it shows as a pop-up on each player\u2019s board and on their Alchemy page (extension 1.7 or newer). ' : 'This pops a question up for each player: \u201cAre you happy for tonight\u2019s session to be recorded?\u201d with Yes and No. '}Asking again starts afresh, so earlier answers stop counting. You see only Yes or No.</p><p class="note">${unmatched ? unmatched + (unmatched === 1 ? ' install has' : ' installs have') + ' not picked a character yet. ' : ''}This table is live: a player shows as online only while their board or extension has been heard from in the last three minutes. When they close it or log off, their ticks clear within a few minutes and they show as offline. Message shows whether that player has opened your latest message. Recording shows each player\u2019s answer to your recording question. Message and Recording stay on after a player goes offline, since they are about tonight rather than this minute. Each install only reports its character, the extension version and where the player is on Alchemy (in the game, at the join screen, elsewhere on the site or at the sign-in page). It cannot see anything else on their screen, and it cannot tell whether a player is signed in to the right account.</p><div class="row"><button type="button" data-a="rd-clrrec">Clear everyone\u2019s recording ticks</button></div></div>
+      <h2>Your checklist</h2><div class="card">${CHECKS.map((c, i) => { const au = sm.checks[i]; return `<div class="row"><label><input type="checkbox" data-a="rd-chk" data-i="${i}" ${au.ok || done.includes(i) ? 'checked' : ''} ${au.ok ? 'disabled' : ''}> ${esc(c)}</label></div><p class="note chk ${au.ok ? 'ok' : ''}">${au.ok ? 'Checked automatically. ' : 'Not yet. '}${esc(au.text)}</p>`; }).join('')}<div class="row"><button type="button" data-a="rd-reset">Clear the checklist</button></div></div>
       <h2>Discord</h2><div class="card">${dh}<div class="row"><button type="button" data-a="rd-refresh">Refresh</button></div></div>`;
   }
   async function takeReady() {
@@ -323,9 +323,12 @@
     const a = btn.dataset.a;
     if (a === 'rd-chk') { const i = Number(btn.dataset.i), c = DIR.checks || []; DIR.checks = btn.checked ? c.concat(i) : c.filter((x) => x !== i); persist(); }
     else if (a === 'rd-reset') { DIR.checks = []; persist(); render(true); }
-    else if (a === 'rd-clrrec') {
-      if (!confirm('Clear everyone\u2019s recording ticks? Use this at the start of a new session.')) return;
-      fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: cfg.tableWord || '', token: M.token, clearConsent: true }) }).then(() => { toast('Recording ticks cleared.'); takeReady(); }).catch(() => toast('Could not clear them. Try again.'));
+    else if (a === 'rd-ask' || a === 'rd-askstop') {
+      const stop = a === 'rd-askstop', I = readyInfo();
+      if (!stop && I.ask && I.party.some((p) => p.rec || p.no) && !confirm('Ask again? Everyone will be asked afresh and the answers already given will stop counting.')) return;
+      fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: cfg.tableWord || '', token: M.token, askRecord: !stop }) })
+        .then((r) => r.json()).then((j) => { if (!j || !j.ok) throw new Error('no'); toast(stop ? 'The recording question is closed.' : 'The question is on its way to the players\u2019 screens.'); takeReady(); })
+        .catch(() => toast('Could not send it. Try again.'));
     }
     else if (a === 'rd-refresh') { takeReady(); takeDiscord(true); }
     else if (a === 'rd-dirme') {
@@ -359,8 +362,21 @@
     if (c.kind === 'dash') return c.ok >= 2 ? 'clear' : c.bad >= 2 ? 'caught' : null;
     if (c.kind === 'extended') return c.got >= c.need ? 'clear' : c.fails >= c.limit ? 'caught' : null;
     if (c.kind === 'timed') return c.got >= c.need ? 'clear' : c.turn > c.turns ? 'caught' : null;
+    if (c.kind === 'pool') return c.got >= c.target ? 'clear' : null;
+    if (c.kind === 'battle') {
+      if (c.armor < 0) return 'caught';
+      if (c.fightersOn === false) return c.round > 3 ? 'clear' : null;
+      return (c.fg || []).every((g) => g <= 0) ? 'clear' : null;
+    }
     return null;
   };
+  function battleSources(c) {      // who fires on the airship this round: guns 1 to 3, tank 1 and 2, fighters from 2
+    const out = [], r = c.round;
+    if (c.gunsOn !== false && r <= 3) out.push('the guns');
+    if (r <= 2) out.push('the tank (double)');
+    if (c.fightersOn !== false && r >= 2) c.fg.forEach((g, i) => { if (g > 0) out.push('fighter ' + 'AB'[i]); });
+    return out;
+  }
   function newChase(kind, name) {
     const base = { kind, name: name || (kind === 'run' ? 'The chase' : 'The escape'), outcome: null };
     if (kind === 'run') Object.assign(base, { turn: 1, total: 5, showTotal: false, fallen: [] });
@@ -368,6 +384,9 @@
     if (kind === 'dash') Object.assign(base, { ok: 0, bad: 0 });
     if (kind === 'extended') Object.assign(base, { need: 3, got: 0, limit: 3, fails: 0 });
     if (kind === 'timed') Object.assign(base, { need: 3, got: 0, turns: 5, turn: 0 });
+    if (kind === 'pool') Object.assign(base, { target: 15, got: 0, min: 1, hits: 0, round: 1, last: null });
+    if (kind === 'battle') Object.assign(base, { max: 10, armor: 10, round: 1, phase: 'action', fmax: 6, fg: [6, 6], gunsOn: true, fightersOn: true, steer: '' });
+    DIR.plTotal = 0;
     DIR.specials = 0; DIR.spTurn = -1;
     return base;
   }
@@ -408,8 +427,8 @@
     for (let i = 1; i <= Math.max(12, h.n); i++) { const pt = i === 6 || i === 9 || i === 12; g += `<button type="button" class="pip ${i <= h.n ? 'on' : ''} ${pt ? 'pt' : ''}" data-a="heat-set" data-n="${i}" aria-label="Set Heat to ${i}">${pt ? '\u2605' : ''}</button>`; }
     return `<h2>Heat</h2><div class="card"><div class="row"><span class="big">${h.n}</span>${stepper('heat', h.n, 'Heat')}</div>
       <div class="pips">${g}</div>
-      <p class="note">Tap a square to jump to that Heat. Stars are the rungs (6, 9, 12) where you earn a Heat Point. Earned so far: ${h.earned.length ? h.earned.join(', ') : 'none'}.</p></div>
-      <h2>Your Heat Points</h2><div class="card"><div class="row">${stepper('points', h.points, 'Heat Points')}<span class="note">These are yours, the Director\u2019s. Players do not see how many you hold. Spend one with the minus button.</span></div></div>
+      <p class="note">Tap a square to jump to that Heat. Stars are the rungs (6, 9, 12) where you earn a Heat Point. Earned so far: ${h.earned.length ? h.earned.join(', ') : 'none'}.</p>${RR(['heat', 'heatpoints', 'appointments', 'pnr'])}</div>
+      <h2>Your Heat Points</h2><div class="card"><div class="row">${stepper('points', h.points, 'Heat Points')}<span class="note">These are yours, the Director\u2019s. Players do not see how many you hold. Spend one with the minus button.</span></div>${RR('heatpoints')}</div>
       <h2>Start of the game</h2><div class="card"><div class="row"><button type="button" data-a="heat-party" ${S.party.length ? '' : 'disabled'}>Set Heat to the party size (${S.party.length || 0})</button>
       <button type="button" class="warn" data-a="heat-reset">Reset Heat to 4</button></div></div>`;
   }
@@ -424,11 +443,11 @@
       ctl = `<div class="row"><span class="lab">Turn</span>${stepper('c-turn', c.turn, 'Turn')}<span class="lab">Total</span>${stepper('c-total', c.total, 'Total turns')}</div>
         <div class="row"><label><input type="checkbox" data-a="c-show" ${c.showTotal ? 'checked' : ''}> Show the total to the players</label></div>
         <div class="lab">Fallen behind (tap to toggle)</div><div class="chips">${(S.party.length ? S.party : []).map((p) => `<button type="button" class="chip ${c.fallen.includes(p.name) ? 'on' : ''}" data-a="c-fall" data-n="${esc(p.name)}">${esc(p.name)}</button>`).join('') || '<span class="note">Add the party first.</span>'}</div>
-        <div class="heat-line"><span class="lab">Special Actions (Director only)</span><br>Used ${sp} of 3. ${spUsed ? 'One already used this turn.' : 'None used this turn.'}
+        <div class="heat-line"><span class="lab">Special Actions (Director only)</span><br>Used ${sp} of 3. ${spUsed ? 'One already used this turn.' : 'None used this turn.'}${RR(['run', 'runspecial'])}
         <div class="row"><button type="button" data-a="c-special" ${sp >= 3 || spUsed ? 'disabled' : ''}>Log a Special Action</button><button type="button" data-a="c-special-undo" ${sp ? '' : 'disabled'}>Undo</button></div></div>`;
     } else if (c.kind === 'speed') {
       const done = c.filled >= c.need;
-      ctl = `<div class="heat-line"><span class="lab">${c.phase === 'action' ? 'Action Turn' : 'Reaction Turn'} ${c.turn}</span><br>${c.phase === 'action' ? 'The party rolls to push the ride (Basic to start). Then tap the result below, and end the turn: Need fills by Speed.' : 'Cairo (or the pursuit) hits back: Reaction, Dangerous, Critical. Each failure costs 1 Speed. Then end the Reaction Turn.'}</div>
+      ctl = `<div class="heat-line"><span class="lab">${c.phase === 'action' ? 'Action Turn' : 'Reaction Turn'} ${c.turn}</span><br>${c.phase === 'action' ? 'The party rolls to push the ride (Basic to start). Then tap the result below, and end the turn: Need fills by Speed.' : 'Cairo (or the pursuit) hits back: Reaction, Dangerous, Critical. Each failure costs 1 Speed. Then end the Reaction Turn.'}${RR(['chase', 'gamble', 'chasespecial'])}</div>
         <div class="row"><span class="lab">Speed</span>${stepper('s-speed', c.speed, 'Speed')}<span class="note">${c.speed >= 6 ? 'Top Speed: the driver takes -1.' : c.speed === 5 ? 'Speed 5: the driver\u2019s Action Rolls are Gambles.' : 'Speed runs 0 to 6.'}</span></div>
         <div class="lab">Action roll result</div>
         <div class="row"><button type="button" data-a="s-roll" data-r="fail">Failure: Speed -1</button><button type="button" data-a="s-roll" data-r="0">Basic: no change</button><button type="button" data-a="s-roll" data-r="1">Critical +1</button><button type="button" data-a="s-roll" data-r="2">Extreme +2</button><button type="button" data-a="s-roll" data-r="3">Impossible +3</button></div>
@@ -441,6 +460,26 @@
         <div class="row"><span class="lab">Vehicle Armor (0 = hide)</span>${stepper('s-armor', c.armor, 'Armor')}</div>
         <div class="row"><label><input type="checkbox" data-a="s-secret" ${c.secret ? 'checked' : ''}> Keep the Need total secret</label><label><input type="checkbox" data-a="s-hot" ${c.hot ? 'checked' : ''}> Mark the 3rd and 6th Need boxes as Hot Boxes</label></div>
         ${done ? '<p class="note">Need is full: they have made it. The Countdown left decides what they see next.</p>' : ''}`;
+    } else if (c.kind === 'pool') {
+      const tot = DIR.plTotal || 0, sunk = c.hits >= 4;
+      ctl = `<div class="heat-line"><span class="lab">Round ${c.round}</span><br>Everyone rolls an unused Attribute + Skill. Add up all the successes (Basic 1, Critical 3, Extreme 9, Impossible 27), enter the total and score the round.${RR(['threeone', 'extended'])}</div>
+        <div class="row"><span class="lab">Round total</span>${stepper('pl-total', tot, 'Round total')}<button type="button" class="go" data-a="pl-score">Score the round</button></div>
+        <p class="note">${tot < c.min ? 'Below the minimum of ' + c.min + ': this round is spotted. The boat takes a hit and the minimum rises by 1' + (sunk ? ' (it has stopped rising: they are swimming, so everyone makes a Dangerous Reaction at Basic and loses 1 Grit on a failure).' : '.') : 'At or above the minimum of ' + c.min + ': they stay unseen.'}</p>
+        <div class="row"><span class="lab">Pool</span>${stepper('pl-got', c.got, 'Pool')}<span class="lab">Target</span>${stepper('pl-target', c.target, 'Target')}</div>
+        <div class="row"><span class="lab">Minimum</span>${stepper('pl-min', c.min, 'Minimum')}<span class="lab">Hits on the boat</span>${stepper('pl-hits', c.hits, 'Hits')}<span class="lab">Round</span>${stepper('pl-round', c.round, 'Round')}</div>
+        <p class="note">Each combination only once per player in the scene. Hits 0 to 3 give a minimum of 1 to 4; the 4th hit sinks the boat. ${sunk ? 'The boat has sunk.' : ''}</p>`;
+    } else if (c.kind === 'battle') {
+      const fo = c.fightersOn !== false, go = c.gunsOn !== false, react = c.phase === 'reaction', fm = c.fmax;
+      const fire = battleSources(c);
+      ctl = `<div class="heat-line"><span class="lab">Round ${c.round}: ${react ? 'Reaction Turn' : 'Action Turn'}</span><br>${react ? 'Each source that fires: everyone rolls a Dangerous Reaction at Basic (Nerves+Stunt, steersman Nerves+Drive). A failure loses 1 Grit (2 against the tank); the steersman\u2019s failure also costs the ship Armor, 1 (2 against the tank).' + (c.round === 1 ? ' Round 1 is a surprise: -1 die.' : '') : 'Two gunners at most fire (Nerves+Shoot, Basic 1 Grit, higher 3), or jink, help a gunner or patch her.'}${RR(['combat', 'dangerous', 'damage'])}
+        <br><b>${react ? 'Firing now: ' : 'Will fire on the Reaction Turn: '}${fire.length ? fire.join(', ') : 'nothing'}.</b></div>
+        <div class="row"><button type="button" class="go" data-a="b-end">${react ? 'End Reaction Turn: next round' : 'End Action Turn'}</button></div>
+        <div class="row"><span class="lab">Armor</span>${stepper('b-armor', c.armor, 'Armor')}<span class="lab">of</span>${stepper('b-max', c.max, 'Armor maximum')}<span class="note">${c.armor < 0 ? 'Armor gone and hit again: she comes down.' : 'At 0 she can take one more hit.'}</span></div>
+        <div class="row"><span class="lab">Fighter A Grit</span>${stepper('b-fg:0', c.fg[0], 'Fighter A Grit')}<span class="lab">Fighter B Grit</span>${stepper('b-fg:1', c.fg[1], 'Fighter B Grit')}<span class="lab">Each starts at</span>${stepper('b-fmax', fm, 'Fighter Grit')}</div>
+        <div class="row"><label><input type="checkbox" data-a="b-guns" ${go ? 'checked' : ''}> The anti-aircraft guns are working</label><label><input type="checkbox" data-a="b-fight" ${fo ? 'checked' : ''}> The fighters are flying</label></div>
+        <div class="lab">Steersman (tap a name; tap again to clear)</div>
+        <div class="chips">${S.party.length ? S.party.map((p) => `<button type="button" class="chip ${c.steer === p.name ? 'on' : ''}" data-a="b-steer" data-n="${esc(p.name)}">${esc(p.name)}</button>`).join('') : '<span class="note">Add the party first.</span>'}</div>
+        <p class="note">Guns fire Reaction Turns 1 to 3, the tank 1 and 2, fighters from 2. If the fighters are grounded, she is clear after Reaction Turn 3. Taking her Armor below 0 brings her down.</p>`;
     } else if (c.kind === 'dash') {
       ctl = `<div class="row"><span class="lab">Clean rolls in a row</span>${stepper('c-ok', c.ok, 'Clean rolls')}</div><div class="row"><span class="lab">Slips in a row</span>${stepper('c-bad', c.bad, 'Slips')}</div>
         <p class="note">Consecutive Successes: two clean rolls in a row gets them clear; two slips in a row and they are caught. A roll of the other kind resets the run, so use the minus buttons.</p>`;
@@ -460,13 +499,13 @@
     const inP = (slug) => S.party.some((p) => p.slug === slug);
     let h = `<h2>Who is at the table</h2><div class="chips">${chars.map((c) => `<button type="button" class="chip ${inP(c.slug) ? 'on' : ''}" data-a="p-toggle" data-s="${esc(c.slug)}">${esc(c.short || c.name)}</button>`).join('')}</div>`;
     h += '<p class="note">Tap a name to add or remove them. Only these appear on the players\u2019 board.</p>';
-    h += `<div class="card"><div class="row"><b>Heat effect: Unrelenting</b><span class="note">You hold ${S.heat.points} Heat Point${S.heat.points === 1 ? '' : 's'}</span></div><p class="note">Spend 1 Heat Point to add a Lethal Bullet to every Adventurer\u2019s Death Roulette. Players cannot take one back; only you can lower a count here.</p><button type="button" data-a="p-unrel" ${S.heat.points < 1 ? 'disabled' : ''}>Spend 1 Heat Point: add a Lethal Bullet to everyone</button></div>`;
+    h += `<div class="card"><div class="row"><b>Heat effect: Unrelenting</b><span class="note">You hold ${S.heat.points} Heat Point${S.heat.points === 1 ? '' : 's'}</span></div><p class="note">Spend 1 Heat Point to add a Lethal Bullet to every Adventurer\u2019s Death Roulette. Players cannot take one back; only you can lower a count here.</p>${RR(['heatpoints', 'roulette'])}<button type="button" data-a="p-unrel" ${S.heat.points < 1 ? 'disabled' : ''}>Spend 1 Heat Point: add a Lethal Bullet to everyone</button></div>`;
     h += S.party.map((p, i) => {
       let g = ''; for (let n = 1; n <= 12; n++) g += `<button type="button" class="pip ${n <= p.grit ? 'on' : ''} ${n === 8 ? 'bad' : ''} ${n === 12 ? 'hotbox' : ''}" data-a="p-grit" data-i="${i}" data-n="${n}" aria-label="Grit box ${n}"></button>`;
       return `<div class="card"><div class="row"><b>${esc(p.name)}</b><span class="note">Grit marked: ${p.grit} of 12</span></div><div class="pips">${g}</div>
         <div class="row"><span class="lab">Luck</span>${stepper('p-luck:' + i, p.luck, 'Luck')}</div>
         <div class="row"><span class="lab">Lethal Bullets (Death Roulette)</span>${stepper('p-bul:' + i, clamp(Number(p.bul) || 1, 1, 6), 'Lethal Bullets')}</div>
-        ${p.dr ? `<p class="note">Last Death Roulette: chamber ${p.dr.r}, ${p.dr.f ? (p.dr.s ? 'loaded, saved by a friend\u2019s Spotlight.' : 'loaded. Left for Dead unless a friend spends a Spotlight.') : 'empty. Survived.'}</p>` : ''}
+        ${p.dr ? `<p class="note">Last Death Roulette: chamber ${p.dr.r}, ${p.dr.f ? (p.dr.s ? 'loaded, saved by a friend\u2019s Spotlight.' : 'loaded. Left for Dead unless a friend spends a Spotlight.') : 'empty. Survived.'}</p>` : ''}${RR('roulette')}
         <div class="lab">Conditions</div><div class="chips">${CONDITIONS.map((x) => `<button type="button" class="chip ${p.cond.includes(x) ? 'on' : ''}" data-a="p-cond" data-i="${i}" data-c="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>`;
     }).join('');
     return h;
@@ -541,6 +580,26 @@
       case 's-driver': c.driver = c.driver === btn.dataset.n ? '' : btn.dataset.n; break;
       case 's-armor': c.armor = clamp(c.armor + d, 0, 9); break;
       case 's-secret': c.secret = btn.checked; break;
+      case 'pl-total': DIR.plTotal = clamp((DIR.plTotal || 0) + d, 0, 99); break;
+      case 'pl-got': c.got = clamp(c.got + d, 0, 99); c.outcome = outcomeOf(c); break;
+      case 'pl-target': c.target = clamp(c.target + d, 5, 40); c.outcome = outcomeOf(c); break;
+      case 'pl-min': c.min = clamp(c.min + d, 1, 9); break;
+      case 'pl-hits': c.hits = clamp(c.hits + d, 0, 4); break;
+      case 'pl-round': c.round = clamp(c.round + d, 1, 99); break;
+      case 'pl-score': {
+        const tot = DIR.plTotal || 0, spotted = tot < c.min;
+        c.got = clamp(c.got + tot, 0, 99); c.round = clamp(c.round + 1, 1, 99); c.last = spotted ? 'spotted' : 'unseen';
+        if (spotted) { c.hits = clamp(c.hits + 1, 0, 4); c.min = clamp(c.min + 1, 1, 4); }
+        DIR.plTotal = 0; c.outcome = outcomeOf(c);
+        toast(c.outcome === 'clear' ? 'The pool is full: they are away.' : spotted ? (c.hits >= 4 ? 'Spotted: they are swimming. Everyone rolls a Dangerous Reaction at Basic.' : 'Spotted: a hit on the boat. The minimum is now ' + c.min + '.') : 'Unseen.'); break;
+      }
+      case 'b-end': if (c.phase === 'action') c.phase = 'reaction'; else { c.phase = 'action'; c.round = clamp(c.round + 1, 1, 99); } c.outcome = outcomeOf(c); break;
+      case 'b-armor': c.armor = clamp(c.armor + d, -1, c.max); c.outcome = outcomeOf(c); break;
+      case 'b-max': c.max = clamp(c.max + d, 4, 16); c.armor = Math.min(c.armor, c.max); break;
+      case 'b-fmax': c.fmax = clamp(c.fmax + d, 1, 12); c.fg = c.fg.map((g) => Math.min(g, c.fmax)); c.outcome = outcomeOf(c); break;
+      case 'b-guns': c.gunsOn = btn.checked; break;
+      case 'b-fight': c.fightersOn = btn.checked; c.outcome = outcomeOf(c); break;
+      case 'b-steer': c.steer = c.steer === btn.dataset.n ? '' : btn.dataset.n; break;
       case 's-hot': c.hot = btn.checked; break;
       case 'c-ok': c.ok = clamp(c.ok + d, 0, 2); c.outcome = outcomeOf(c); break;
       case 'c-bad': c.bad = clamp(c.bad + d, 0, 2); c.outcome = outcomeOf(c); break;
@@ -560,7 +619,8 @@
       case 'p-unrel': if (S.heat.points < 1) { toast('You have no Heat Points to spend.'); return; } S.heat.points = clamp(S.heat.points - 1, 0, 9); S.party.forEach((p) => { p.bul = clamp((Number(p.bul) || 1) + 1, 1, 6); }); toast('Unrelenting: you spend a Heat Point and everyone adds a Lethal Bullet.'); break;
       case 'p-cond': { const p = S.party[Number(btn.dataset.i)], x = btn.dataset.c; p.cond = p.cond.includes(x) ? p.cond.filter((y) => y !== x) : p.cond.concat(x); break; }
       default:
-        if (a && a.startsWith('p-luck:')) { const p = S.party[Number(a.split(':')[1])]; p.luck = clamp(p.luck + d, 0, 9); }
+        if (a && a.startsWith('b-fg:')) { const i = Number(a.split(':')[1]); c.fg[i] = clamp(c.fg[i] + d, 0, c.fmax); c.outcome = outcomeOf(c); }
+        else if (a && a.startsWith('p-luck:')) { const p = S.party[Number(a.split(':')[1])]; p.luck = clamp(p.luck + d, 0, 9); }
         else if (a && a.startsWith('p-bul:')) { const p = S.party[Number(a.split(':')[1])]; p.bul = clamp((Number(p.bul) || 1) + d, 1, 6); }
         else return;
     }
@@ -654,7 +714,7 @@
     if (a === 'c-show') { S.chase.showTotal = e.target.checked; changed(); }
     else if (a === 'ms-to') { DIR.mto = e.target.value; persist(); }
     else if (a === 'rd-chk' || a === 'rd-dirme') rdAction(e.target);
-    else if (a === 'sc-on' || a === 's-secret' || a === 's-hot' || a === 'pe-on' || a === 'ms-on') onAction(e.target);
+    else if (a === 'sc-on' || a === 's-secret' || a === 's-hot' || a === 'pe-on' || a === 'ms-on' || a === 'b-guns' || a === 'b-fight') onAction(e.target);
   });
   $('#lockForm').addEventListener('submit', async (e) => {
     e.preventDefault(); const msg = $('#lockMsg'); msg.textContent = 'Checking\u2026';

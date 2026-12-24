@@ -1,0 +1,18 @@
+/* Where each rule is in the books. Generated from rules_data.json: pages are the printed page numbers.
+   A = Outgunned Adventure, C = Outgunned (core rulebook). */
+(function () {
+  const R = {"actions": {"label": "Action and Reaction Rolls", "A": "64-65", "C": "60-61"}, "skills": {"label": "Attributes and Skills", "A": "50-51", "C": "46-47"}, "difficulty": {"label": "Roll difficulty", "A": "66-69", "C": "62-65"}, "dice": {"label": "Success levels (matching dice)", "A": "70", "C": "66"}, "threeone": {"label": "Three = One (3 Basic = 1 Critical)", "A": "71", "C": "67"}, "reroll": {"label": "Re-roll, Free Re-roll and All In", "A": "72-73", "C": "68-69"}, "extra": {"label": "Extra successes buy extra actions", "A": "76", "C": "72"}, "failure": {"label": "Failure", "A": "78-79", "C": "76-77"}, "luck": {"label": "Luck", "A": "80"}, "spotlight": {"label": "Spotlight", "A": "81", "C": "75"}, "help": {"label": "Help and Hindrance", "A": "82-83", "C": "73"}, "dangerous": {"label": "Dangerous Rolls", "A": "86-87", "C": "80-81"}, "damage": {"label": "Damage Control", "A": "88"}, "grit": {"label": "Grit, Bad Box and Hot Box", "A": "87-89", "C": "82-83"}, "recover": {"label": "Recovering Grit", "A": "89"}, "conditions": {"label": "Conditions", "A": "96-99", "C": "88-93"}, "uncommon": {"label": "Uncommon Conditions (Relaxed, Poisoned, Stunned, Frozen, Weak)", "A": "100-101"}, "roulette": {"label": "Death Roulette and Left for Dead", "A": "102-103", "C": "94-95"}, "extended": {"label": "Extended Rolls", "A": "118-121"}, "opposed": {"label": "Opposed Rolls", "A": "122-125"}, "temple": {"label": "The Temple", "A": "146-147"}, "traps": {"label": "Traps", "A": "148-151"}, "run": {"label": "Run!", "A": "164-167"}, "runspecial": {"label": "Run special actions", "A": "168-169"}, "chase": {"label": "Ride chases: Need and Speed", "C": "150-159"}, "gamble": {"label": "Gamble (Speed 5 and Top Speed)", "C": "86-87, 154"}, "chasespecial": {"label": "Special Actions during a chase", "C": "160-161"}, "campaign": {"label": "Cinematic Campaign", "A": "198-199"}, "pnr": {"label": "Point of No Return", "A": "200"}, "heat": {"label": "Heat", "A": "220-221"}, "heatpoints": {"label": "Heat Points and what they buy", "A": "222"}, "appointments": {"label": "Important Appointments", "A": "223"}, "camp": {"label": "Camp (rests, Camp Actions)", "A": "224-227"}, "combat": {"label": "Enemies and combat (Action Turn, Reaction Turn)", "A": "104-113", "C": "114-117"}, "cover": {"label": "Cover", "A": "77"}};
+  const B = {"A": ["Adventure book", "Outgunned Adventure"], "C": ["Core book", "Outgunned (core rulebook)"]};
+  const dash = (p) => String(p).replace(/-/g, '\u2013');
+  const pg = (p) => (/[-,]/.test(p) ? 'pp. ' : 'p. ') + dash(p);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function one(k) { const r = R[k]; if (!r) return ''; return ['A', 'C'].filter((b) => r[b]).map((b) => '<span title="' + esc(B[b][1]) + '">' + esc(B[b][0]) + ', ' + pg(r[b]) + '</span>').join(' \u00b7 '); }
+  /* ruleRef('camp') or ruleRef(['grit','conditions']): a small "Rule:" line to put under a section. With several rules each gets its own label. */
+  window.ruleRef = function (keys) {
+    const ks = [].concat(keys).filter((k) => R[k]); if (!ks.length) return '';
+    if (ks.length === 1) return '<div class="rref"><b>Rule:</b> ' + one(ks[0]) + '</div>';
+    return '<div class="rref"><b>Rules:</b> ' + ks.map((k) => esc(R[k].label) + ' \u2013 ' + one(k)).join('<br>') + '</div>';
+  };
+  window.ruleRefText = function (k) { const r = R[k]; return r ? ['A', 'C'].filter((b) => r[b]).map((b) => B[b][0] + ', ' + pg(r[b])).join(' \u00b7 ') : ''; };
+  window.RULEREFS = R;
+})();

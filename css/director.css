@@ -108,3 +108,7 @@ table.rdy .off { color: #b0866a; }
 table.rdy tr.xtra th, table.rdy tr.xtra td { opacity: .7; }
 p.note.chk { margin: -2px 0 8px 26px; color: #b0866a; }
 p.note.chk.ok { color: #8fd18f; }
+table.rdy td.bad, .bad { color: #e0725a; }
+.rref { margin-top: 8px; padding-top: 5px; border-top: 1px dotted rgba(201,163,74,.35); font-size: 12px; line-height: 1.45; color: #c9a34a; }
+.rref b { color: #e6c46a; font-weight: 600; }
+.rref span { white-space: nowrap; }

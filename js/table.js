@@ -70,6 +70,16 @@
       <li><b>Watch and hold:</b> watch the road behind, hold the door, pass the tool, steady the driver.</li>
       <li><b>Keep your head down:</b> on a Reaction Turn the Director may ask everyone for a roll to stay low or stay aboard.</li></ul>
       <p>Use any Feat that fits, and remember a Spotlight can save a ride that is about to be destroyed.</p>`];
+  HELP.pool = ['How does a sneak away work?', `<p>When the whole party is trying to slip away unseen, you roll together, round after round, and every success goes into <b>one pool</b>. A Basic counts <b>1</b>, a Critical <b>3</b>, an Extreme <b>9</b> and an Impossible <b>27</b> (three Basics make a Critical). When the pool reaches the target, you are away. There is no limit on the number of rounds.</p>
+      <ul><li><b>Everyone rolls, once each round.</b> Pick an Attribute and a Skill, and say how it helps you slip away. You may not use a combination you have already used in this scene, but a friend may use the same one in the same round.</li>
+      <li><b>The minimum.</b> A round that scores less than the minimum is <b>spotted</b>: somebody fires, the boat takes a hit and the minimum goes up by 1.</li>
+      <li><b>A fourth hit sinks the boat.</b> You swim on, the pool keeps what it holds, and each spotted round costs everyone a Dangerous Reaction Roll at Basic, losing 1 Grit on a failure.</li>
+      <li><b>Friends on the river</b> (the reeds, the dark, other boats) can each give a Help (+1 die) once, if you use them sensibly.</li></ul>`];
+  HELP.battle = ['How does the air battle work?', `<p>A fight in rounds. Each round has an <b>Action Turn</b>, when you act, and a <b>Reaction Turn</b>, when the enemy fires. You win by shooting down the fighters.</p>
+      <ul><li><b>Action Turn:</b> each of you does one thing. <b>Fire</b> a gondola gun (two at most): Nerves + Shoot at a fighter. <b>Jink</b> the ship: Nerves + Drive, and a Critical gives everyone +1 die this round. <b>Help</b> a gunner. <b>Patch</b> her: Focus + Fix, and a Critical gives her back 1 Armor.</li>
+      <li><b>Reaction Turn:</b> for each gun, tank or fighter that fires, everyone makes a Dangerous Reaction Roll at Basic: Nerves + Stunt, or Nerves + Drive for the <b>steersman</b>. A failure loses 1 Grit (2 against the tank).</li>
+      <li><b>The steersman\u2019s failure also costs the ship Armor:</b> 1, or 2 against the tank. When her Armor is gone and she is hit again, she comes down.</li>
+      <li>The first Reaction Turn is a surprise: everyone rolls with one die fewer.</li></ul>`];
   const CHASE_HELP = {
     run: 'A Run: every turn each of you makes a Dangerous Reaction Roll. Fail to score at least a Basic after the first turn and you fall behind unless a friend helps. If you lose no Grit you have found an opening: use it to help a friend or to make the next turn easier. Lose all your Grit before it ends and you are caught, not killed.',
     dash: 'A short dash: two successes in a row and you are clear. Two failures in a row and they have you.',
@@ -78,10 +88,14 @@
   };
   const openHelp = new Set();
   try { if (!localStorage.getItem('tbHelpSeen')) openHelp.add('heat'); } catch (e) {}
+  /* where each rule is in the books (js/rules.js): shown under every explanation that comes from a rulebook */
+  const RR = (k) => (window.ruleRef ? window.ruleRef(k) : '');
+  const HELP_RULES = { heat: ['heat', 'heatpoints', 'pnr', 'camp'], grit: ['grit', 'recover', 'conditions', 'uncommon', 'luck'], speed: ['chase', 'gamble'], roulette: ['roulette', 'spotlight'], ride: ['chase', 'help', 'skills'], pool: ['threeone', 'extended', 'help'], battle: ['combat', 'dangerous', 'damage', 'help'] };
   function help(key, html) {
     const h = HELP[key];
-    return `<details class="tb-help" data-k="${key}" ${openHelp.has(key) ? 'open' : ''}><summary>${h[0]}</summary><div class="tb-helpbody">${html || h[1]}</div></details>`;
+    return `<details class="tb-help" data-k="${key}" ${openHelp.has(key) ? 'open' : ''}><summary>${h[0]}</summary><div class="tb-helpbody">${html || h[1]}${RR(HELP_RULES[key] || [])}</div></details>`;
   }
+  const CHASE_RULES = { run: 'run', dash: 'extended', extended: 'extended', timed: 'extended' };
   const LADDER = [
     ['Building', 'Below 6', (n) => n < 6, 'No Heat Points yet, but every rise is a warning.'],
     ['\u2605 First Heat Point', '6', (n) => n === 6, 'The Director has earned a Heat Point.'],
@@ -105,7 +119,7 @@
     return `<div class="tb-sec"><div class="tb-lab"><span>Heat</span><span>${esc(t[0].replace('\u2605 ', ''))}</span></div>
       <div class="tb-big">${n}<small>${esc(t[3])}</small></div>
       <div class="tb-pips" style="margin-top:7px">${g}</div>
-      <div class="tb-note">At each star (6, 9, 12) the Director earns a Heat Point to spend on a complication.</div>
+      <div class="tb-note">At each star (6, 9, 12) the Director earns a Heat Point to spend on a complication.${RR('heatpoints')}</div>
       ${help('heat', HELP.heat[1].replace('%LADDER%', ladder))}</div>`;
   }
 
@@ -132,6 +146,14 @@
     return `<div class="tb-sec tb-where"><div class="tb-lab"><span>Where we are</span></div><div class="tb-where-t">${esc(String(w.text).slice(0, 60))}</div></div>`;
   }
 
+  // who fires on the airship in this round's Reaction Turn (guns 1 to 3, tank 1 and 2, fighters from 2)
+  function battleSources(c) {
+    const out = [], r = c.round;
+    if (c.gunsOn !== false && r <= 3) out.push('the guns');
+    if (r <= 2) out.push('the tank (double)');
+    if (c.fightersOn !== false && r >= 2) (c.fg || []).forEach((g, i) => { if (g > 0) out.push('fighter ' + 'AB'[i]); });
+    return out;
+  }
   function chaseBlock(c) {
     if (!c || !c.kind) return '';
     const nm = esc(c.name || 'The chase');
@@ -173,11 +195,33 @@
       const need = num(c.need, 1, 12, 3), tot = num(c.turns, 1, 20, 5), t = num(c.turn, 0, tot, 0);
       body = `<div class="row"><span>Successes ${num(c.got, 0, 12, 0)} of ${need}</span>${pips(num(c.got, 0, need, 0), need, () => 'good lg')}</div>
         <div class="row"><span>Turn ${t} of ${tot}</span>${pips(t, tot, () => 'lg')}</div>`;
+    } else if (c.kind === 'pool') {
+      const tg = num(c.target, 5, 40, 15), got = num(c.got, 0, 99, 0), mn = num(c.min, 1, 9, 1), hits = num(c.hits, 0, 4, 0), rd = num(c.round, 1, 99, 1), sunk = hits >= 4;
+      body = `<div class="row"><span>Round ${rd}: everyone rolls, and the successes go into one pool</span></div>
+        <div class="row"><span>The pool ${Math.min(got, tg)} of ${tg}</span>${pips(Math.min(got, tg), tg, () => 'good lg')}</div>
+        <div class="row"><span>To stay unseen, a round must score at least ${mn} Basic${mn === 1 ? '' : 's'}</span></div>
+        <div class="row"><span>Hits on the boat ${hits} of 4${sunk ? ' (sunk: you are swimming)' : ''}</span>${pips(hits, 4, (i) => i === 4 ? 'hotbox lg' : 'lg')}</div>`;
+      if (c.last === 'spotted') body += '<div class="tb-note tb-err">Last round: spotted.</div>';
+      else if (c.last === 'unseen') body += '<div class="tb-note">Last round: unseen.</div>';
+      if (sunk) body += '<div class="tb-note tb-err">The boat is gone. Each spotted round, everyone makes a Dangerous Reaction Roll at Basic (Brawn + Stunt or Nerves + Stealth) and loses 1 Grit on a failure.</div>';
+      body += help('pool');
+    } else if (c.kind === 'battle') {
+      const mx = num(c.max, 4, 16, 10), ar = num(c.armor, -1, mx, mx), rd = num(c.round, 1, 99, 1), react = c.phase === 'reaction', fm = num(c.fmax, 1, 12, 6);
+      const fo = c.fightersOn !== false, go = c.gunsOn !== false, fg = (Array.isArray(c.fg) ? c.fg : [fm, fm]).slice(0, 2).map((v) => num(v, 0, fm, fm));
+      const fire = battleSources({ round: rd, gunsOn: go, fightersOn: fo, fg });
+      body = `<div class="row"><span>Round ${rd}, ${react ? 'Reaction Turn: they fire on her' : 'Action Turn: fire, jink, help or patch'}</span></div>
+        <div class="row"><span>The airship\u2019s Armor ${Math.max(ar, 0)} of ${mx}${ar < 0 ? ' (gone: the next hit brings her down)' : ''}</span>${pips(Math.max(ar, 0), mx, () => 'good lg')}</div>`;
+      if (fo) body += ['A', 'B'].map((n, i) => `<div class="row"><span>Fighter ${n}: ${rd === 1 ? 'taking off' : fg[i] > 0 ? fg[i] + ' of ' + fm + ' Grit' : 'shot down'}</span>${pips(fg[i], fm, () => 'lg')}</div>`).join('');
+      else body += '<div class="tb-note">The fighters are grounded.</div>';
+      if (react) body += `<div class="tb-note">${fire.length ? 'Firing now: ' + fire.join(', ') + '.' : 'Nothing is in range this turn.'}${rd === 1 ? ' A surprise: one die fewer for everyone.' : ''}</div>`;
+      const sm = String(c.steer || '').slice(0, 40);
+      body += sm ? `<div class="tb-driver"><b>\u2638 Steersman: ${esc(sm)}</b></div>` : '<div class="tb-note">No steersman has been named yet.</div>';
+      body += help('battle');
     }
     let out = '';
-    if (c.outcome === 'clear') out = `<div class="tb-out clear">${c.kind === 'speed' ? 'Need is full: you made it' : 'You are clear'}</div>`;
-    else if (c.outcome === 'caught') out = '<div class="tb-out caught">They have you</div>';
-    const how = CHASE_HELP[c.kind] ? `<div class="tb-note">${CHASE_HELP[c.kind]}</div>` : '';
+    if (c.outcome === 'clear') out = `<div class="tb-out clear">${c.kind === 'speed' ? 'Need is full: you made it' : c.kind === 'battle' ? 'She is clear' : 'You are clear'}</div>`;
+    else if (c.outcome === 'caught') out = `<div class="tb-out caught">${c.kind === 'battle' ? 'She is going down' : 'They have you'}</div>`;
+    const how = CHASE_HELP[c.kind] ? `<div class="tb-note">${CHASE_HELP[c.kind]}${RR(CHASE_RULES[c.kind])}</div>` : '';
     return `<div class="tb-sec"><div class="tb-chase"><h4>\u2756 ${nm}</h4>${body}${out}${how}</div></div>`;
   }
 
@@ -210,7 +254,8 @@
   function setMe(v) {
     me = v; try { if (v) localStorage.setItem('tbMe', v); else localStorage.removeItem('tbMe'); } catch (x) {}
     if (v === DIRME || !v) { thread = { msgs: [], msgOn: false }; threadFor = ''; }
-    announceMe(); lastHello = 0; sayHello();
+    askId = ''; askMine = ''; showAsk();      // a different character answers for themselves: ask the server again
+    announceMe(); lastHello = 0; sayHello(); if (cfg && cfg.url) setTimeout(poll, 0);
   }
   const announceMe = () => { try { if (window.parent !== window) window.parent.postMessage({ type: 'tb-me', slug: me }, '*'); } catch (e) {} };
   const typing = () => { const a = document.activeElement; return !!(a && panel.contains(a) && /^(TEXTAREA|INPUT)$/.test(a.tagName)); };
@@ -349,22 +394,40 @@
   const unread = () => !!(me && threadFor === me && lastMsgId() && lastMsgId() !== (function () { try { return localStorage.getItem(seenKey()) || ''; } catch (e) { return ''; } })());
   const markRead = () => { if (me && threadFor === me && lastMsgId()) { try { localStorage.setItem(seenKey(), lastMsgId()); } catch (e) {} } };
   /* quiet receipts for the Director's ready check: the last Director message this player opened, and whether they ticked "happy to be recorded" tonight (a tick lasts one session) */
-  const REC_MS = 14 * 3600 * 1000, recKey = () => 'tbRec_' + me;
-  const recAt = () => { try { return Number(localStorage.getItem(recKey())) || 0; } catch (e) { return 0; } };
-  const recOn = () => !!me && me !== DIRME && Date.now() - recAt() < REC_MS;
   let sentMark = '';
   function sendMark(extra) {
     if (!cfg || !cfg.url || !me || me === DIRME) return;
     fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: cfg.tableWord || '', mark: Object.assign({ slug: me }, extra) }) }).catch(() => {});
   }
-  function syncMark() {      // once per change; an untick is sent from the tick box itself
+  function syncMark() {      // once per change
     if (!me || me === DIRME) return;
     let seen = ''; try { seen = localStorage.getItem(seenKey()) || ''; } catch (e) {}
-    const sig = me + '|' + seen + '|' + (recOn() ? recAt() : 0); if (sig === sentMark) return; sentMark = sig;
-    const x = {}; if (seen) x.rd = seen; if (recOn()) x.cs = recAt();
-    if (x.rd || x.cs) sendMark(x);
+    const sig = me + '|' + seen; if (sig === sentMark) return; sentMark = sig;
+    if (seen) sendMark({ rd: seen });
   }
-  const recBlock = () => `<div class="tb-sec"><label class="tb-check"><input type="checkbox" id="tbRec" ${recOn() ? 'checked' : ''}> I am happy for tonight\u2019s session to be recorded</label><div class="tb-note">Tick this once each session. The Director sees only that you have ticked it. You can untick it at any time.</div></div>`;
+  /* the Director's recording question: ask is its id (empty when none is open), mine is this player's own answer to it: y, n or empty */
+  let askId = '', askMine = '', askLater = '';
+  const askOpen = () => !!askId && !!me && me !== DIRME;
+  const askWords = { y: 'Yes, I am happy for it to be recorded.', n: 'No, I would rather it was not recorded.' };
+  const recBlock = () => !askOpen() ? '' : `<div class="tb-sec"><div class="tb-lab"><span>Recording tonight</span></div><div class="tb-note">${askMine ? 'You answered: <b>' + esc(askMine === 'y' ? 'Yes' : 'No') + '</b>. You can change it while the question is open.' : 'The Director would like to record tonight\u2019s session. Are you happy for that?'}</div><div class="tb-codebtns"><button type="button" class="tb-dirbtn" data-a="rec" data-v="y" ${askMine === 'y' ? 'aria-pressed="true"' : ''}>Yes</button><button type="button" data-a="rec" data-v="n" ${askMine === 'n' ? 'aria-pressed="true"' : ''}>No</button></div></div>`;
+  function answerAsk(v) {
+    if (!askOpen() || (v !== 'y' && v !== 'n')) return;
+    askMine = v; sendMark({ aq: askId, a: v }); showAsk(); if (panelOpen && !typing()) render();
+  }
+  function showAsk() {      // the pop-up: shown while a question is open and this player has not answered it
+    let d = document.getElementById('tbAsk');
+    const want = askOpen() && !askMine && askLater !== askId;
+    if (!want) { if (d) d.remove(); return; }
+    if (d) return;
+    d = document.createElement('div'); d.id = 'tbAsk'; d.className = 'tb-ask'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'tbAskT');
+    d.innerHTML = `<div class="tb-ask-box"><div class="tb-ask-k">A question from the Director</div><div id="tbAskT" class="tb-ask-q">Are you happy for tonight\u2019s session to be recorded?</div><div class="tb-ask-b"><button type="button" class="tb-dirbtn" data-v="y">Yes</button><button type="button" class="tb-dirbtn tb-no" data-v="n">No</button></div><button type="button" class="tb-ask-l" data-v="later">Answer in a moment</button><div class="tb-note">Only the Director sees your answer, and only as Yes or No.</div></div>`;
+    d.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-v]'); if (!b) return;
+      if (b.dataset.v === 'later') { askLater = askId; showAsk(); } else answerAsk(b.dataset.v);
+    });
+    document.body.appendChild(d);
+    const f = d.querySelector('button'); if (f) try { f.focus(); } catch (x) {}
+  }
   const hm = (t) => { const d = new Date(t); return isNaN(d) ? '' : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
   function threadHtml() {
     if (!thread.msgs.length) return '<div class="tb-note">Nothing on the wire yet.</div>';
@@ -489,11 +552,12 @@
       if (!document.hidden) {
         const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 12000);
         try {
-          const u = cfg.url + (cfg.url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(cfg.tableWord || '') + '&_=' + Date.now();
+          const u = cfg.url + (cfg.url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(cfg.tableWord || '') + (me && me !== DIRME ? '&slug=' + encodeURIComponent(me) : '') + '&_=' + Date.now();
           const r = await fetch(u, { signal: ctl.signal });
           const j = await r.json();
           if (!j || !j.ok || !j.state) throw new Error('bad');
           failed = false;
+          askId = String(j.ask || ''); askMine = j.mine === 'y' || j.mine === 'n' ? j.mine : ''; showAsk();
           if (sendT || Date.now() - lastSave < 3500) { /* the player is ticking their own sheet: do not overwrite it with an older picture */ }
           else {
             const s = j.state, heat = num(s.heat && s.heat.n, 0, 30, 4);
@@ -526,11 +590,6 @@
   }, true);
   panel.addEventListener('change', (e) => {
     if (e.target && e.target.id === 'tbDirMe') wantDir = e.target.checked;
-    else if (e.target && e.target.id === 'tbRec') {
-      const on = !!e.target.checked, t = Date.now();
-      try { if (on) localStorage.setItem(recKey(), String(t)); else localStorage.removeItem(recKey()); } catch (x) {}
-      sentMark = ''; sendMark({ cs: on ? t : 0 });
-    }
   });
   panel.addEventListener('input', (e) => {
     if (e.target.id === 'tgText') { tgDraft = e.target.value; const pr = panel.querySelector('#tgPre'); if (pr) pr.textContent = telegramize(tgDraft) || '\u2026'; }
@@ -544,6 +603,7 @@
   if (shelf) shelf.addEventListener('click', () => setOpen(!panelOpen));
   panel.addEventListener('click', (e) => {
     if (e.target.closest('.tb-x')) setOpen(false);
+    else if (e.target.closest('[data-a="rec"]')) answerAsk(e.target.closest('[data-a="rec"]').dataset.v);
     else if (e.target.closest('[data-a="refresh"]')) poll();
     else if (e.target.closest('[data-a="director"]')) { mode = 'code'; codeMsg = ''; renderCode(); }
     else if (e.target.closest('[data-a="back"]')) { mode = 'board'; codeMsg = ''; wantDir = false; render(); }

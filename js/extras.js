@@ -79,7 +79,7 @@
       <div class="dice-tray" aria-live="polite"></div>
       <div class="dresult" aria-live="polite"></div>
       <div class="dactions"></div>
-      <p class="dnote"></p></div>`;
+      <p class="dnote"></p>${window.ruleRef ? window.ruleRef(['dice', 'threeone', 'reroll', 'extra', 'difficulty', 'skills']) : ''}</div>`;
     const cnt = $('.stepper b', card), tray = $('.dice-tray', card), res = $('.dresult', card), act = $('.dactions', card), note = $('.dnote', card);
     const free = $('.free', card), diff = $('.diff', card), bsum = $('.bsum', card);
     free.checked = S.free; diff.value = S.diff;
