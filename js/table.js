@@ -61,7 +61,9 @@
       <p>Everyone starts with <b>1 Lethal Bullet</b>, so every close shave makes the next one riskier. The cylinder below is a six-shooter seen from behind: a round sits in one chamber for each Lethal Bullet, filling from chamber 1. When you roll, the cylinder spins and the chamber that stops at the top is the number you rolled. A loaded chamber is a fail; an empty one is a success, and another chamber is loaded. Lethal Bullets never come out during the story; the cylinder goes back to 1 only when a new campaign starts. When the pressure is on, the Director can also add a Lethal Bullet for everyone at once.</p>`];
   HELP.dice = ['How do the dice work?', `<p>Tap the little die next to a skill. The pool is your <b>Attribute + the Skill</b> (2 to 9 dice). Help from a friend adds a die; a Hindrance takes one off. <b>Spend Luck</b> for +1 die each (up to a pool of 9). Two or more matching dice are a success: two is Basic, three Critical, four Extreme, five Impossible, six Jackpot. Three of one level make one of the next level up.</p>
       <p>After the roll you may <b>Re-roll</b> every die that is not part of a success. If it is no better, you lose one success of your choice. A <b>Free Re-roll</b> (from a Feat) costs nothing. After a better Re-roll you can go <b>All In</b>: roll the loose dice once more, and lose every success if it is no better.</p>
-      <p>Instead of rolling you can spend a <b>Spotlight</b> for an automatic Extreme Success. Then flip a coin: <b>tails</b> and the Spotlight comes back to you. In an Opposed Roll you can spend only 1 Luck and cannot use a Spotlight.</p>`];
+      <p>Instead of rolling you can spend a <b>Spotlight</b> for an automatic Extreme Success. Then flip a coin: <b>tails</b> and the Spotlight comes back to you. In an Opposed Roll you can spend only 1 Luck and cannot use a Spotlight.</p>
+      <p><b>A Gamble</b> (core book pp. 86\u201387): tick it, roll and re-roll as normal, then every Snake Eye (a 1) left on the table costs 1 Grit, whether it is part of a success or not.</p>
+      <p><b>Dangerous Rolls:</b> tick \u201cA Dangerous Roll\u201d and set the difficulty. If you fail, you lose Grit: 1 for Basic, 3 for Critical, 9 for Extreme, all of it for Impossible. Each Basic success you scored saves 1 Grit and each Critical saves 3 (Damage Control, never on an Impossible roll).</p>`];
   HELP.rail = ['What do the circles and corners mean?', `<p>Each circle is a member of the party. Tap one to open their page; tap the first circle to come back to the table.</p><ul><li><b>Top left, gold:</b> Grit marked.</li><li><b>Top right, blue:</b> Luck left.</li><li><b>Bottom left, red:</b> how many Conditions they have.</li><li><b>Bottom right:</b> <b>D</b> is the driver in a ride chase, and \u2709 is a new message from the Director for you.</li></ul><p>A gold ring marks the character you are playing.</p>`];
   HELP.ride = ['How can each of us help on a ride chase?', `<p><b>The driver</b> rolls <b>Nerves + Drive</b> to steer, swerve and floor it. Spend Luck for +1 die on the roll that matters.</p>
       <p><b>Everyone else is not just luggage.</b> Say what you do, then let the roll follow:</p>
@@ -405,10 +407,10 @@
   const keepLocalSpot = (slug, v) => { try { const L = localSpot(); L[slug] = v; localStorage.setItem('tbSpot', JSON.stringify(L)); } catch (e) {} };
 
   /* the roll in hand, and the last plain coin toss */
-  const rr = { open: false, slug: '', att: '', sk: '', raw: 4, label: '', other: 0, luck: 0, free: false, diff: '', phase: 'idle', dice: [], dead: new Set(), canAllIn: false, msg: '', busy: false, spent: 0, coin: null, rescue: null };
+  const rr = { open: false, slug: '', att: '', sk: '', raw: 4, label: '', other: 0, luck: 0, free: false, diff: '', fx: {}, snap: null, freeNow: false, danger: false, gamble: false, gritDone: false, gritMsg: '', phase: 'idle', dice: [], dead: new Set(), canAllIn: false, msg: '', busy: false, spent: 0, coin: null, rescue: null };
   let cn = { busy: false, side: '' }, flipping = false;
   let cb = { name: '', att: 'brawn', sk: 'stunt', m: 0, free: false, raw: false, n: 4 };      // the custom roll being built
-  const rrReset = () => { rr.phase = 'idle'; rr.dice = []; rr.dead = new Set(); rr.canAllIn = false; rr.msg = ''; rr.spent = 0; rr.coin = null; };
+  const rrReset = () => { rr.gritDone = false; rr.gritMsg = ''; rr.phase = 'idle'; rr.dice = []; rr.dead = new Set(); rr.canAllIn = false; rr.msg = ''; rr.spent = 0; rr.coin = null; };
   const customKey = (slug) => 'tbRolls_' + slug;
   const getCustom = (slug) => { try { const a = JSON.parse(localStorage.getItem(customKey(slug)) || '[]'); return Array.isArray(a) ? a.filter((x) => x && typeof x.name === 'string').slice(0, 12) : []; } catch (e) { return []; } };
   const putCustom = (slug, list) => { try { localStorage.setItem(customKey(slug), JSON.stringify(list.slice(0, 12))); } catch (e) {} };
@@ -418,29 +420,84 @@
 
   /* Conditions that cost a die: the one tied to the Attribute (Hurt on Brawn, and so on) and Broken on everything */
   function condPenalty(m, att) {
-    const held = Array.isArray(m.cond) ? m.cond : [], why = []; let n = 0;
-    if (held.includes('Broken')) { n++; why.push('Broken: \u22121 die on every roll'); }
-    Object.keys(COND_HIT).forEach((c) => { if (att && COND_HIT[c] === att && held.includes(c)) { n++; why.push(c + ': \u22121 die on ' + ATTR_NAME[att] + ' rolls'); } });
+    const held = Array.isArray(m.cond) ? m.cond : [], why = [], items = []; let n = 0;
+    if (held.includes('Broken')) { n++; why.push('Broken: \u22121 die on every roll'); items.push(['Broken Condition (\u22121 on every roll)', -1]); }
+    Object.keys(COND_HIT).forEach((c) => { if (att && COND_HIT[c] === att && held.includes(c)) { n++; why.push(c + ': \u22121 die on ' + ATTR_NAME[att] + ' rolls'); items.push([c + ' Condition (\u22121 on ' + ATTR_NAME[att] + ' rolls)', -1]); } });
     const notes = [];
-    if (held.includes('Frozen')) notes.push('Frozen: \u22121 on steady-hand and precision rolls (use the Help / Hindrance stepper).');
     if (held.includes('Stunned')) notes.push('Stunned: you cannot spend Luck for +1 or for Feats.');
     if (held.includes('Weak')) notes.push('Weak: no Free Re-rolls.');
-    return { n, why, notes, noLuck: held.includes('Stunned'), weak: held.includes('Weak') };
+    return { n, why, items, notes, noLuck: held.includes('Stunned'), weak: held.includes('Weak'), frozen: held.includes('Frozen') };
+  }
+  /* Feats that change the dice on a roll, matched to the Skill rolled. [feat name, kind, dice, {skill: 1 (ticked for you) or 0 (offered, unticked)}, what it does]
+     kind 'free' is a Free Re-roll and 'dice' adds or takes away dice. The player can untick any that does not fit the moment. */
+  const FEATFX = [
+    [/^Specialist: Document/, 'free', 0, { know: 1, detect: 1 }, 'Specialist: Document Examination: Free Re-roll when examining documents'],
+    [/^Subterfuge/, 'free', 0, { speech: 1, dexterity: 0 }, 'Subterfuge: Free Re-roll when lying, deceiving or cheating'],
+    [/^Quick Fingers/, 'free', 0, { dexterity: 1 }, 'Quick Fingers: Free Re-roll for sleight of hand'],
+    [/^Lockpick/, 'free', 0, { dexterity: 1 }, 'Lockpicking: Free Re-roll when picking a lock'],
+    [/^Pickpocket/, 'free', 0, { dexterity: 1 }, 'Pickpocket: Free Re-roll when stealing from somebody'],
+    [/^Archeology/, 'free', 0, { know: 1 }, 'Archeology: Free Re-roll for archaeology, dead languages or ancient lore'],
+    [/^Favored Weapon/, 'free', 0, { fight: 0 }, 'Favored Weapon: Free Re-roll when using or handling it'],
+    [/^Silver Tongue/, 'free', 0, { speech: 1 }, 'Silver Tongue: Free Re-roll to lie, persuade, compromise or bargain'],
+    [/^Thrill Seeker/, 'free', 0, { stunt: 1, awareness: 0 }, 'Thrill Seeker: Free Re-roll to dodge shots or traps, get clear or find cover'],
+    [/^Fix-it/, 'free', 0, { fix: 1 }, 'Fix-it: Free Re-roll to repair rides or disarm traps'],
+    [/^Guide/, 'free', 0, { survival: 1, detect: 0 }, 'Guide: Free Re-roll to navigate, track, find food or search for friends'],
+    [/^Heartbreaker/, 'free', 0, { flirt: 1, style: 0 }, 'Heartbreaker: Free Re-roll to seduce or make a good impression'],
+    [/^Hardened/, 'free', 0, { cool: 1, force: 0, leadership: 0 }, 'Hardened: Free Re-roll to intimidate or resist fear'],
+    [/^Specialist: Manuscript/, 'free', 0, { know: 0, fix: 0 }, 'Specialist: Manuscript Conservation: Free Re-roll'],
+    [/^Pilot/, 'free', 0, { drive: 1, fix: 0, know: 0 }, 'Pilot: Free Re-roll to fly, repair or evaluate aircraft'],
+    [/^Physician/, 'free', 0, { heal: 1 }, 'Physician: Free Re-roll to diagnose, operate or remove physical Conditions'],
+    [/^Specialist: Demolition/, 'free', 0, { fix: 0, force: 0 }, 'Specialist: Demolition: Free Re-roll on explosives, fuses and blasting'],
+    [/^Quick and Nimble/, 'dice', 1, { stealth: 1, stunt: 0 }, 'Quick and Nimble: Help (+1 die) to hide, sneak or balance'],
+    [/^Quick and Nimble/, 'dice', -1, { force: 1 }, 'Quick and Nimble: Hindrance (\u22121 die) to lift or break objects'],
+    [/^Big and Strong/, 'dice', 1, { force: 1 }, 'Big and Strong: Help (+1 die) to lift or break things'],
+    [/^Big and Strong/, 'dice', -1, { stealth: 0, stunt: 0 }, 'Big and Strong: Hindrance (\u22121 die) to hide in small spaces or balance']
+  ];
+  const FROZEN_SK = { dexterity: 1, shoot: 1, fix: 1, heal: 1 };
+  /* what the Feats, a friend and the Conditions add to this roll; each has a tick the player can undo */
+  function fxList(m) {
+    const out = [], feats = (stats[m.slug] && stats[m.slug].f) || [];
+    if (rr.sk) FEATFX.forEach((e, i) => {
+      if (e[3][rr.sk] === undefined || !feats.some((f) => e[0].test(f.n))) return;
+      const id = 'f' + i;
+      out.push({ id, kind: e[1], n: e[2], label: e[4], on: rr.fx[id] != null ? !!rr.fx[id] : !!e[3][rr.sk] });
+    });
+    const held = Array.isArray(m.cond) ? m.cond : [];
+    if (held.includes('Frozen')) out.push({ id: 'frozen', kind: 'dice', n: -1, label: 'Frozen Condition: \u22121 die on rolls that need precision and steady hands', on: rr.fx.frozen != null ? !!rr.fx.frozen : !!FROZEN_SK[rr.sk] });
+    const st = stats[m.slug] || { a: {}, s: {} }, plain = rr.att ? (st.a[rr.att] || 0) + (rr.sk ? st.s[rr.sk] || 0 : 0) : rr.raw;
+    if (plain <= 4 && partyOf(state).some((x) => x.slug !== m.slug && ((stats[x.slug] && stats[x.slug].f) || []).some((f) => /^Reassure/.test(f.n)))) out.push({ id: 'reassure', kind: 'dice', n: 1, label: 'A friend uses their Reassure Feat on you: +1 die (pools of 4 or fewer)', on: !!rr.fx.reassure });
+    return out;
   }
   function rollInfo(m) {
     const st = stats[m.slug] || { a: {}, s: {} };
     const A = rr.att ? (st.a[rr.att] || 0) : 0, S = rr.sk ? (st.s[rr.sk] || 0) : 0;
-    const base = rr.att ? A + S : rr.raw, pen = condPenalty(m, rr.att);
-    const pre = base + rr.other - pen.n, held = num(m.luck, 0, 9, 1);
+    const base = rr.att ? A + S : rr.raw, pen = condPenalty(m, rr.att), fx = fxList(m);
+    const lines = [];
+    if (rr.att) { lines.push([`${ATTR_NAME[rr.att]} (your Attribute)`, A]); if (rr.sk) lines.push([`${cap1(rr.sk)} (your Skill)`, S]); } else lines.push([rr.label || 'The dice in this pool', rr.raw]);
+    let fxDice = 0;
+    fx.forEach((f) => { if (f.kind === 'dice' && f.on) { fxDice += f.n; lines.push([f.label, f.n]); } });
+    if (rr.other) lines.push([rr.other > 0 ? 'Help you set' : 'Hindrance you set', rr.other]);
+    pen.items.forEach((x) => lines.push(x));
+    const pre = base + fxDice + rr.other - pen.n, held = num(m.luck, 0, 9, 1);
     const luckMax = pen.noLuck ? 0 : Math.max(0, Math.min(held, 9 - clampN(pre, 0, 9)));
     const luck = Math.min(rr.luck, luckMax);
-    return { A, S, base, pen, pre, held, luckMax, luck, n: clampN(pre + luck, 2, 9), spotLeft: spotOf(m) };
+    if (luck) lines.push([`${luck} Luck spent (+1 die each)`, luck]);
+    const raw = pre + luck, n = clampN(raw, 2, 9);
+    const free = (rr.free || fx.some((f) => f.kind === 'free' && f.on)) && !pen.weak;
+    return { A, S, base, pen, fx, fxDice, pre, held, luckMax, luck, n, raw, lines, free, spotLeft: spotOf(m) };
+  }
+  function whyHtml(snap) {
+    if (!snap) return '';
+    const sign = (n) => (n > 0 ? '+' : '\u2212') + Math.abs(n);
+    return `<details class="tb-help tb-why" data-k="dicewhy" ${openHelp.has('dicewhy') ? 'open' : ''}><summary>How many dice, and where they come from</summary><div class="tb-helpbody"><ul class="tb-whyl">${snap.lines.map((l) => `<li><span>${esc(l[0])}</span><b>${sign(l[1])}</b></li>`).join('')}</ul>
+      ${snap.raw !== snap.n ? `<p class="tb-note">That adds up to ${snap.raw}, but a pool is never fewer than 2 dice or more than 9, so you roll <b>${snap.n}</b>.</p>` : `<p class="tb-note">Total: <b>${snap.n}</b> dice.</p>`}
+      ${snap.free ? '<p class="tb-note">You also have a <b>Free Re-roll</b> on this roll.</p>' : (snap.weakNoFree ? '<p class="tb-note">The Weak Condition means no Free Re-rolls on this roll.</p>' : '')}</div></details>`;
   }
   const rollTitle = () => rr.label || (rr.att ? `${ATTR_NAME[rr.att]}${rr.sk ? ' + ' + cap1(rr.sk) : ''}` : 'A plain pool');
 
   function openRoll(o) {
     const m = meChar(); if (!m) return;
-    Object.assign(rr, { open: true, slug: m.slug, att: o.att || '', sk: o.sk || '', raw: o.raw || 4, label: o.label || '', other: o.m || 0, luck: 0, free: !!o.free, diff: rr.diff || '' });
+    Object.assign(rr, { open: true, slug: m.slug, att: o.att || '', sk: o.sk || '', raw: o.raw || 4, label: o.label || '', other: o.m || 0, luck: 0, free: !!o.free, fx: {}, diff: rr.diff || '' });
     rrReset(); render();
     const el = panel.querySelector('#tbRoller'); if (el && el.scrollIntoView) { try { el.scrollIntoView({ block: 'start', behavior: calm() ? 'auto' : 'smooth' }); } catch (e) { el.scrollIntoView(); } }
   }
@@ -450,7 +507,7 @@
     const els = indices.map((i) => panel.querySelector(`.tb-die[data-i="${i}"]`)).filter(Boolean);
     els.forEach((d) => d.classList.add('tumble'));
     const rounds = calm() ? 0 : 9;
-    for (let r = 0; r < rounds; r++) { els.forEach((d) => { const v = rollD6(); d.dataset.v = v; [...d.children].forEach((p, k) => p.classList.toggle('on', FACE[v].includes(k + 1))); }); await sleep(75); }
+    for (let r = 0; r < rounds; r++) { els.forEach((d) => { const v = 1 + Math.floor(Math.random() * 6); d.dataset.v = v; [...d.children].forEach((p, k) => p.classList.toggle('on', FACE[v].includes(k + 1))); }); await sleep(75); }
     indices.forEach((i) => { rr.dice[i] = rollD6(); });
     rr.busy = false;
   }
@@ -461,7 +518,7 @@
     if (info.luck > 0 && state.playerEdit && me === m.slug) { spent = info.luck; editMine({ luck: info.held - spent }); }
     rrReset(); rr.spent = spent; rr.luck = 0;
     rr.dice = Array.from({ length: info.n }, () => 1); rr.phase = 'rolled';
-    if (rr.free && info.pen.weak) rr.free = false;
+    rr.freeNow = info.free; rr.snap = { lines: info.lines, n: info.n, raw: info.raw, free: info.free, weakNoFree: info.pen.weak && (rr.free || info.fx.some((f) => f.kind === 'free' && f.on)) };
     await tumble(rr.dice.map((_, i) => i));
     render();
   }
@@ -475,28 +532,51 @@
       if (better) { rr.phase = 'done'; rr.msg = 'All in, and it paid off: a better result.'; }
       else { before.forEach((s) => s.idx.forEach((k) => rr.dead.add(k))); rr.phase = 'done'; rr.msg = 'All in\u2026 and no better. You lose every success.'; }
     } else if (better) { rr.phase = 'rerolled'; rr.canAllIn = true; rr.msg = 'A better result.'; }
-    else if (rr.free) { rr.phase = 'rerolled'; rr.canAllIn = false; rr.msg = 'No improvement, but a Free Re-roll costs you nothing.'; }
+    else if (rr.freeNow) { rr.phase = 'rerolled'; rr.canAllIn = false; rr.msg = 'No improvement, but a Free Re-roll costs you nothing.'; }
     else if (after.length >= 2) { rr.phase = 'choose'; rr.msg = ''; }
     else { after.forEach((s) => s.idx.forEach((k) => rr.dead.add(k))); rr.phase = 'done'; rr.msg = after.length ? 'No improvement, so you lose your only success.' : 'No success, nothing to lose.'; }
+    settle();
     render();
   }
 
   /* a coin: heads is a success, tails a failure. For a Spotlight the book works the other way round: tails brings it back. */
   async function doFlip(kind) {
     if (flipping || cn.busy) return;
-    const side = flip(), ms = calm() ? 200 : 1100;
-    if (kind === 'plain') { cn = { busy: true, side: '' }; } else { rr.coin = { kind, spinning: true, side: '' }; }
+    const side = flip(), ms = calm() ? 200 : 1500;
+    const loose = kind === 'plain' || kind === 'poison';      // a coin on its own, not part of a roll
+    if (loose) { cn = { busy: true, side: '', kind }; } else { rr.coin = { kind, spinning: true, side: '' }; }
     render(); flipping = true;
-    await sleep(ms);
+    const el = panel.querySelector('#tbCoin');
+    if (el && !calm()) {      // spin like the roulette, slow down, and come to rest on the side that was flipped
+      el.style.transition = `transform ${ms}ms cubic-bezier(.12,.62,.16,1)`; el.getBoundingClientRect();
+      el.style.transform = `rotateY(${1800 + (side === 'tails' ? 180 : 0)}deg)`;
+    }
+    await sleep(ms + 150);
     flipping = false;
-    if (kind === 'plain') { cn = { busy: false, side }; }
-    else {
+    if (loose) {
+      cn = { busy: false, side, kind, msg: '', at: Date.now() };
+      if (kind === 'poison') cn.msg = poisonHit(side);
+    } else {
       rr.coin = { kind, spinning: false, side };
       const m = meChar();
       if (kind === 'spot' && m && side === 'tails') editMine({ spot: Math.min(3, spotOf(m) + 1) });
       if (kind === 'rescue' && rr.rescue) { const f = partyOf(state).find((x) => x.slug === rr.rescue.slug); if (f && side === 'tails') editChar(f.slug, { spot: Math.min(3, spotOf(f) + 1) }); }
     }
     render();
+  }
+  /* Poisoned (Adventure book p. 100): at the start of each Turn flip a coin; heads loses 1 Grit. With no Grit left you become Broken instead of rolling the Death Roulette. */
+  function poisonHit(side) {
+    const m = meChar(); if (!m) return '';
+    if (side !== 'tails' && side !== 'heads') return '';
+    if (side === 'tails') return 'Tails: the poison does nothing this Turn.';
+    if (!state.playerEdit || me !== m.slug) return 'Heads: you lose 1 Grit. Ask the Director to mark it.';
+    if (num(m.grit, 0, 12, 0) >= 12) {
+      const held = Array.isArray(m.cond) ? m.cond : [];
+      if (held.includes('Broken')) return 'Heads: you have no Grit left, and you are already Broken.';
+      editMine({ cond: held.concat('Broken') });
+      return 'Heads: you have no Grit left, so you become Broken instead of rolling the Death Roulette.';
+    }
+    const g = markGrit(m, 1); editMine(g.patch); return 'Heads: ' + g.msg;
   }
   function useSpot() {
     const m = meChar(); if (!m || !state.playerEdit || me !== m.slug || rr.busy) return;
@@ -512,7 +592,12 @@
   }
 
   const dieHtml = (v, i, cls) => `<span class="tb-die ${cls || ''}" data-v="${v}" data-i="${i}" role="img" aria-label="die showing ${v}">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => `<i class="${FACE[v].includes(k) ? 'on' : ''}"></i>`).join('')}</span>`;
-  const coinHtml = (c) => c && c.spinning ? '<div class="tb-coin spin" aria-label="The coin is in the air">\u2756</div>' : (c && c.side ? `<div class="tb-coin ${c.side}" role="img" aria-label="${c.side}">${c.side === 'heads' ? 'H' : 'T'}</div>` : '');
+  const coinHtml = (c) => {
+    if (!c || (!c.spinning && !c.side)) return '';
+    const side = c.spinning ? 'heads' : c.side;
+    const ooze = !c.spinning && c.ooze != null && c.ooze < 3.6;      // the poison coat, only for the first few seconds
+    return `<div class="tb-coinwrap ${c.spinning && !calm() ? 'toss' : ''} ${ooze ? 'poisoned' : ''}" ${ooze ? `style="--d:-${c.ooze.toFixed(2)}s"` : ''}><div class="tb-coin3d ${side}" ${c.spinning ? 'id="tbCoin"' : ''} role="img" aria-label="${c.spinning ? 'The coin is in the air' : side}"><span class="cf h"><i>Heads</i></span><span class="cf t"><i>Tails</i></span></div></div>`;
+  };
 
   function verdictHtml(ss) {
     if (!rr.diff || rr.phase === 'idle') return '';
@@ -527,6 +612,56 @@
     }
     return `<p class="tb-verdict"><b class="fail">FAILED</b> a ${esc(name)} roll.${ss.length ? ' You scored a lower success, so you can try to mitigate the consequences.' : ''}</p>`;
   }
+  /* A failed Dangerous Roll costs Grit by its difficulty (Basic 1, Critical 3, Extreme 9, Impossible all). Smaller successes do Damage Control:
+     each Basic saves 1 Grit, each Critical 3. Never on an Impossible Roll. (Adventure book pp. 86-88) */
+  function gritCalc(ss) {
+    const m = meChar(); if (!m) return null;
+    const grit = num(m.grit, 0, 12, 0), open = 12 - grit; let h = '', total = 0, parts = 0;
+    if (rr.danger) {
+      if (!rr.diff) h += '<p class="tb-note">Pick a difficulty above to work out the Dangerous Roll Grit.</p>';
+      else {
+        const ev = evaluate(ss, rr.diff);
+        if (ev.ok) h += '<p class="tb-verdict"><b class="pass">Dangerous Roll passed:</b> no Grit lost.</p>';
+        else {
+          const L = ev.L, name = DIFFS.find((d) => d[0] === rr.diff)[1];
+          const base = L >= 4 ? open : [0, 1, 3, 9][L];
+          let dc = 0;
+          if (L < 4) ss.forEach((x) => { const l = lvl(x.size); if (l < L || rr.diff.length > 1) dc += [0, 1, 3, 9, 9, 9][Math.min(l, 5)]; });
+          const loss = Math.max(0, base - dc); total += loss; parts++;
+          h += `<p class="tb-verdict"><b class="fail">Dangerous Roll failed:</b> you lose <b>${loss}</b> Grit${L >= 4 ? ' (an Impossible failure takes all of it, and no Damage Control)' : ` (${base} for a ${esc(name)}${dc ? `, less ${dc} from Damage Control` : ''})`}.${rr.diff.length > 1 ? ' A Double roll is the Director\u2019s call, so check the amount.' : ''}</p>`;
+        }
+      }
+    }
+    if (rr.gamble) {      // Core book pp. 86-87: after every re-roll, each Snake Eye (1) left on the table costs 1 Grit, in a success or not
+      const ones = rr.dice.filter((v) => v === 1).length; total += ones; parts++;
+      h += `<p class="tb-verdict"><b class="${ones ? 'fail' : 'pass'}">Gamble:</b> ${ones ? `you have <b>${ones}</b> Snake Eye${ones > 1 ? 's' : ''} (1s) on the table, so you lose <b>${ones}</b> Grit.` : 'no Snake Eyes (1s) on the table, so no extra Grit lost.'}${rr.phase !== 'done' ? ' <span class="tb-quiet">(Counted after you finish re-rolling.)</span>' : ''}</p>`;
+    }
+    if (parts > 1 && total) h += `<p class="tb-verdict">Total: <b>${total}</b> Grit.</p>`;
+    return { m, grit, open, total, h };
+  }
+  function gritHtml(ss) {
+    if ((!rr.danger && !rr.gamble) || rr.phase === 'idle' || rr.phase === 'spot') return '';
+    const c = gritCalc(ss); if (!c) return '';
+    if (rr.gritDone) return c.h + `<p class="tb-note"><b>${esc(rr.gritMsg)}</b></p>`;
+    return c.h + (rr.phase !== 'done' && c.total ? '<p class="tb-note">The Grit is marked for you when you keep this result.</p>' : '');
+  }
+  /* once the roll is final, any Grit lost (Dangerous Roll, Gamble) is marked on the character automatically */
+  function settle() {
+    if (rr.phase !== 'done' || rr.gritDone || (!rr.danger && !rr.gamble)) return;
+    const c = gritCalc(setsOf(rr.dice, rr.dead)); if (!c || c.total <= 0) return;
+    rr.gritDone = true;
+    if (c.open <= 0) { rr.gritMsg = 'You have no Grit left. Losing Grit now sends you to the Death Roulette: roll it above.'; return; }
+    if (!state.playerEdit || me !== c.m.slug) { rr.gritMsg = `Ask the Director to mark ${Math.min(c.total, c.open)} Grit for you.`; return; }
+    const g = markGrit(c.m, c.total); rr.gritMsg = g.msg; editMine(g.patch);
+  }
+  function markGrit(m, n) {      // fills the boxes, and adds the Bad Box and Hot Box effects
+    const grit = num(m.grit, 0, 12, 0), ng = Math.min(12, grit + n), patch = { grit: ng };
+    let msg = `${ng - grit} Grit marked for you (now ${ng} of 12).`;
+    if (grit < 8 && ng >= 8) msg += ' You filled the Bad Box: the Director chooses a Condition for you.';
+    if (grit < 12 && ng === 12) { patch.luck = Math.min(9, num(m.luck, 0, 9, 1) + 2); msg += ' You filled the Hot Box: +2 Luck.'; }
+    if (n > 12 - grit) msg += ' That was more than you had left, so all your Grit is gone.';
+    return { patch, msg };
+  }
   function resultHtml() {
     const ss = setsOf(rr.dice, rr.dead);
     let h = '';
@@ -539,7 +674,7 @@
       for (let l = 1; l <= 3; l++) if (c[l] >= 3) h += `<p class="tb-note">Three ${TIERS[l][0].replace(/Success$/, 'Successes')} are worth one ${TIERS[l + 1][0]}.</p>`;
     }
     if (rr.msg) h += `<p class="tb-note">${esc(rr.msg)}</p>`;
-    return h + verdictHtml(ss);
+    return h + verdictHtml(ss) + gritHtml(ss);
   }
   function rollerBlock(m, mine) {
     if (!rr.open || rr.slug !== m.slug || me !== m.slug) return '';
@@ -547,6 +682,7 @@
     const idle = rr.phase === 'idle', pen = info.pen;
     const parts = rr.att ? `${ATTR_NAME[rr.att]} ${info.A}${rr.sk ? ` + ${cap1(rr.sk)} ${info.S}` : ''}` : `${info.base} dice`;
     const mods = [];
+    if (info.fxDice) mods.push(`${info.fxDice > 0 ? '+' : '\u2212'}${Math.abs(info.fxDice)} Feats and Conditions`);
     if (rr.other) mods.push(`${rr.other > 0 ? '+' : '\u2212'}${Math.abs(rr.other)} Help / Hindrance`);
     if (pen.n) mods.push(`\u2212${pen.n} Conditions`);
     if (info.luck) mods.push(`+${info.luck} Luck`);
@@ -561,11 +697,15 @@
     }
     let body = '', acts = '';
     if (idle) {
-      body = `<div class="tb-pool">${esc(parts)}${mods.length ? ' ' + esc(mods.join(', ')) : ''} = <b>${info.n}</b> dice</div>
+      body = `<div class="tb-pool">${esc(parts)}${mods.length ? ' ' + esc(mods.join(', ')) : ''} = <b>${info.n}</b> dice</div>${whyHtml({ lines: info.lines, n: info.n, raw: info.raw, free: info.free, weakNoFree: pen.weak && (rr.free || info.fx.some((f) => f.kind === 'free' && f.on)) })}
         ${pen.why.length ? `<div class="tb-note tb-warn">${pen.why.map(esc).join('. ')}.</div>` : ''}${pen.notes.length ? `<div class="tb-note">${pen.notes.map(esc).join(' ')}</div>` : ''}
         <div class="tb-rrrow"><span>Help (+1) or Hindrance (\u22121)</span>${step('rr-other', (rr.other > 0 ? '+' : '') + rr.other, 'Help or Hindrance', rr.other <= -3 ? 'lo' : rr.other >= 3 ? 'hi' : '')}</div>
         <div class="tb-rrrow"><span>Spend Luck for +1 die each (you have ${info.held})</span>${mine ? step('rr-luck', info.luck, 'Luck spent', info.luck <= 0 ? 'lo' : info.luck >= info.luckMax ? 'hi' : '') : '<em class="tb-quiet">needs your own tab with edits on</em>'}</div>
-        <div class="tb-rrrow"><label><input type="checkbox" data-a="rr-free" ${rr.free && !pen.weak ? 'checked' : ''} ${pen.weak ? 'disabled' : ''}> I have a Free Re-roll (a Feat applies)</label></div>
+        ${info.fx.length ? `<div class="tb-lab tb-fxlab"><span>Feats and Conditions that apply here</span><span>untick any that do not fit</span></div>${info.fx.map((f) => `<div class="tb-rrrow tb-fx"><label><input type="checkbox" data-a="rr-fx" data-id="${f.id}" ${f.on ? 'checked' : ''} ${f.kind === 'free' && pen.weak ? 'disabled' : ''}> ${esc(f.label)}${f.kind === 'free' ? ' (a Free Re-roll)' : ''}</label></div>`).join('')}` : ''}
+        <div class="tb-rrrow"><label><input type="checkbox" data-a="rr-free" ${rr.free && !pen.weak ? 'checked' : ''} ${pen.weak ? 'disabled' : ''}> Another Free Re-roll applies</label></div>
+        <div class="tb-rrrow"><label><input type="checkbox" data-a="rr-danger" ${rr.danger ? 'checked' : ''}> A Dangerous Roll (a failure costs Grit)</label></div>
+        <div class="tb-rrrow"><label><input type="checkbox" data-a="rr-gamble" ${rr.gamble ? 'checked' : ''}> A Gamble (each 1 on the table costs 1 Grit)</label></div>
+        ${rr.gamble ? `<div class="tb-note">Going all out for +1? Use the Help button above for the extra die. A Gamble can be Dangerous or normal.${RR('gamble')}</div>` : ''}
         <div class="tb-rrrow"><label>Difficulty <select data-a="rr-diff">${DIFFS.map((d) => `<option value="${d[0]}" ${rr.diff === d[0] ? 'selected' : ''}>${d[1]}</option>`).join('')}</select></label></div>`;
       acts = `<button type="button" class="tb-dirbtn" data-a="rr-roll">Roll ${info.n} dice</button>${mine && info.spotLeft > 0 ? `<button type="button" class="tb-dirbtn tb-alt" data-a="rr-spot">Use a Spotlight instead</button>` : ''}`;
       body += `<div class="tb-note">In an Opposed Roll you can spend only 1 Luck and cannot use a Spotlight.</div>`;
@@ -574,11 +714,11 @@
         ${rr.coin && !rr.coin.spinning ? (`<div class="tb-coinrow">${coinHtml(rr.coin)}<span>${rr.coin.side === 'tails' ? '<b>Tails.</b> The Spotlight comes back to you.' : '<b>Heads.</b> The Spotlight is spent.'}</span></div>`) : (rr.coin ? `<div class="tb-coinrow">${coinHtml(rr.coin)}<span>Flipping\u2026</span></div>` : '<p class="tb-note">Now flip a coin. Tails and you get the Spotlight back; heads and it is gone.</p>')}`;
       acts = rr.coin ? '' : '<button type="button" class="tb-dirbtn" data-a="rr-coin" data-k="spot">Flip the coin</button>';
     } else {
-      body = `<div class="tb-pool">${esc(rollTitle())}: ${rr.dice.length} dice${rr.spent ? ` (${rr.spent} Luck spent)` : ''}</div>${tray}${rr.phase === 'choose' ? `<p class="tb-note">That was no improvement, so you lose one of your successes. Which one do you give up?</p><div class="tb-rrrow wrap">${ss.map((s) => `<button type="button" class="tb-dirbtn tb-alt" data-a="rr-lose" data-i="${s.idx[0]}">Give up the ${esc(TIERS[lvl(s.size)][0])} (${NUMW[s.size]} ${s.face}s)</button>`).join('')}</div>` : resultHtml()}`;
+      body = `<div class="tb-pool">${esc(rollTitle())}: ${rr.dice.length} dice${rr.spent ? ` (${rr.spent} Luck spent)` : ''}</div>${whyHtml(rr.snap)}${tray}${rr.phase === 'choose' ? `<p class="tb-note">That was no improvement, so you lose one of your successes. Which one do you give up?</p><div class="tb-rrrow wrap">${ss.map((s) => `<button type="button" class="tb-dirbtn tb-alt" data-a="rr-lose" data-i="${s.idx[0]}">Give up the ${esc(TIERS[lvl(s.size)][0])} (${NUMW[s.size]} ${s.face}s)</button>`).join('')}</div>` : resultHtml()}`;
       if (rr.phase === 'rolled') {
-        const canRe = ss.length > 0 || rr.free, dw = loose === 1 ? 'die' : 'dice';
-        acts = `<button type="button" class="tb-dirbtn" data-a="rr-reroll" ${!canRe || loose < 1 || rr.busy ? 'disabled' : ''}>${rr.free ? `Free Re-roll (${loose} ${dw})` : `Re-roll the ${loose} loose ${dw}`}</button><button type="button" data-a="rr-keep">Keep this result</button>`;
-        body += `<div class="tb-note">${!canRe ? 'You need at least one success to Re-roll (a Free Re-roll works even with none).' : rr.free ? 'A <b>Free Re-roll</b> never costs you a success.' : 'A Re-roll rolls again every die that is <b>not</b> part of a success. If the result is not better, you lose one success of your choice.'}</div>`;
+        const canRe = ss.length > 0 || rr.freeNow, dw = loose === 1 ? 'die' : 'dice';
+        acts = `<button type="button" class="tb-dirbtn" data-a="rr-reroll" ${!canRe || loose < 1 || rr.busy ? 'disabled' : ''}>${rr.freeNow ? `Free Re-roll (${loose} ${dw})` : `Re-roll the ${loose} loose ${dw}`}</button><button type="button" data-a="rr-keep">Keep this result</button>`;
+        body += `<div class="tb-note">${!canRe ? 'You need at least one success to Re-roll (a Free Re-roll works even with none).' : rr.freeNow ? 'A <b>Free Re-roll</b> never costs you a success.' : 'A Re-roll rolls again every die that is <b>not</b> part of a success. If the result is not better, you lose one success of your choice.'}</div>`;
       } else if (rr.phase === 'rerolled') {
         acts = `${rr.canAllIn && loose > 0 ? `<button type="button" class="tb-dirbtn tb-alt" data-a="rr-allin" ${rr.busy ? 'disabled' : ''}>Go ALL IN (${loose} ${loose === 1 ? 'die' : 'dice'})</button>` : ''}<button type="button" data-a="rr-keep">Keep this result</button>`;
         if (rr.canAllIn) body += '<div class="tb-note"><b>All In</b> rolls every die not in a success once more. Better result: great. Otherwise you lose <b>all</b> your successes.</div>';
@@ -590,13 +730,13 @@
 
   function statsBlock(m, mine) {
     const st = stats[m.slug]; if (!st) return '';
-    let h = `<div class="tb-sec"><div class="tb-lab"><span>Attributes and skills</span><span>${mine ? 'tap a die to roll' : 'dice = Attribute + Skill'}</span></div>`;
+    let h = `<div class="tb-sec"><div class="tb-lab"><span>Attributes and skills</span><span>${mine ? 'tap a die to roll' : 'pool = Attribute + Skill'}</span></div>${mine ? '' : `<div class="tb-note tb-hint">To roll, tap \u201cI am playing ${esc(m.name || m.slug)}\u201d at the top of this page first. Then a die button works beside every skill.</div>`}`;
     ATTRS.forEach(([ak, al, sks]) => {
       const av = st.a[ak] || 0, pen = condPenalty(m, ak).n;
       h += `<div class="tb-attr"><div class="tb-ah"><b>${al}</b><span class="tb-dots">${diamonds(av)}</span>${pen ? `<em class="tb-pen">\u2212${pen} die${pen > 1 ? 's' : ''} from Conditions</em>` : ''}</div>`;
       sks.forEach((k) => {
         const sv = st.s[k] || 0, pool = clampN(av + sv - pen, 2, 9);
-        h += `<div class="tb-sk"><span class="tb-skn">${cap1(k)}</span><span class="tb-dots">${diamonds(sv)}</span><b class="tb-skv" title="${al} ${av} + ${cap1(k)} ${sv}">${pool}</b>${mine ? `<button type="button" class="tb-dicebtn" data-a="rollsk" data-at="${ak}" data-k="${k}" aria-label="Roll ${al} + ${cap1(k)}: ${pool} dice" title="Roll ${al} + ${cap1(k)}">${DIE_ICON}</button>` : ''}</div>`;
+        h += `<div class="tb-sk"><span class="tb-skn">${cap1(k)}</span><span class="tb-dots">${diamonds(sv)}</span><b class="tb-skv" title="${al} ${av} + ${cap1(k)} ${sv}">${pool}</b><button type="button" class="tb-dicebtn" data-a="rollsk" data-at="${ak}" data-k="${k}" ${mine ? '' : 'disabled aria-disabled="true"'} aria-label="Roll ${al} + ${cap1(k)}: ${pool} dice" title="${mine ? `Roll ${al} + ${cap1(k)}` : 'Choose your character first'}">${DIE_ICON}</button></div>`;
       });
       h += '</div>';
     });
@@ -642,9 +782,12 @@
   }
   function coinBlock(isMe) {
     if (!isMe) return '';
+    const m = meChar(), poisoned = !!(m && Array.isArray(m.cond) && m.cond.includes('Poisoned'));
+    const result = cn.busy ? `${coinHtml({ spinning: true })}<span>Flipping\u2026</span>`
+      : (cn.side ? `${coinHtml({ side: cn.side, ooze: cn.kind === 'poison' && cn.side === 'heads' ? (Date.now() - (cn.at || 0)) / 1000 : null })}<span>${cn.kind === 'poison' ? esc(cn.msg || '') : (cn.side === 'heads' ? '<b>Heads.</b> Success.' : '<b>Tails.</b> Failure.')}</span>` : '');
     return `<div class="tb-lab" style="margin-top:8px"><span>Flip a coin</span><span>heads: success, tails: failure</span></div>
-      <div class="tb-coinrow">${cn.busy ? '<div class="tb-coin spin" aria-label="The coin is in the air">\u2756</div><span>Flipping\u2026</span>' : (cn.side ? `${coinHtml({ side: cn.side })}<span>${cn.side === 'heads' ? '<b>Heads.</b> Success.' : '<b>Tails.</b> Failure.'}</span>` : '')}<button type="button" class="tb-dirbtn" data-a="coin" ${cn.busy ? 'disabled' : ''}>Flip a coin</button></div>
-      <div class="tb-note">For any coin toss the Director asks for, such as Poisoned (heads loses 1 Grit).</div>`;
+      <div class="tb-coinrow">${result}<button type="button" class="tb-dirbtn" data-a="coin" ${cn.busy ? 'disabled' : ''}>Flip a coin</button>${poisoned ? `<button type="button" class="tb-dirbtn tb-alt" data-a="coin" data-k="poison" ${cn.busy ? 'disabled' : ''}>Poisoned: flip for this Turn</button>` : ''}</div>
+      <div class="tb-note">${poisoned ? 'You are Poisoned: at the start of each Turn, flip. <b>Heads</b> and you lose 1 Grit, marked for you. ' : ''}For any other coin toss the Director asks for.</div>`;
   }
 
   /* clicks and changes inside the roller, the custom rolls and the Spotlight */
@@ -668,12 +811,12 @@
     else if (a === 'rr-roll') rrRoll();
     else if (a === 'rr-reroll') rrReroll(false);
     else if (a === 'rr-allin') rrReroll(true);
-    else if (a === 'rr-keep') { rr.phase = 'done'; render(); }
+    else if (a === 'rr-keep') { rr.phase = 'done'; settle(); render(); }
     else if (a === 'rr-new') { rrReset(); rr.luck = 0; render(); }
-    else if (a === 'rr-lose') { const s = setsOf(rr.dice, rr.dead).find((x) => x.idx.includes(Number(b.dataset.i))); if (s) { s.idx.forEach((k) => rr.dead.add(k)); rr.phase = 'done'; rr.msg = `You gave up the ${TIERS[lvl(s.size)][0]}.`; render(); } }
+    else if (a === 'rr-lose') { const s = setsOf(rr.dice, rr.dead).find((x) => x.idx.includes(Number(b.dataset.i))); if (s) { s.idx.forEach((k) => rr.dead.add(k)); rr.phase = 'done'; rr.msg = `You gave up the ${TIERS[lvl(s.size)][0]}.`; settle(); render(); } }
     else if (a === 'rr-spot') useSpot();
     else if (a === 'rr-coin') doFlip(b.dataset.k);
-    else if (a === 'coin') doFlip('plain');
+    else if (a === 'coin') doFlip(b.dataset.k || 'plain');
     else if (a === 'spot-d') { if (m && state.playerEdit && me === m.slug) editMine({ spot: clampN(spotOf(m) + d, 0, 3) }); }
     else if (a === 'spot-swap') { if (m && state.playerEdit && me === m.slug && num(m.luck, 0, 9, 1) >= 6 && spotOf(m) < 3) editMine({ luck: num(m.luck, 0, 9, 1) - 6, spot: spotOf(m) + 1 }); }
     else if (a === 'rescue') rescueFriend(b.dataset.s);
@@ -681,7 +824,10 @@
   panel.addEventListener('change', (e) => {
     const t = e.target, a = t && t.dataset && t.dataset.a; if (!a) return;
     if (a === 'rr-free') { rr.free = t.checked; }
+    else if (a === 'rr-fx') { rr.fx[t.dataset.id] = t.checked; render(); }
     else if (a === 'rr-diff') { rr.diff = t.value; render(); }
+    else if (a === 'rr-danger') { rr.danger = t.checked; render(); }
+    else if (a === 'rr-gamble') { rr.gamble = t.checked; render(); }
     else if (a === 'cb-att') { cb.att = t.value; cb.open = true; }
     else if (a === 'cb-sk') { cb.sk = t.value; cb.open = true; }
     else if (a === 'cb-free') { cb.free = t.checked; cb.open = true; }
@@ -841,7 +987,7 @@
   let tabPosted = '';
   function render() {
     if (mode === 'code') return;
-    if (rl.busy || rr.busy) { rl.dirty = true; return; }
+    if (rl.busy || rr.busy || flipping) { rl.dirty = true; return; }
     if (tabSel !== tabPosted) { tabPosted = tabSel; try { if (window.parent !== window) window.parent.postMessage({ type: 'tb-tab', slug: tabSel }, '*'); } catch (e) {} }
     if (!state) { panel.innerHTML = `<div class="tb-head"><span>The table board</span><button class="tb-x" type="button" aria-label="Close the board">\u00d7</button></div><div class="tb-note ${failed ? 'tb-err' : ''}">${failed ? 'The board could not be reached. Trying again.' : 'Reading the board\u2026'}</div>`; return; }
     const mem = partyOf(state).find((x) => x.slug === tabSel);

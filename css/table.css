@@ -243,3 +243,42 @@ textarea.tb-in { resize: vertical; min-height: 72px; }
 @media (prefers-reduced-motion: reduce) { .tb-die.tumble, .tb-coin.spin { animation: none; } }
 .tb-star { width: 26px; height: 26px; display: inline-grid; place-items: center; font-size: 15px; border: 1px solid #7a5b34; border-radius: 3px; background: rgba(0,0,0,.35); color: #5a4a30; }
 .tb-star.on { background: #c9a34a; border-color: #f0d487; color: #2a1a08; }
+.tb-dicebtn:disabled { opacity: .35; cursor: not-allowed; }
+.tb-hint { color: #f0d487; border: 1px dashed rgba(230,196,106,.5); border-radius: 3px; padding: 5px 8px; margin: 4px 0 6px; }
+
+.tb-coinwrap { width: 44px; height: 44px; perspective: 320px; flex: none; }
+.tb-coinwrap.toss { animation: tbToss 1.5s ease-out; }
+.tb-coin3d { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+.tb-coin3d.tails { transform: rotateY(180deg); }
+.tb-coin3d .cf { position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center; font-size: 19px; font-weight: bold; backface-visibility: hidden; -webkit-backface-visibility: hidden; border: 2px solid; }
+.tb-coin3d .cf.h { background: radial-gradient(circle at 35% 30%, #f6df9a, #c9a34a 70%, #8a6a22); border-color: #8a6a22; color: #3a2412; }
+.tb-coin3d .cf.t { background: radial-gradient(circle at 35% 30%, #e6e6e6, #aaa 70%, #6e6e6e); border-color: #6e6e6e; color: #222; transform: rotateY(180deg); }
+@keyframes tbToss { 0% { transform: translateY(0) scale(1); } 40% { transform: translateY(-30px) scale(1.3); } 100% { transform: translateY(0) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .tb-coinwrap.toss { animation: none; } }
+
+/* the coin: the adventurer's head is heads, the compass is tails */
+.tb-coinwrap { width: 58px; height: 58px; }
+.tb-coin3d .cf { border: 0; background-color: transparent; background-repeat: no-repeat; background-position: center; background-size: contain; font-size: 0; box-shadow: none; }
+.tb-coinwrap { filter: drop-shadow(0 2px 2px rgba(0,0,0,.55)); }
+.tb-coin3d .cf.h { background: url(../assets/coin/heads.png) center / contain no-repeat; border-color: transparent; }
+.tb-coin3d .cf.t { background: url(../assets/coin/tails.png) center / contain no-repeat; border-color: transparent; }
+.tb-coin3d .cf i { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+.tb-fxlab { margin-top: 8px; }
+.tb-fx label { display: flex; gap: 6px; align-items: flex-start; }
+.tb-fx input { margin-top: 2px; flex: none; }
+.tb-whyl { list-style: none; margin: 0 0 4px; padding: 0; }
+.tb-whyl li { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; border-bottom: 1px dotted rgba(201,163,74,.25); font-size: 13px; }
+.tb-whyl b { color: #f0d487; flex: none; }
+
+/* a Poisoned coin that lands badly is coated in green ooze, which drips and then fades away */
+.tb-coinwrap { position: relative; }
+.tb-coinwrap.poisoned::after { content: ''; position: absolute; inset: -1px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 38% 32%, rgba(190,255,110,.92), rgba(80,190,45,.9) 52%, rgba(20,100,30,.94) 100%);
+  box-shadow: 0 0 10px rgba(110,230,60,.7); opacity: 0; animation: tbOoze 3.6s ease-in forwards; animation-delay: var(--d, 0s); }
+.tb-coinwrap.poisoned::before { content: ''; position: absolute; left: 6px; right: 6px; bottom: -4px; height: 22px; pointer-events: none; z-index: 1; opacity: 0;
+  background: radial-gradient(ellipse 4px 9px at 22% 20%, #6fcf3a 60%, transparent 70%), radial-gradient(ellipse 3px 7px at 55% 30%, #5ab82e 60%, transparent 70%), radial-gradient(ellipse 4px 11px at 82% 15%, #78d940 60%, transparent 70%);
+  animation: tbDrip 3.6s ease-in forwards; animation-delay: var(--d, 0s); }
+@keyframes tbOoze { 0% { opacity: 0; transform: scale(.55); } 14% { opacity: .95; transform: scale(1.03); } 60% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(1); } }
+@keyframes tbDrip { 0% { opacity: 0; transform: translateY(-14px); } 20% { opacity: 1; transform: translateY(0); } 70% { opacity: .8; transform: translateY(12px); } 100% { opacity: 0; transform: translateY(18px); } }
+@media (prefers-reduced-motion: reduce) { .tb-coinwrap.poisoned::before { display: none; } .tb-coinwrap.poisoned::after { animation-name: tbOozeCalm; } @keyframes tbOozeCalm { 0%, 60% { opacity: .85; } 100% { opacity: 0; } } }
