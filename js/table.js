@@ -59,6 +59,9 @@
   HELP.speed = ['How does a ride chase work?', `<p>A ride chase, played with Need and Speed. <b>Need</b> is how far you have to go; <b>Speed</b> is how fast you are going. Each <b>Action Turn</b> you roll to push the ride: a Basic holds your Speed, a Critical adds 1, an Extreme adds 2, an Impossible adds 3, and a failure takes 1 away. At the end of the turn your Need fills by your Speed. Then comes a <b>Reaction Turn</b>, when the road or the pursuit hits back, and each failure costs 1 Speed. Fill Need before any countdown ends. At Speed 5 the driver\u2019s Action Rolls become Gambles, and at Speed 6 (Top Speed) the driver takes -1. Red-edged Need boxes are Hot Boxes: something happens when you reach them.</p>`];
   HELP.roulette = ['What is the Death Roulette?', `<p>If you have no Grit left and fail a Dangerous Roll, you play the <b>Death Roulette</b>: roll one die. If the result is <b>higher than your Lethal Bullets</b>, you survive, somehow, and you add one more Lethal Bullet. If it is not higher, you are Left for Dead, unless a friend spends a <b>Spotlight</b> to save you at the last second (you then add a Lethal Bullet instead).</p>
       <p>Everyone starts with <b>1 Lethal Bullet</b>, so every close shave makes the next one riskier. The cylinder below is a six-shooter seen from behind: a round sits in one chamber for each Lethal Bullet, filling from chamber 1. When you roll, the cylinder spins and the chamber that stops at the top is the number you rolled. A loaded chamber is a fail; an empty one is a success, and another chamber is loaded. Lethal Bullets never come out during the story; the cylinder goes back to 1 only when a new campaign starts. When the pressure is on, the Director can also add a Lethal Bullet for everyone at once.</p>`];
+  HELP.dice = ['How do the dice work?', `<p>Tap the little die next to a skill. The pool is your <b>Attribute + the Skill</b> (2 to 9 dice). Help from a friend adds a die; a Hindrance takes one off. <b>Spend Luck</b> for +1 die each (up to a pool of 9). Two or more matching dice are a success: two is Basic, three Critical, four Extreme, five Impossible, six Jackpot. Three of one level make one of the next level up.</p>
+      <p>After the roll you may <b>Re-roll</b> every die that is not part of a success. If it is no better, you lose one success of your choice. A <b>Free Re-roll</b> (from a Feat) costs nothing. After a better Re-roll you can go <b>All In</b>: roll the loose dice once more, and lose every success if it is no better.</p>
+      <p>Instead of rolling you can spend a <b>Spotlight</b> for an automatic Extreme Success. Then flip a coin: <b>tails</b> and the Spotlight comes back to you. In an Opposed Roll you can spend only 1 Luck and cannot use a Spotlight.</p>`];
   HELP.rail = ['What do the circles and corners mean?', `<p>Each circle is a member of the party. Tap one to open their page; tap the first circle to come back to the table.</p><ul><li><b>Top left, gold:</b> Grit marked.</li><li><b>Top right, blue:</b> Luck left.</li><li><b>Bottom left, red:</b> how many Conditions they have.</li><li><b>Bottom right:</b> <b>D</b> is the driver in a ride chase, and \u2709 is a new message from the Director for you.</li></ul><p>A gold ring marks the character you are playing.</p>`];
   HELP.ride = ['How can each of us help on a ride chase?', `<p><b>The driver</b> rolls <b>Nerves + Drive</b> to steer, swerve and floor it. Spend Luck for +1 die on the roll that matters.</p>
       <p><b>Everyone else is not just luggage.</b> Say what you do, then let the roll follow:</p>
@@ -90,7 +93,7 @@
   try { if (!localStorage.getItem('tbHelpSeen')) openHelp.add('heat'); } catch (e) {}
   /* where each rule is in the books (js/rules.js): shown under every explanation that comes from a rulebook */
   const RR = (k) => (window.ruleRef ? window.ruleRef(k) : '');
-  const HELP_RULES = { heat: ['heat', 'heatpoints', 'pnr', 'camp'], grit: ['grit', 'recover', 'conditions', 'uncommon', 'luck'], speed: ['chase', 'gamble'], roulette: ['roulette', 'spotlight'], ride: ['chase', 'help', 'skills'], pool: ['threeone', 'extended', 'help'], battle: ['combat', 'dangerous', 'damage', 'help'] };
+  const HELP_RULES = { heat: ['heat', 'heatpoints', 'pnr', 'camp'], grit: ['grit', 'recover', 'conditions', 'uncommon', 'luck'], speed: ['chase', 'gamble'], roulette: ['roulette', 'spotlight'], dice: ['dice', 'threeone', 'reroll', 'luck', 'spotlight', 'skills'], ride: ['chase', 'help', 'skills'], pool: ['threeone', 'extended', 'help'], battle: ['combat', 'dangerous', 'damage', 'help'] };
   function help(key, html) {
     const h = HELP[key];
     return `<details class="tb-help" data-k="${key}" ${openHelp.has(key) ? 'open' : ''}><summary>${h[0]}</summary><div class="tb-helpbody">${html || h[1]}${RR(HELP_RULES[key] || [])}</div></details>`;
@@ -362,6 +365,330 @@
   }
   const rollD6 = () => { const a = new Uint32Array(1); let v; do { crypto.getRandomValues(a); v = a[0]; } while (v >= 4294967292); return (v % 6) + 1; };
 
+  /* ===== the stats, the dice, the Spotlight and the coin (Outgunned Adventure: Attribute + Skill dice, matching faces) ===== */
+  let stats = {};      // data/stats.json: each character's Attributes, Skills and Feats, read from their sheets
+  const ATTRS = [['brawn', 'Brawn', ['endure', 'fight', 'force', 'stunt']], ['nerves', 'Nerves', ['cool', 'drive', 'shoot', 'survival']], ['smooth', 'Smooth', ['flirt', 'leadership', 'speech', 'style']], ['focus', 'Focus', ['detect', 'fix', 'heal', 'know']], ['crime', 'Crime', ['awareness', 'dexterity', 'stealth', 'streetwise']]];
+  const cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const ATTR_NAME = {}; ATTRS.forEach((a) => { ATTR_NAME[a[0]] = a[1]; });
+  const COND_HIT = { 'Hurt': 'brawn', 'Nervous': 'nerves', 'Like a Fool': 'smooth', 'Distracted': 'focus', 'Scared': 'crime' };
+  const FACE = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
+  const TIERS = [null, ['Basic Success', 'basic'], ['Critical Success', 'crit'], ['Extreme Success', 'extreme'], ['Impossible Success', 'impossible'], ['Jackpot!', 'jackpot']];
+  const NUMW = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+  const DIFFS = [['', 'Not set'], ['b', 'Basic'], ['c', 'Critical'], ['e', 'Extreme'], ['i', 'Impossible'], ['bb', 'Double Basic'], ['cc', 'Double Critical'], ['ee', 'Double Extreme']];
+  const lvl = (size) => Math.min(size, 6) - 1;      // two alike = Basic (1) ... five = Impossible (4), six or more = Jackpot (5)
+  const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  function setsOf(dice, dead) {
+    const by = {};
+    dice.forEach((v, i) => { if (dead && dead.has(i)) return; (by[v] = by[v] || []).push(i); });
+    return Object.entries(by).filter(([, a]) => a.length >= 2).map(([f, a]) => ({ face: +f, size: a.length, idx: a })).sort((a, b) => b.size - a.size || b.face - a.face);
+  }
+  const sigOf = (sets) => sets.map((s) => s.size).sort((a, b) => a - b).join(',');
+  function evaluate(sets, key) {      // three of a lower success make one of the next level up
+    const L = { b: 1, c: 2, e: 3, i: 4 }[key[0]], need = key.length;
+    const c = [0, 0, 0, 0, 0, 0]; sets.forEach((s) => { c[lvl(s.size)]++; });
+    let combined = false;
+    for (let l = 1; l < L; l++) { const k = Math.floor(c[l] / 3); if (k) { c[l + 1] += k; combined = true; } }
+    let units = 0; for (let l = L; l <= 5; l++) units += c[l] * Math.pow(3, l - L);
+    return { ok: units >= need, units, need, combined, L };
+  }
+  const DIE_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8.5" cy="8.5" r="1.7" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.7" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.7" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.7" fill="currentColor"/></svg>';
+  const diamonds = (v) => '\u25c6'.repeat(v) + '\u25c7'.repeat(Math.max(0, 3 - v));
+  const meChar = () => partyOf(state || {}).find((x) => x.slug === me);
+
+  /* Spotlight: kept on the board's server (the Director sees it). Until the server script is updated it is kept on this device only. */
+  let serverSpot = false;
+  const localSpot = () => { try { return JSON.parse(localStorage.getItem('tbSpot') || '{}') || {}; } catch (e) { return {}; } };
+  const spotOf = (m) => {
+    if (m && m.spot != null && Number.isFinite(Number(m.spot))) return num(m.spot, 0, 3, 1);
+    const L = localSpot(); return m && L[m.slug] != null ? num(L[m.slug], 0, 3, 1) : 1;
+  };
+  const keepLocalSpot = (slug, v) => { try { const L = localSpot(); L[slug] = v; localStorage.setItem('tbSpot', JSON.stringify(L)); } catch (e) {} };
+
+  /* the roll in hand, and the last plain coin toss */
+  const rr = { open: false, slug: '', att: '', sk: '', raw: 4, label: '', other: 0, luck: 0, free: false, diff: '', phase: 'idle', dice: [], dead: new Set(), canAllIn: false, msg: '', busy: false, spent: 0, coin: null, rescue: null };
+  let cn = { busy: false, side: '' }, flipping = false;
+  let cb = { name: '', att: 'brawn', sk: 'stunt', m: 0, free: false, raw: false, n: 4 };      // the custom roll being built
+  const rrReset = () => { rr.phase = 'idle'; rr.dice = []; rr.dead = new Set(); rr.canAllIn = false; rr.msg = ''; rr.spent = 0; rr.coin = null; };
+  const customKey = (slug) => 'tbRolls_' + slug;
+  const getCustom = (slug) => { try { const a = JSON.parse(localStorage.getItem(customKey(slug)) || '[]'); return Array.isArray(a) ? a.filter((x) => x && typeof x.name === 'string').slice(0, 12) : []; } catch (e) { return []; } };
+  const putCustom = (slug, list) => { try { localStorage.setItem(customKey(slug), JSON.stringify(list.slice(0, 12))); } catch (e) {} };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const calm = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const flip = () => { const a = new Uint8Array(1); crypto.getRandomValues(a); return a[0] & 1 ? 'heads' : 'tails'; };
+
+  /* Conditions that cost a die: the one tied to the Attribute (Hurt on Brawn, and so on) and Broken on everything */
+  function condPenalty(m, att) {
+    const held = Array.isArray(m.cond) ? m.cond : [], why = []; let n = 0;
+    if (held.includes('Broken')) { n++; why.push('Broken: \u22121 die on every roll'); }
+    Object.keys(COND_HIT).forEach((c) => { if (att && COND_HIT[c] === att && held.includes(c)) { n++; why.push(c + ': \u22121 die on ' + ATTR_NAME[att] + ' rolls'); } });
+    const notes = [];
+    if (held.includes('Frozen')) notes.push('Frozen: \u22121 on steady-hand and precision rolls (use the Help / Hindrance stepper).');
+    if (held.includes('Stunned')) notes.push('Stunned: you cannot spend Luck for +1 or for Feats.');
+    if (held.includes('Weak')) notes.push('Weak: no Free Re-rolls.');
+    return { n, why, notes, noLuck: held.includes('Stunned'), weak: held.includes('Weak') };
+  }
+  function rollInfo(m) {
+    const st = stats[m.slug] || { a: {}, s: {} };
+    const A = rr.att ? (st.a[rr.att] || 0) : 0, S = rr.sk ? (st.s[rr.sk] || 0) : 0;
+    const base = rr.att ? A + S : rr.raw, pen = condPenalty(m, rr.att);
+    const pre = base + rr.other - pen.n, held = num(m.luck, 0, 9, 1);
+    const luckMax = pen.noLuck ? 0 : Math.max(0, Math.min(held, 9 - clampN(pre, 0, 9)));
+    const luck = Math.min(rr.luck, luckMax);
+    return { A, S, base, pen, pre, held, luckMax, luck, n: clampN(pre + luck, 2, 9), spotLeft: spotOf(m) };
+  }
+  const rollTitle = () => rr.label || (rr.att ? `${ATTR_NAME[rr.att]}${rr.sk ? ' + ' + cap1(rr.sk) : ''}` : 'A plain pool');
+
+  function openRoll(o) {
+    const m = meChar(); if (!m) return;
+    Object.assign(rr, { open: true, slug: m.slug, att: o.att || '', sk: o.sk || '', raw: o.raw || 4, label: o.label || '', other: o.m || 0, luck: 0, free: !!o.free, diff: rr.diff || '' });
+    rrReset(); render();
+    const el = panel.querySelector('#tbRoller'); if (el && el.scrollIntoView) { try { el.scrollIntoView({ block: 'start', behavior: calm() ? 'auto' : 'smooth' }); } catch (e) { el.scrollIntoView(); } }
+  }
+
+  async function tumble(indices) {
+    render(); rr.busy = true;
+    const els = indices.map((i) => panel.querySelector(`.tb-die[data-i="${i}"]`)).filter(Boolean);
+    els.forEach((d) => d.classList.add('tumble'));
+    const rounds = calm() ? 0 : 9;
+    for (let r = 0; r < rounds; r++) { els.forEach((d) => { const v = rollD6(); d.dataset.v = v; [...d.children].forEach((p, k) => p.classList.toggle('on', FACE[v].includes(k + 1))); }); await sleep(75); }
+    indices.forEach((i) => { rr.dice[i] = rollD6(); });
+    rr.busy = false;
+  }
+  async function rrRoll() {
+    const m = meChar(); if (!m || rr.busy) return;
+    const info = rollInfo(m);
+    let spent = 0;
+    if (info.luck > 0 && state.playerEdit && me === m.slug) { spent = info.luck; editMine({ luck: info.held - spent }); }
+    rrReset(); rr.spent = spent; rr.luck = 0;
+    rr.dice = Array.from({ length: info.n }, () => 1); rr.phase = 'rolled';
+    if (rr.free && info.pen.weak) rr.free = false;
+    await tumble(rr.dice.map((_, i) => i));
+    render();
+  }
+  async function rrReroll(allIn) {
+    if (rr.busy) return;
+    const before = setsOf(rr.dice, rr.dead), keep = new Set(before.flatMap((s) => s.idx));
+    const idx = rr.dice.map((_, i) => i).filter((i) => !keep.has(i)); if (!idx.length) return;
+    await tumble(idx);
+    const after = setsOf(rr.dice, rr.dead), better = sigOf(after) !== sigOf(before);
+    if (allIn) {
+      if (better) { rr.phase = 'done'; rr.msg = 'All in, and it paid off: a better result.'; }
+      else { before.forEach((s) => s.idx.forEach((k) => rr.dead.add(k))); rr.phase = 'done'; rr.msg = 'All in\u2026 and no better. You lose every success.'; }
+    } else if (better) { rr.phase = 'rerolled'; rr.canAllIn = true; rr.msg = 'A better result.'; }
+    else if (rr.free) { rr.phase = 'rerolled'; rr.canAllIn = false; rr.msg = 'No improvement, but a Free Re-roll costs you nothing.'; }
+    else if (after.length >= 2) { rr.phase = 'choose'; rr.msg = ''; }
+    else { after.forEach((s) => s.idx.forEach((k) => rr.dead.add(k))); rr.phase = 'done'; rr.msg = after.length ? 'No improvement, so you lose your only success.' : 'No success, nothing to lose.'; }
+    render();
+  }
+
+  /* a coin: heads is a success, tails a failure. For a Spotlight the book works the other way round: tails brings it back. */
+  async function doFlip(kind) {
+    if (flipping || cn.busy) return;
+    const side = flip(), ms = calm() ? 200 : 1100;
+    if (kind === 'plain') { cn = { busy: true, side: '' }; } else { rr.coin = { kind, spinning: true, side: '' }; }
+    render(); flipping = true;
+    await sleep(ms);
+    flipping = false;
+    if (kind === 'plain') { cn = { busy: false, side }; }
+    else {
+      rr.coin = { kind, spinning: false, side };
+      const m = meChar();
+      if (kind === 'spot' && m && side === 'tails') editMine({ spot: Math.min(3, spotOf(m) + 1) });
+      if (kind === 'rescue' && rr.rescue) { const f = partyOf(state).find((x) => x.slug === rr.rescue.slug); if (f && side === 'tails') editChar(f.slug, { spot: Math.min(3, spotOf(f) + 1) }); }
+    }
+    render();
+  }
+  function useSpot() {
+    const m = meChar(); if (!m || !state.playerEdit || me !== m.slug || rr.busy) return;
+    const s = spotOf(m); if (s < 1) return;
+    editMine({ spot: s - 1 }); rrReset(); rr.phase = 'spot'; render();
+  }
+  function rescueFriend(slug) {
+    const m = meChar(), f = partyOf(state).find((x) => x.slug === slug);
+    if (!m || !f || !state.playerEdit || me !== m.slug || !(f.dr && f.dr.f && !f.dr.s) || spotOf(m) < 1) return;
+    editMine({ spot: spotOf(m) - 1 });
+    editChar(f.slug, { bul: Math.min(6, num(f.bul, 1, 6, 1) + 1), dr: { r: f.dr.r, f: 1, s: 1, q: f.dr.q } });
+    rr.rescue = { slug: f.slug, name: f.name || f.slug }; rr.coin = null; render();
+  }
+
+  const dieHtml = (v, i, cls) => `<span class="tb-die ${cls || ''}" data-v="${v}" data-i="${i}" role="img" aria-label="die showing ${v}">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => `<i class="${FACE[v].includes(k) ? 'on' : ''}"></i>`).join('')}</span>`;
+  const coinHtml = (c) => c && c.spinning ? '<div class="tb-coin spin" aria-label="The coin is in the air">\u2756</div>' : (c && c.side ? `<div class="tb-coin ${c.side}" role="img" aria-label="${c.side}">${c.side === 'heads' ? 'H' : 'T'}</div>` : '');
+
+  function verdictHtml(ss) {
+    if (!rr.diff || rr.phase === 'idle') return '';
+    const ev = evaluate(ss, rr.diff), name = DIFFS.find((d) => d[0] === rr.diff)[1];
+    if (ev.ok) {
+      let extra = '';
+      const best = ss.length ? lvl(ss[0].size) : 0;
+      if (rr.diff.length === 1 && best > ev.L) extra += ' You beat the difficulty: the Director can grant a better outcome, or an important advantage.';
+      if (ev.units > ev.need) extra += ' Spare successes can buy extra actions (Basic = Quick, Critical = Full, Extreme = Cool) or be passed to a friend failing the same task.';
+      if (ev.combined) extra += ' (Three lower successes were combined into one.)';
+      return `<p class="tb-verdict"><b class="pass">PASSED</b> a ${esc(name)} roll.${esc(extra)}</p>`;
+    }
+    return `<p class="tb-verdict"><b class="fail">FAILED</b> a ${esc(name)} roll.${ss.length ? ' You scored a lower success, so you can try to mitigate the consequences.' : ''}</p>`;
+  }
+  function resultHtml() {
+    const ss = setsOf(rr.dice, rr.dead);
+    let h = '';
+    if (!ss.length) h += '<p class="tb-tier none">No success</p><p class="tb-note">No two dice match. \u201cA straight is just a beautiful failure.\u201d</p>';
+    else {
+      const top = ss[0], t = TIERS[lvl(top.size)];
+      h += `<p class="tb-tier ${t[1]}">${esc(t[0])}</p><p class="tb-note">${cap1(NUMW[top.size])} ${top.face}s${top.size >= 6 ? '. You become the Director for a turn: describe how your sensational action takes care of the situation.' : '.'}</p>`;
+      ss.slice(1).forEach((s) => { h += `<p class="tb-note">Also a ${TIERS[lvl(s.size)][0]}: ${NUMW[s.size]} ${s.face}s.</p>`; });
+      const c = [0, 0, 0, 0, 0, 0]; ss.forEach((s) => { c[lvl(s.size)]++; });
+      for (let l = 1; l <= 3; l++) if (c[l] >= 3) h += `<p class="tb-note">Three ${TIERS[l][0].replace(/Success$/, 'Successes')} are worth one ${TIERS[l + 1][0]}.</p>`;
+    }
+    if (rr.msg) h += `<p class="tb-note">${esc(rr.msg)}</p>`;
+    return h + verdictHtml(ss);
+  }
+  function rollerBlock(m, mine) {
+    if (!rr.open || rr.slug !== m.slug || me !== m.slug) return '';
+    const info = rollInfo(m), ss = setsOf(rr.dice, rr.dead), loose = rr.dice.length - ss.reduce((n, s) => n + s.size, 0);
+    const idle = rr.phase === 'idle', pen = info.pen;
+    const parts = rr.att ? `${ATTR_NAME[rr.att]} ${info.A}${rr.sk ? ` + ${cap1(rr.sk)} ${info.S}` : ''}` : `${info.base} dice`;
+    const mods = [];
+    if (rr.other) mods.push(`${rr.other > 0 ? '+' : '\u2212'}${Math.abs(rr.other)} Help / Hindrance`);
+    if (pen.n) mods.push(`\u2212${pen.n} Conditions`);
+    if (info.luck) mods.push(`+${info.luck} Luck`);
+    const step = (a, v, lab, dis) => `<span class="tb-stepper"><button type="button" class="tb-step" data-a="${a}" data-d="-1" aria-label="${lab} down" ${dis === 'lo' ? 'disabled' : ''}>\u2212</button><b>${v}</b><button type="button" class="tb-step" data-a="${a}" data-d="1" aria-label="${lab} up" ${dis === 'hi' ? 'disabled' : ''}>+</button></span>`;
+    let tray = '';
+    if (rr.dice.length) {
+      tray = '<div class="tb-tray" aria-live="polite">' + rr.dice.map((v, i) => {
+        let cls = ''; const g = ss.findIndex((s) => s.idx.includes(i));
+        if (rr.dead.has(i)) cls = 'dead'; else if (g >= 0) cls = 'g' + Math.min(g, 3); else if (ss.length) cls = 'loose';
+        return dieHtml(v, i, cls);
+      }).join('') + '</div>';
+    }
+    let body = '', acts = '';
+    if (idle) {
+      body = `<div class="tb-pool">${esc(parts)}${mods.length ? ' ' + esc(mods.join(', ')) : ''} = <b>${info.n}</b> dice</div>
+        ${pen.why.length ? `<div class="tb-note tb-warn">${pen.why.map(esc).join('. ')}.</div>` : ''}${pen.notes.length ? `<div class="tb-note">${pen.notes.map(esc).join(' ')}</div>` : ''}
+        <div class="tb-rrrow"><span>Help (+1) or Hindrance (\u22121)</span>${step('rr-other', (rr.other > 0 ? '+' : '') + rr.other, 'Help or Hindrance', rr.other <= -3 ? 'lo' : rr.other >= 3 ? 'hi' : '')}</div>
+        <div class="tb-rrrow"><span>Spend Luck for +1 die each (you have ${info.held})</span>${mine ? step('rr-luck', info.luck, 'Luck spent', info.luck <= 0 ? 'lo' : info.luck >= info.luckMax ? 'hi' : '') : '<em class="tb-quiet">needs your own tab with edits on</em>'}</div>
+        <div class="tb-rrrow"><label><input type="checkbox" data-a="rr-free" ${rr.free && !pen.weak ? 'checked' : ''} ${pen.weak ? 'disabled' : ''}> I have a Free Re-roll (a Feat applies)</label></div>
+        <div class="tb-rrrow"><label>Difficulty <select data-a="rr-diff">${DIFFS.map((d) => `<option value="${d[0]}" ${rr.diff === d[0] ? 'selected' : ''}>${d[1]}</option>`).join('')}</select></label></div>`;
+      acts = `<button type="button" class="tb-dirbtn" data-a="rr-roll">Roll ${info.n} dice</button>${mine && info.spotLeft > 0 ? `<button type="button" class="tb-dirbtn tb-alt" data-a="rr-spot">Use a Spotlight instead</button>` : ''}`;
+      body += `<div class="tb-note">In an Opposed Roll you can spend only 1 Luck and cannot use a Spotlight.</div>`;
+    } else if (rr.phase === 'spot') {
+      body = `<p class="tb-tier extreme">Extreme Success</p><p class="tb-note">You spent a Spotlight: an Extreme Success, automatically. No dice are rolled. Describe what you do.</p>
+        ${rr.coin && !rr.coin.spinning ? (`<div class="tb-coinrow">${coinHtml(rr.coin)}<span>${rr.coin.side === 'tails' ? '<b>Tails.</b> The Spotlight comes back to you.' : '<b>Heads.</b> The Spotlight is spent.'}</span></div>`) : (rr.coin ? `<div class="tb-coinrow">${coinHtml(rr.coin)}<span>Flipping\u2026</span></div>` : '<p class="tb-note">Now flip a coin. Tails and you get the Spotlight back; heads and it is gone.</p>')}`;
+      acts = rr.coin ? '' : '<button type="button" class="tb-dirbtn" data-a="rr-coin" data-k="spot">Flip the coin</button>';
+    } else {
+      body = `<div class="tb-pool">${esc(rollTitle())}: ${rr.dice.length} dice${rr.spent ? ` (${rr.spent} Luck spent)` : ''}</div>${tray}${rr.phase === 'choose' ? `<p class="tb-note">That was no improvement, so you lose one of your successes. Which one do you give up?</p><div class="tb-rrrow wrap">${ss.map((s) => `<button type="button" class="tb-dirbtn tb-alt" data-a="rr-lose" data-i="${s.idx[0]}">Give up the ${esc(TIERS[lvl(s.size)][0])} (${NUMW[s.size]} ${s.face}s)</button>`).join('')}</div>` : resultHtml()}`;
+      if (rr.phase === 'rolled') {
+        const canRe = ss.length > 0 || rr.free, dw = loose === 1 ? 'die' : 'dice';
+        acts = `<button type="button" class="tb-dirbtn" data-a="rr-reroll" ${!canRe || loose < 1 || rr.busy ? 'disabled' : ''}>${rr.free ? `Free Re-roll (${loose} ${dw})` : `Re-roll the ${loose} loose ${dw}`}</button><button type="button" data-a="rr-keep">Keep this result</button>`;
+        body += `<div class="tb-note">${!canRe ? 'You need at least one success to Re-roll (a Free Re-roll works even with none).' : rr.free ? 'A <b>Free Re-roll</b> never costs you a success.' : 'A Re-roll rolls again every die that is <b>not</b> part of a success. If the result is not better, you lose one success of your choice.'}</div>`;
+      } else if (rr.phase === 'rerolled') {
+        acts = `${rr.canAllIn && loose > 0 ? `<button type="button" class="tb-dirbtn tb-alt" data-a="rr-allin" ${rr.busy ? 'disabled' : ''}>Go ALL IN (${loose} ${loose === 1 ? 'die' : 'dice'})</button>` : ''}<button type="button" data-a="rr-keep">Keep this result</button>`;
+        if (rr.canAllIn) body += '<div class="tb-note"><b>All In</b> rolls every die not in a success once more. Better result: great. Otherwise you lose <b>all</b> your successes.</div>';
+      }
+    }
+    return `<div class="tb-sec tb-roller" id="tbRoller"><div class="tb-lab"><span>\u2684 The dice: ${esc(rollTitle())}</span><button type="button" class="tb-link" data-a="rr-close">close</button></div>${body}
+      <div class="tb-rrrow wrap tb-acts">${acts}${!idle && rr.phase !== 'spot' ? '<button type="button" data-a="rr-new">New roll</button>' : ''}</div>${RR(['dice', 'threeone', 'reroll', 'luck', 'spotlight'])}</div>`;
+  }
+
+  function statsBlock(m, mine) {
+    const st = stats[m.slug]; if (!st) return '';
+    let h = `<div class="tb-sec"><div class="tb-lab"><span>Attributes and skills</span><span>${mine ? 'tap a die to roll' : 'dice = Attribute + Skill'}</span></div>`;
+    ATTRS.forEach(([ak, al, sks]) => {
+      const av = st.a[ak] || 0, pen = condPenalty(m, ak).n;
+      h += `<div class="tb-attr"><div class="tb-ah"><b>${al}</b><span class="tb-dots">${diamonds(av)}</span>${pen ? `<em class="tb-pen">\u2212${pen} die${pen > 1 ? 's' : ''} from Conditions</em>` : ''}</div>`;
+      sks.forEach((k) => {
+        const sv = st.s[k] || 0, pool = clampN(av + sv - pen, 2, 9);
+        h += `<div class="tb-sk"><span class="tb-skn">${cap1(k)}</span><span class="tb-dots">${diamonds(sv)}</span><b class="tb-skv" title="${al} ${av} + ${cap1(k)} ${sv}">${pool}</b>${mine ? `<button type="button" class="tb-dicebtn" data-a="rollsk" data-at="${ak}" data-k="${k}" aria-label="Roll ${al} + ${cap1(k)}: ${pool} dice" title="Roll ${al} + ${cap1(k)}">${DIE_ICON}</button>` : ''}</div>`;
+      });
+      h += '</div>';
+    });
+    return h + `${help('dice')}</div>`;
+  }
+  function featsBlock(m) {
+    const st = stats[m.slug]; if (!st || !(st.f || []).length) return '';
+    return `<div class="tb-sec"><div class="tb-lab"><span>Feats</span></div><ul class="tb-feats">${st.f.map((f) => `<li><b>${esc(f.n)}</b><br>${esc(f.t)}</li>`).join('')}</ul><div class="tb-note">A Feat that gives a Free Re-roll? Tick \u201cI have a Free Re-roll\u201d before you roll.</div></div>`;
+  }
+  function customBlock(m, mine) {
+    if (!mine || !stats[m.slug]) return '';
+    const list = getCustom(m.slug), st = stats[m.slug];
+    const rows = list.map((r) => {
+      const n = r.att ? clampN((st.a[r.att] || 0) + (st.s[r.sk] || 0) + (r.m || 0), 2, 9) : clampN(r.n || 4, 2, 9);
+      const nm = r.att ? `${ATTR_NAME[r.att]} + ${cap1(r.sk)}${r.m ? ` ${r.m > 0 ? '+' : '\u2212'}${Math.abs(r.m)}` : ''}${r.free ? ', Free Re-roll' : ''}` : `${n} dice`;
+      return `<div class="tb-cust"><button type="button" class="tb-dicebtn" data-a="rollcust" data-id="${esc(r.id)}" aria-label="Roll ${esc(r.name)}">${DIE_ICON}</button><span><b>${esc(r.name)}</b><br><em>${esc(nm)} = ${n}</em></span><button type="button" class="tb-link" data-a="cust-del" data-id="${esc(r.id)}" aria-label="Delete ${esc(r.name)}">delete</button></div>`;
+    }).join('');
+    const opt = (arr, cur) => arr.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`).join('');
+    const skills = [].concat(...ATTRS.map((a) => a[2])).map((k) => [k, cap1(k)]);
+    return `<div class="tb-sec"><div class="tb-lab"><span>My own rolls</span><span>${list.length} of 12</span></div>${rows || '<div class="tb-note">Make a roll you use a lot, such as Smooth + Speech with a Free Re-roll, and it will sit here on one button.</div>'}
+      <details class="tb-help" ${cb.open ? 'open' : ''} data-k="cb"><summary>Make a new roll</summary><div class="tb-helpbody">
+      <input class="tb-in" id="cbName" maxlength="30" placeholder="Name it (for example: Talk my way in)" value="${esc(cb.name)}">
+      <div class="tb-rrrow"><label><input type="checkbox" data-a="cb-raw" ${cb.raw ? 'checked' : ''}> Just a number of dice</label></div>
+      ${cb.raw ? `<div class="tb-rrrow"><span>Dice</span><span class="tb-stepper"><button type="button" class="tb-step" data-a="cb-n" data-d="-1" aria-label="Fewer dice">\u2212</button><b>${cb.n}</b><button type="button" class="tb-step" data-a="cb-n" data-d="1" aria-label="More dice">+</button></span></div>`
+        : `<div class="tb-rrrow wrap"><label>Attribute <select data-a="cb-att">${opt(ATTRS.map((a) => [a[0], a[1]]), cb.att)}</select></label><label>Skill <select data-a="cb-sk">${opt(skills, cb.sk)}</select></label></div>
+      <div class="tb-rrrow"><span>Standing Help (+1) or Hindrance (\u22121)</span><span class="tb-stepper"><button type="button" class="tb-step" data-a="cb-m" data-d="-1" aria-label="Down">\u2212</button><b>${cb.m > 0 ? '+' : ''}${cb.m}</b><button type="button" class="tb-step" data-a="cb-m" data-d="1" aria-label="Up">+</button></span></div>`}
+      <div class="tb-rrrow"><label><input type="checkbox" data-a="cb-free" ${cb.free ? 'checked' : ''}> Has a Free Re-roll</label></div>
+      <div class="tb-rrrow"><button type="button" class="tb-dirbtn" data-a="cust-save" ${list.length >= 12 ? 'disabled' : ''}>Save this roll</button></div>
+      <div class="tb-note">Saved on this device only. Any Attribute can go with any Skill.</div></div></details></div>`;
+  }
+  function spotBlock(m, mine) {
+    const s = spotOf(m), isMe = me === m.slug;
+    let pips = ''; for (let i = 1; i <= 3; i++) pips += `<span class="tb-star ${i <= s ? 'on' : ''}" aria-hidden="true">\u2605</span>`;
+    const friends = !mine ? [] : partyOf(state).filter((f) => f.slug !== m.slug && f.dr && f.dr.f && !f.dr.s);
+    const res = rr.rescue && isMe ? rr.rescue : null;
+    return `<div class="tb-lab" style="margin-top:8px"><span>Spotlight</span><span>${mine ? `<button type="button" class="tb-step" data-a="spot-d" data-d="-1" aria-label="Spotlight down">\u2212</button> <b>${s}</b> <button type="button" class="tb-step" data-a="spot-d" data-d="1" aria-label="Spotlight up">+</button>` : s + ' of 3'}</span></div>
+      <div class="tb-pips">${pips}</div>
+      <div class="tb-note">Up to 3. Spend one for an automatic Extreme Success, to save a friend at the Death Roulette, to avoid or remove any Condition (even Broken), to save a ride, or to do something epic. Then flip a coin: tails and it comes back.${RR('spotlight')}</div>
+      ${mine && num(m.luck, 0, 9, 1) >= 6 && s < 3 ? '<div class="tb-rrrow"><button type="button" class="tb-dirbtn tb-alt" data-a="spot-swap">Swap 6 Luck for a Spotlight</button></div>' : ''}
+      ${friends.map((f) => `<div class="tb-rrrow"><button type="button" class="tb-dirbtn tb-alt" data-a="rescue" data-s="${esc(f.slug)}" ${s < 1 ? 'disabled' : ''}>Spend a Spotlight to save ${esc(f.name || f.slug)}</button></div>`).join('')}
+      ${res ? `<div class="tb-note">You saved ${esc(res.name)}. They add a Lethal Bullet but they live. Flip the coin: <b>tails</b> and ${esc(res.name)} gains a Spotlight.</div>${rr.coin && rr.coin.kind === 'rescue' ? `<div class="tb-coinrow">${coinHtml(rr.coin)}<span>${rr.coin.spinning ? 'Flipping\u2026' : rr.coin.side === 'tails' ? `<b>Tails.</b> ${esc(res.name)} gains a Spotlight.` : '<b>Heads.</b> Nothing more.'}</span></div>` : '<div class="tb-rrrow"><button type="button" class="tb-dirbtn" data-a="rr-coin" data-k="rescue">Flip the coin</button></div>'}` : ''}
+      ${isMe && !serverSpot ? '<div class="tb-note">The Spotlight count is kept on this device until the board\u2019s server is updated.</div>' : ''}`;
+  }
+  function coinBlock(isMe) {
+    if (!isMe) return '';
+    return `<div class="tb-lab" style="margin-top:8px"><span>Flip a coin</span><span>heads: success, tails: failure</span></div>
+      <div class="tb-coinrow">${cn.busy ? '<div class="tb-coin spin" aria-label="The coin is in the air">\u2756</div><span>Flipping\u2026</span>' : (cn.side ? `${coinHtml({ side: cn.side })}<span>${cn.side === 'heads' ? '<b>Heads.</b> Success.' : '<b>Tails.</b> Failure.'}</span>` : '')}<button type="button" class="tb-dirbtn" data-a="coin" ${cn.busy ? 'disabled' : ''}>Flip a coin</button></div>
+      <div class="tb-note">For any coin toss the Director asks for, such as Poisoned (heads loses 1 Grit).</div>`;
+  }
+
+  /* clicks and changes inside the roller, the custom rolls and the Spotlight */
+  panel.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    const a = b.dataset.a, d = Number(b.dataset.d), m = meChar();
+    if (a === 'rollsk') openRoll({ att: b.dataset.at, sk: b.dataset.k });
+    else if (a === 'rollcust') { const r = getCustom(me).find((x) => x.id === b.dataset.id); if (r) openRoll({ att: r.att, sk: r.sk, raw: r.n, m: r.m, free: r.free, label: r.name }); }
+    else if (a === 'cust-del') { putCustom(me, getCustom(me).filter((x) => x.id !== b.dataset.id)); render(); }
+    else if (a === 'cust-save') {
+      const list = getCustom(me); if (list.length >= 12) return;
+      const nm = (cb.name || '').trim() || (cb.raw ? `${cb.n} dice` : `${ATTR_NAME[cb.att]} + ${cap1(cb.sk)}`);
+      list.push({ id: Math.random().toString(36).slice(2, 9), name: nm.slice(0, 30), att: cb.raw ? '' : cb.att, sk: cb.raw ? '' : cb.sk, m: cb.raw ? 0 : cb.m, free: !!cb.free, n: cb.n });
+      putCustom(me, list); cb = { name: '', att: cb.att, sk: cb.sk, m: 0, free: false, raw: cb.raw, n: cb.n, open: false }; render();
+    }
+    else if (a === 'cb-n') { cb.n = clampN(cb.n + d, 2, 9); render(); }
+    else if (a === 'cb-m') { cb.m = clampN(cb.m + d, -3, 3); cb.open = true; render(); }
+    else if (a === 'rr-close') { rr.open = false; rrReset(); render(); }
+    else if (a === 'rr-other') { rr.other = clampN(rr.other + d, -3, 3); render(); }
+    else if (a === 'rr-luck') { if (m) { const i = rollInfo(m); rr.luck = clampN(i.luck + d, 0, i.luckMax); render(); } }
+    else if (a === 'rr-roll') rrRoll();
+    else if (a === 'rr-reroll') rrReroll(false);
+    else if (a === 'rr-allin') rrReroll(true);
+    else if (a === 'rr-keep') { rr.phase = 'done'; render(); }
+    else if (a === 'rr-new') { rrReset(); rr.luck = 0; render(); }
+    else if (a === 'rr-lose') { const s = setsOf(rr.dice, rr.dead).find((x) => x.idx.includes(Number(b.dataset.i))); if (s) { s.idx.forEach((k) => rr.dead.add(k)); rr.phase = 'done'; rr.msg = `You gave up the ${TIERS[lvl(s.size)][0]}.`; render(); } }
+    else if (a === 'rr-spot') useSpot();
+    else if (a === 'rr-coin') doFlip(b.dataset.k);
+    else if (a === 'coin') doFlip('plain');
+    else if (a === 'spot-d') { if (m && state.playerEdit && me === m.slug) editMine({ spot: clampN(spotOf(m) + d, 0, 3) }); }
+    else if (a === 'spot-swap') { if (m && state.playerEdit && me === m.slug && num(m.luck, 0, 9, 1) >= 6 && spotOf(m) < 3) editMine({ luck: num(m.luck, 0, 9, 1) - 6, spot: spotOf(m) + 1 }); }
+    else if (a === 'rescue') rescueFriend(b.dataset.s);
+  });
+  panel.addEventListener('change', (e) => {
+    const t = e.target, a = t && t.dataset && t.dataset.a; if (!a) return;
+    if (a === 'rr-free') { rr.free = t.checked; }
+    else if (a === 'rr-diff') { rr.diff = t.value; render(); }
+    else if (a === 'cb-att') { cb.att = t.value; cb.open = true; }
+    else if (a === 'cb-sk') { cb.sk = t.value; cb.open = true; }
+    else if (a === 'cb-free') { cb.free = t.checked; cb.open = true; }
+    else if (a === 'cb-raw') { cb.raw = t.checked; cb.open = true; render(); }
+  });
+  panel.addEventListener('input', (e) => { if (e.target && e.target.id === 'cbName') { cb.name = e.target.value; cb.open = true; } });
+
   function characterBlock(s, m) {
     const ch = chars.find((c) => c.slug === m.slug) || {};
     const mine = !!s.playerEdit && me === m.slug;
@@ -384,8 +711,9 @@
       <div class="tb-lab" style="margin-top:8px"><span>Grit</span><span>${grit} of 12 marked</span></div><div class="tb-pips">${g}</div>
       <div class="tb-note">Gold edge: the Bad Box (a Condition). Red edge: the Hot Box (2 Luck, and the next failed Dangerous Roll sends you to the Death Roulette).</div>
       <div class="tb-lab" style="margin-top:8px"><span>Luck</span><span>${mine ? `<button type="button" class="tb-step" data-a="luck" data-d="-1" aria-label="Luck down">\u2212</button> <b>${luck}</b> <button type="button" class="tb-step" data-a="luck" data-d="1" aria-label="Luck up">+</button>` : '\u2726'.repeat(luck) || '0'}</span></div>
+      ${spotBlock(m, mine)}${coinBlock(isMe)}
       <div class="tb-lab" style="margin-top:8px"><span>Death Roulette: Lethal Bullets</span><span>${bul} of 6</span></div><div class="tb-cylwrap">${cylinder(bul, m.dr)}</div>${rouletteNote(m)}${mine ? `<div class="tb-rollrow"><button type="button" class="tb-dirbtn" data-a="roll">Roll the Death Roulette</button><span class="tb-note">or tap the number you rolled on your own die:</span>${m.dr && m.dr.f && !m.dr.s ? '<button type="button" class="tb-dirbtn" data-a="spot">A friend spends a Spotlight to save me</button>' : ''}<span class="tb-nums">${[1,2,3,4,5,6].map((n) => `<button type="button" class="tb-step" data-a="rolled" data-n="${n}" aria-label="I rolled a ${n}">${n}</button>`).join('')}</span></div>` : ''}
-      <div class="tb-lab" style="margin-top:8px"><span>Conditions</span></div><div class="tb-chips">${chips}</div>${saveMsg ? `<div class="tb-note tb-err">${esc(saveMsg)}</div>` : ''}${sheet}${help('grit')}${help('roulette')}</div>${isMe ? noticeBlock(s, true) : ''}${isMe ? recBlock() : ''}${telegramBlock(m, ch, isMe)}`;
+      <div class="tb-lab" style="margin-top:8px"><span>Conditions</span></div><div class="tb-chips">${chips}</div>${saveMsg ? `<div class="tb-note tb-err">${esc(saveMsg)}</div>` : ''}${sheet}${help('grit')}${help('roulette')}</div>${rollerBlock(m, mine)}${statsBlock(m, isMe)}${customBlock(m, isMe)}${featsBlock(m)}${isMe ? noticeBlock(s, true) : ''}${isMe ? recBlock() : ''}${telegramBlock(m, ch, isMe)}`;
   }
 
   /* ===== messages with the Director: one thread per character, kept on the board's own server ===== */
@@ -487,20 +815,22 @@
     for (const slug of Object.keys(jobs)) {
       const m = partyOf(state).find((x) => x.slug === slug); if (!m) continue;
       try {
-        const r = await fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: cfg.tableWord || '', player: { slug, grit: m.grit, luck: m.luck, bul: num(m.bul, 1, 6, 1), dr: m.dr ? { r: m.dr.r, f: m.dr.f, s: m.dr.s ? 1 : 0, q: m.dr.q } : undefined, cond: m.cond || [] } }) });
+        const r = await fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: cfg.tableWord || '', player: { slug, grit: m.grit, luck: m.luck, bul: num(m.bul, 1, 6, 1), dr: m.dr ? { r: m.dr.r, f: m.dr.f, s: m.dr.s ? 1 : 0, q: m.dr.q } : undefined, cond: m.cond || [], spot: spotOf(m) } }) });
         const j = await r.json();
         if (!j || !j.ok) throw new Error((j && j.error) || 'refused');
-        saveMsg = ''; m.mr = j.mr; seenRev = j.rev;
+        saveMsg = ''; m.mr = j.mr; seenRev = j.rev; if (j.spot != null) serverSpot = true;
       } catch (e) { saveMsg = 'That did not reach the board (' + ((e && e.message) || 'offline') + '). Try again.'; lastSave = 0; }
       render();
     }
   }
-  function editMine(patch) {
-    const m = partyOf(state).find((x) => x.slug === me); if (!m || !state.playerEdit) return;
-    Object.assign(m, patch); pend[me] = true; lastSave = Date.now(); saveMsg = '';
+  function editChar(slug, patch) {
+    const m = partyOf(state).find((x) => x.slug === slug); if (!m || !state.playerEdit) return;
+    Object.assign(m, patch); if (patch.spot != null) keepLocalSpot(slug, patch.spot);
+    pend[slug] = true; lastSave = Date.now(); saveMsg = '';
     render(); clearTimeout(sendT); sendT = setTimeout(flushEdits, 450);
     if (patch.grit != null && patch.grit >= 8) { /* the board shows the Bad and Hot Box notes under the boxes */ }
   }
+  const editMine = (patch) => editChar(me, patch);
 
   function when(s) {
     if (!s || !s.t) return '';
@@ -511,7 +841,7 @@
   let tabPosted = '';
   function render() {
     if (mode === 'code') return;
-    if (rl.busy) { rl.dirty = true; return; }
+    if (rl.busy || rr.busy) { rl.dirty = true; return; }
     if (tabSel !== tabPosted) { tabPosted = tabSel; try { if (window.parent !== window) window.parent.postMessage({ type: 'tb-tab', slug: tabSel }, '*'); } catch (e) {} }
     if (!state) { panel.innerHTML = `<div class="tb-head"><span>The table board</span><button class="tb-x" type="button" aria-label="Close the board">\u00d7</button></div><div class="tb-note ${failed ? 'tb-err' : ''}">${failed ? 'The board could not be reached. Trying again.' : 'Reading the board\u2026'}</div>`; return; }
     const mem = partyOf(state).find((x) => x.slug === tabSel);
@@ -679,6 +1009,7 @@
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && cfg) poll(); });
 
+  fetch('data/stats.json').then((r) => (r.ok ? r.json() : {})).then((c) => { stats = c || {}; if (state && panelOpen) render(); }).catch(() => {});
   fetch('data/characters.json').then((r) => (r.ok ? r.json() : {})).then((c) => { chars = (c && c.characters) || []; if (state && panelOpen) render(); }).catch(() => {});
   fetch('data/config.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((c) => {
     const t = (c && c.table) || {};
