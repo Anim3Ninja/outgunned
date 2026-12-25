@@ -1,0 +1,651 @@
+{
+ "arthur-blackwood": {
+  "cash": 1,
+  "on": [
+   {
+    "n": "Revolver",
+    "d": "",
+    "k": "f",
+    "sp": 1,
+    "ld": 1
+   },
+   {
+    "n": "Lantern",
+    "d": "Help in darkness; Hindrance when hiding",
+    "k": "g"
+   },
+   {
+    "n": "Leather satchel and overcoat",
+    "d": "",
+    "k": "g"
+   }
+  ],
+  "bag": [],
+  "pack": [
+   {
+    "n": "Leather notebook, pencil and pen",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Magnifying glass",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Evidence envelopes",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Cairo street map",
+    "d": "",
+    "k": "g"
+   }
+  ]
+ },
+ "charles-hargreaves": {
+  "cash": 1,
+  "on": [
+   {
+    "n": "Service revolver",
+    "d": "",
+    "k": "f",
+    "sp": 1,
+    "ld": 1
+   },
+   {
+    "n": "Compass",
+    "d": "Help with bearings",
+    "k": "g"
+   },
+   {
+    "n": "Map case and haversack",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Field clothes and canteen",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Expedition staff car",
+    "d": "Cairo",
+    "k": "r"
+   }
+  ],
+  "bag": [],
+  "pack": [
+   {
+    "n": "First-aid kit",
+    "d": "Help to treat wounds",
+    "k": "g"
+   },
+   {
+    "n": "Rope",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Route maps, field notes and pencil",
+    "d": "",
+    "k": "g"
+   }
+  ]
+ },
+ "charlie-ashby": {
+  "cash": 1,
+  "on": [
+   {
+    "n": "Revolver",
+    "d": "Can be used to shoot",
+    "k": "f",
+    "sp": 2,
+    "ld": 1
+   },
+   {
+    "n": "Lockpicking Set",
+    "d": "Help to pick locks and disarm traps",
+    "k": "g"
+   },
+   {
+    "n": "Cloth cap and a coat with too many pockets",
+    "d": "",
+    "k": "g"
+   }
+  ],
+  "bag": [
+   {
+    "n": "Coil of thin rope",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Flask of arak",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "A fountain pen that is not yours",
+    "d": "",
+    "k": "g"
+   }
+  ],
+  "pack": [
+   {
+    "n": "Pocket knife and a stub of candle",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Spare cartridges in a tobacco tin",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Folded street map of Port Said",
+    "d": "",
+    "k": "g"
+   }
+  ]
+ },
+ "edward-pembroke": {
+  "cash": 1,
+  "on": [
+   {
+    "n": "Sword cane",
+    "d": "",
+    "k": "m"
+   },
+   {
+    "n": "Lantern",
+    "d": "Help in darkness; Hindrance when hiding",
+    "k": "g"
+   },
+   {
+    "n": "Leather satchel",
+    "d": "",
+    "k": "g"
+   }
+  ],
+  "bag": [],
+  "pack": [
+   {
+    "n": "Diary and pencil",
+    "d": "",
+    "k": "g"
+   }
+  ]
+ },
+ "evie-sullivan": {
+  "cash": 1,
+  "on": [
+   {
+    "n": "Pocket .22 pistol",
+    "d": "in handbag",
+    "k": "f",
+    "sp": 1,
+    "ld": 1
+   },
+   {
+    "n": "Compact press camera",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Leather reporter's handbag",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Field clothes and sturdy shoes",
+    "d": "",
+    "k": "g"
+   }
+  ],
+  "bag": [],
+  "pack": [
+   {
+    "n": "First-aid kit",
+    "d": "Help to treat wounds",
+    "k": "g"
+   },
+   {
+    "n": "Reporter's notebook and pencils",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Press credentials",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Spare film",
+    "d": "camera kit",
+    "k": "g"
+   },
+   {
+    "n": "Cairo street map",
+    "d": "",
+    "k": "g"
+   }
+  ]
+ },
+ "isobel-macrae": {
+  "cash": 1,
+  "on": [
+   {
+    "n": "Webley revolver",
+    "d": "Can be used to shoot",
+    "k": "f",
+    "sp": 1,
+    "ld": 1
+   },
+   {
+    "n": "Doctor’s bag",
+    "d": "First-aid kit: Help to treat wounds",
+    "k": "g"
+   },
+   {
+    "n": "Scalpel case",
+    "d": "Knife: Sharp",
+    "k": "g"
+   },
+   {
+    "n": "Tweed travelling suit and stout boots",
+    "d": "",
+    "k": "g"
+   }
+  ],
+  "bag": [
+   {
+    "n": "Surgeon’s instrument roll",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Bandages, splints and carbolic",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Pocket watch for taking pulses",
+    "d": "",
+    "k": "g"
+   }
+  ],
+  "pack": [
+   {
+    "n": "Wool shawl and umbrella",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Tin of oatcakes",
+    "d": "",
+    "k": "g"
+   }
+  ]
+ },
+ "jacques-moreau": {
+  "cash": 1,
+  "on": [
+   {
+    "n": "Revolver",
+    "d": "",
+    "k": "f",
+    "sp": 1,
+    "ld": 1
+   },
+   {
+    "n": "Rope",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Leather satchel",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Inherited coastal cargo vessel",
+    "d": "kept in port",
+    "k": "r"
+   }
+  ],
+  "bag": [],
+  "pack": [
+   {
+    "n": "Lockpicking set",
+    "d": "Help with locks and traps",
+    "k": "g"
+   },
+   {
+    "n": "Compass",
+    "d": "Help with bearings",
+    "k": "g"
+   },
+   {
+    "n": "Cargo papers and pencil",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Cigarettes and matches",
+    "d": "",
+    "k": "g"
+   }
+  ]
+ },
+ "jo-mercer": {
+  "cash": 1,
+  "on": [
+   {
+    "n": "Pistol",
+    "d": "",
+    "k": "f",
+    "sp": 1,
+    "ld": 1
+   },
+   {
+    "n": "Work knife",
+    "d": "Sharp",
+    "k": "m"
+   },
+   {
+    "n": "Rope",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Mechanic's tool-bag",
+    "d": "Help with repairs",
+    "k": "g"
+   },
+   {
+    "n": "Flat cap, work clothes and canteen",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Expedition freight lorry",
+    "d": "assigned in Cairo",
+    "k": "r"
+   }
+  ],
+  "bag": [],
+  "pack": [
+   {
+    "n": "Spanners and wrench",
+    "d": "tool-bag",
+    "k": "g"
+   },
+   {
+    "n": "Repair supplies",
+    "d": "tool-bag",
+    "k": "g"
+   }
+  ]
+ },
+ "margaret-ashford": {
+  "cash": 1,
+  "on": [
+   {
+    "n": "Pocket pistol",
+    "d": "",
+    "k": "f",
+    "sp": 1,
+    "ld": 1
+   },
+   {
+    "n": "Knife",
+    "d": "Sharp",
+    "k": "m"
+   },
+   {
+    "n": "Leather handbag and travel case",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Plain field clothes and sturdy shoes",
+    "d": "",
+    "k": "g"
+   }
+  ],
+  "bag": [],
+  "pack": [
+   {
+    "n": "Elegant clothes / travel case",
+    "d": "Help at events / hinders movement",
+    "k": "g"
+   },
+   {
+    "n": "Lighter and cigarette case",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Pocket notebook and pencil",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "1929 intelligence identity booklet",
+    "d": "",
+    "k": "g"
+   }
+  ]
+ },
+ "ned-harrow": {
+  "cash": 1,
+  "on": [
+   {
+    "n": "Dynamite",
+    "d": "Boom!, Single Shot",
+    "k": "s",
+    "q": 1
+   },
+   {
+    "n": "Tool-bag",
+    "d": "Help to repair objects or rides",
+    "k": "g"
+   },
+   {
+    "n": "Knife",
+    "d": "Sharp",
+    "k": "m"
+   },
+   {
+    "n": "Slouch hat and heavy canvas work clothes",
+    "d": "",
+    "k": "g"
+   }
+  ],
+  "bag": [
+   {
+    "n": "Fuse wire and detonator caps",
+    "d": "handle gently",
+    "k": "g"
+   },
+   {
+    "n": "Candle stubs and matches",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Tin of bully beef",
+    "d": "",
+    "k": "g"
+   }
+  ],
+  "pack": [
+   {
+    "n": "Miner’s pick-hammer",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Harmonica",
+    "d": "",
+    "k": "g"
+   }
+  ]
+ },
+ "shenanigans-olier": {
+  "cash": 1,
+  "on": [
+   {
+    "n": "Sawn-off shotgun",
+    "d": "+1 to shoot; Impact, Slow Reload",
+    "k": "f",
+    "sp": 1,
+    "ld": 1
+   },
+   {
+    "n": "Belt machete",
+    "d": "Sharp; Help clearing vegetation",
+    "k": "m"
+   },
+   {
+    "n": "Battered leather satchel",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Travelling clothes, hat and sturdy boots",
+    "d": "",
+    "k": "g"
+   }
+  ],
+  "bag": [],
+  "pack": [
+   {
+    "n": "Rope",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Grappling hook",
+    "d": "Help to climb/swing",
+    "k": "g"
+   },
+   {
+    "n": "Lantern",
+    "d": "Help in darkness",
+    "k": "g"
+   },
+   {
+    "n": "Field maps",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Assorted IOUs",
+    "d": "",
+    "k": "g"
+   }
+  ]
+ },
+ "sophie-whitfield": {
+  "cash": 1,
+  "on": [
+   {
+    "n": "Old rifle",
+    "d": "+1 to shoot; Slow Reload",
+    "k": "f",
+    "sp": 1,
+    "ld": 1
+   },
+   {
+    "n": "Lantern",
+    "d": "Help in darkness; Hindrance when hiding",
+    "k": "g"
+   },
+   {
+    "n": "Leather satchel and field backpack",
+    "d": "",
+    "k": "g"
+   }
+  ],
+  "bag": [
+   {
+    "n": "Tool-bag",
+    "d": "Help with repairs",
+    "k": "g"
+   }
+  ],
+  "pack": [
+   {
+    "n": "Manuscript conservation kit",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Lens, fine brushes, tweezers",
+    "d": "kit",
+    "k": "g"
+   },
+   {
+    "n": "Lighter",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Notebook and pencil",
+    "d": "",
+    "k": "g"
+   }
+  ]
+ },
+ "walter-pritchard": {
+  "cash": 1,
+  "on": [
+   {
+    "n": "Gold stopwatch",
+    "d": "precious item",
+    "k": "g"
+   },
+   {
+    "n": "Flight jacket, goggles, gloves and silk scarf",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Leather flight bag",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Personal racing aircraft no. 100",
+    "d": "Cairo airfield",
+    "k": "r"
+   }
+  ],
+  "bag": [],
+  "pack": [
+   {
+    "n": "Elegant evening clothes",
+    "d": "Help at events / hinders movement",
+    "k": "g"
+   },
+   {
+    "n": "Tool-bag",
+    "d": "Help with repairs",
+    "k": "g"
+   },
+   {
+    "n": "Pilot's licence and photo ID",
+    "d": "",
+    "k": "g"
+   },
+   {
+    "n": "Flight charts and pencil",
+    "d": "",
+    "k": "g"
+   }
+  ]
+ }
+}

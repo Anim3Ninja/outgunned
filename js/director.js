@@ -92,7 +92,7 @@
       const j = await (await fetch(u)).json();
       if (j && j.ok && j.state) {
         const s = j.state;
-        if ((s.rev || 0) > 0) { S = { heat: s.heat || S.heat, party: s.party || [], chase: s.chase || null, scene: s.scene || null, notices: Array.isArray(s.notices) ? s.notices : [], playerEdit: !!s.playerEdit, msgOn: !!s.msgOn, rev: s.rev }; persist(); say('Connected. Board loaded.', 'good'); }
+        if ((s.rev || 0) > 0) { S = { heat: s.heat || S.heat, party: s.party || [], chase: s.chase || null, scene: s.scene || null, notices: Array.isArray(s.notices) ? s.notices : [], playerEdit: !!s.playerEdit, msgOn: !!s.msgOn, key: String(s.key || ''), kv: Number(s.kv) || 0, ph: s.ph === 'pnr' || s.ph === 'mot' ? s.ph : '', jr: Array.isArray(s.jr) ? s.jr : [], rv: s.rv && typeof s.rv === 'object' ? s.rv : null, rev: s.rev }; persist(); say('Connected. Board loaded.', 'good'); }
         else { say('Connected. The board was empty, so yours is being sent.', ''); push(); }
       } else say('The board did not answer properly. Check the set-up.', 'bad');
     } catch { say('The board could not be reached. Working locally.', 'bad'); }
@@ -115,10 +115,40 @@
         if (before < 8 && m.grit >= 8) toast(m.name + ' marked the Bad Box: a Condition.');
         else if (before < 12 && m.grit >= 12) toast(m.name + ' marked the Hot Box: 2 Luck.');
       });
+      if ((Number(j.state.kv) || 0) > (Number(S.kv) || 0)) { S.key = String(j.state.key || ''); S.kv = Number(j.state.kv) || 0; hit = true; const kh = S.party.find((x) => x.slug === S.key); toast(S.key ? (kh ? kh.name : S.key) + ' now holds the Key.' : 'The Key has been put down.'); }
       if (hit) { S.rev = j.state.rev; persist(); const ae = document.activeElement; if (!(ae && ae.tagName === 'INPUT' && ae.type === 'text')) render(true); }
     } catch {}
   }
   setInterval(takePlayerEdits, 5000);
+
+  // the players' extra sheets (Experiences, Advancement...), read from the board's server for the overview card
+  let SHEETS = {}, sheetsNote = '';
+  async function takeSheets() {
+    if (!cfg.url || !M || document.hidden) return;
+    try {
+      const u = cfg.url + (cfg.url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(cfg.tableWord || '') + '&sheets=1&token=' + encodeURIComponent(M.token) + '&_=' + Date.now();
+      const j = await (await fetch(u)).json();
+      if (!j || !j.ok || !j.sheets) { sheetsNote = 'The board\u2019s server has not been updated to keep character sheets yet.'; return; }
+      sheetsNote = '';
+      if (JSON.stringify(j.sheets) !== JSON.stringify(SHEETS)) { SHEETS = j.sheets; const ae = document.activeElement; if (tab === 'table' && !(ae && ae.tagName === 'INPUT' && ae.type === 'text')) render(true); }
+    } catch {}
+  }
+  setInterval(takeSheets, 12000); setTimeout(takeSheets, 2500);
+  const EXPN = { a: 'Achievement', s: 'Scar', b: 'Bond', r: 'Reputation' };
+  function sheetsCard() {
+    if (!S.party.length) return '';
+    const rows = S.party.map((p) => {
+      const sh = SHEETS[p.slug] || {}, ex = Array.isArray(sh.exp) ? sh.exp : [], ad = Array.isArray(sh.adv) ? sh.adv : [], done = ad.filter((b) => b === 7).length, started = ad.filter((b) => b > 0 && b < 7).length;
+      const cnt = ['a', 's', 'b', 'r'].map((k) => ex.filter((e) => e.t === k).length ? `${EXPN[k][0]}${ex.filter((e) => e.t === k).length}` : '').filter(Boolean).join(' ');
+      const lfd = p.dr && p.dr.f && !p.dr.s;
+      const rd = sh.rd && (sh.rd.n || sh.rd.t) ? `${esc(sh.rd.n || 'ride')} ${sh.rd.ex ? '(wrecked)' : (sh.rd.fl || 0) + ' hit'}` : '';
+      return `<tr><td>${esc(p.name)}</td><td>${ex.length ? `<span title="Achievement, Scar, Bond, Reputation">${esc(cnt)}</span>` : '<b class="bad">none yet</b>'}${lfd ? ' <b class="bad">Left for Dead: a Scar is due when they return</b>' : ''}</td><td>${done} of 3${started ? ' (one under way)' : ''}</td><td>${sh.cash != null ? sh.cash + '$' : '\u2013'}</td><td>${rd || '\u2013'}</td></tr>`;
+    }).join('');
+    const none = S.party.filter((p) => !(SHEETS[p.slug] && (SHEETS[p.slug].exp || []).length)).map((p) => p.name);
+    return `<h2>Experiences and Advancement</h2><div class="card"><table class="rdy"><thead><tr><th>Who</th><th>Experiences</th><th>Advanced</th><th>Cash</th><th>Ride</th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="note">${sheetsNote ? esc(sheetsNote) : none.length ? 'No Experience yet: ' + esc(none.join(', ')) + '. Give them room to shine before the Point of No Return.' : 'Everyone has at least one Experience.'} An Adventurer should earn at least one during a Cinematic Campaign. Advance after each Point of No Return and before the Moment of Truth, up to 3 times (2 Skill Points, 1 Feat and 1 Luck each). Anyone who comes back after being Left for Dead always gets a Scar.</p>
+      <div class="row"><button type="button" data-a="sheets-refresh">Refresh</button></div></div>`;
+  }
 
 
   /* ---------- messages: one thread per character, kept on the board's server ---------- */
@@ -346,12 +376,15 @@
 
   function bumpHeat(d) {
     const h = S.heat; const before = h.n;
+    if (d > 0 && S.ph === 'mot') { toast('Moment of Truth: the Heat has stopped rising.'); return; }
     h.n = clamp(before + d, 0, 30);
     if (h.n === before) return;
     if (d > 0) {
       const alert = M.alerts && M.alerts[String(h.n)];
       const el = $('#alert');
-      if (alert) { el.textContent = 'Director only: ' + alert + ' (tap to dismiss)'; el.hidden = false; } else el.hidden = true;
+      const apps = (DIR.ap || []).filter((x) => !x.s && x.h > before && x.h <= h.n).map((x) => 'Important Appointment at Heat ' + x.h + ': ' + x.t);
+      const msgs = (alert ? [alert] : []).concat(apps);
+      if (msgs.length) { el.textContent = 'Director only: ' + msgs.join(' | ') + ' (tap to dismiss)'; el.hidden = false; } else el.hidden = true;
       [6, 9, 12].forEach((th) => {
         if (before < th && h.n >= th && !h.earned.includes(th)) { h.earned.push(th); h.points = clamp(h.points + 1, 0, 9); toast('Heat ' + th + ': you earn a Heat Point.'); }
       });
@@ -415,6 +448,10 @@
       <h2>Players\u2019 own sheets</h2><div class="card">
       <div class="row"><label><input type="checkbox" data-a="pe-on" ${S.playerEdit ? 'checked' : ''}> Let players tick their own Grit, Luck and Conditions on the board</label></div>
       <p class="note">When this is on, each player picks their character on the board and can change only that character\u2019s Grit, Luck and Conditions. You still see everything, and your own changes work as before. Heat, chases and notices stay yours. Switch it off at any time.</p></div>
+      <h2>The Key</h2><div class="card">
+      <div class="chips">${S.party.map((p) => `<button type="button" class="chip ${S.key === p.slug ? 'on' : ''}" data-a="key-set" data-s="${esc(p.slug)}">${esc(p.name)}</button>`).join('') || '<span class="note">Set the party first.</span>'}<button type="button" class="chip ${!S.key ? 'on' : ''}" data-a="key-set" data-s="">Nobody</button></div>
+      <p class="note">${S.key ? esc((S.party.find((p) => p.slug === S.key) || {}).name || S.key) + ' holds the Key. Players see it on the table page and on their own tab.' : 'Nobody holds the Key yet. Pick who does, or a player can take it on their own tab.'} A player may hand it on (costing them 1 Grit outside Camp). You can take it from anyone for the four reasons in the book: captured or Left for Dead, the Rival or their right hand takes it, you spend a Heat Point, or at the Point of No Return or Moment of Truth.</p></div>
+      ${sheetsCard()}
       <h2>Notices to the table</h2><div class="card">
       <div class="row"><input type="text" id="ntText" class="grow" maxlength="${NOTICE_LEN}" placeholder="A short note for the players\u2026" aria-label="New notice"><button type="button" class="go" data-a="nt-send">Send</button></div>
       <div class="chips">${QUICK.map((q, i) => `<button type="button" class="chip" data-a="nt-quick" data-i="${i}">${esc(q.length > 34 ? q.slice(0, 32) + '\u2026' : q)}</button>`).join('')}</div>
@@ -432,6 +469,199 @@
       <h2>Start of the game</h2><div class="card"><div class="row"><button type="button" data-a="heat-party" ${S.party.length ? '' : 'disabled'}>Set Heat to the party size (${S.party.length || 0})</button>
       <button type="button" class="warn" data-a="heat-reset">Reset Heat to 4</button></div></div>`;
   }
+  /* ====================================================================
+     STORY tab (Run 3): Point of No Return / Moment of Truth, Important Appointments, Heat Point spends,
+     the Rival, enemies, Contacts (Supporting Characters) and the party's Travel Journal.
+     Nearly all of this is the Director's own and stays on this device (DIR). Only the phase (S.ph),
+     the journal notes the Director chooses to show (S.jr) and the Rival details revealed (S.rv) go to the board.
+     ==================================================================== */
+  const STRONG = ['Private army', 'Unlimited funding', 'Extraordinary individual', 'Luminary', 'Survivor', 'Occult knowledge', 'Control of the territory', 'Leverage on the Adventurers'];
+  const STRONG_HINT = { 'Private army': 'soldiers or mercenaries who obey', 'Unlimited funding': 'can buy anything, even the island', 'Extraordinary individual': 'mighty, a fighter, or supernatural', 'Luminary': 'a genius who knows the Treasure\u2019s history', 'Survivor': 'survives anywhere without rations or gear', 'Occult knowledge': 'paranormal knowledge', 'Control of the territory': 'law and locals are on their side there', 'Leverage on the Adventurers': 'a hostage, or a secret about their past' };
+  const ENEMIES = [['Angry citizens', 'Basic', 'Basic'], ['Drunken bruisers', '2 Basic', 'Basic'], ['Beat cops', '2 Basic', 'Basic'], ['Guard dogs', 'Critical', 'Basic'], ['Poachers', 'Critical', 'Basic'], ['Security guards', 'Critical', 'Critical'], ['Big intimidating goon', 'Critical', 'Critical'], ['Team of mercs', 'Critical', 'Critical'], ['Formidable hunters', '2 Critical', 'Critical'], ['Treasure guardians', '2 Critical', 'Critical'], ['Military squad', '2 Critical', 'Critical'], ['Field howitzer', '2 Critical', 'Extreme'], ['Pack of predators', 'Extreme', 'Critical'], ['Tank', 'Extreme', 'Extreme']];
+  const ATTACKS = ['Basic', '2 Basic', '3 Basic', 'Critical', '2 Critical', 'Extreme'];
+  const DEFENSES = ['Basic', 'Critical', 'Extreme'];
+  const HEATFX = [['Unrelenting', 'Every Adventurer adds a Lethal Bullet to their Death Roulette.'], ['Tripping Hazard', 'An obstacle or Hindrance, a trap goes off, or a success turns into a failure.'], ['I\u2019ll Take That', 'The Rival steals the Key (in a Scene against them or at Camp), another key item, or removes a Spotlight.'], ['Ambush', 'Taken by surprise: no Feats for the whole combat.']];
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  function sd() {   // make sure the Director's own story records exist
+    DIR.ap = Array.isArray(DIR.ap) ? DIR.ap : []; DIR.hp = Array.isArray(DIR.hp) ? DIR.hp : [];
+    DIR.en = Array.isArray(DIR.en) ? DIR.en : []; DIR.ct = Array.isArray(DIR.ct) ? DIR.ct : []; DIR.jr = Array.isArray(DIR.jr) ? DIR.jr : [];
+    DIR.sf = DIR.sf && typeof DIR.sf === 'object' ? DIR.sf : {};
+    const r = DIR.rv = DIR.rv && typeof DIR.rv === 'object' ? DIR.rv : {};
+    r.n = r.n || ''; r.d = r.d || ''; r.ss = Array.isArray(r.ss) ? r.ss : []; r.sh = r.sh && typeof r.sh === 'object' ? r.sh : {};
+    r.ws = Array.isArray(r.ws) && r.ws.length === 2 ? r.ws : [{ t: '', f: 0 }, { t: '', f: 0 }];
+    return DIR;
+  }
+  /* what goes to the board: the phase is set elsewhere; this rebuilds the revealed Rival details and journal notes */
+  function syncShared() {
+    sd(); const rv = DIR.rv, o = {};
+    if (rv.sh.n && rv.n) o.n = rv.n.slice(0, 40);
+    if (rv.sh.d && rv.d) o.d = rv.d.slice(0, 80);
+    if (rv.sh.s && rv.ss.length) o.s = rv.ss.slice(0, 3);
+    const w = rv.ws.filter((x) => x.f && x.t).map((x) => x.t.slice(0, 60)); if (w.length) o.w = w;
+    S.rv = Object.keys(o).length ? o : null;
+    S.jr = DIR.jr.filter((e) => e.sh && e.t).slice(0, 8).map((e) => e.t.slice(0, 110));
+    const n = JSON.stringify(S).length;
+    if (n > 7600) toast('The board is nearly full (' + n + ' of 8000 characters). Hide a journal note or trim a notice.');
+  }
+  const sig = () => JSON.stringify([S.ph || '', S.rv || null, S.jr || []]);
+  const tipS = (k, html) => `<details class="tip" data-k="i_${k}" ${DIR.sf['i_' + k] ? 'open' : ''}><summary aria-label="What is this?">?</summary><div class="tipb">${html}</div></details>`;
+  const foldS = (k, title, right, body, def) => `<details class="fold" data-k="${k}" ${DIR.sf[k] == null ? (def ? 'open' : '') : (DIR.sf[k] ? 'open' : '')}><summary><span>${title}</span><span class="fr">${right || ''}</span></summary><div class="fb">${body}</div></details>`;
+  const pipsS = (k, id, g, f, lab) => { let h = ''; for (let i = 1; i <= g; i++) h += `<button type="button" class="pip ${i <= f ? 'on' : ''}" data-a="st-pip" data-k="${k}" data-id="${id}" data-n="${i}" aria-label="${lab} ${i}">${i <= f ? '\u00d7' : ''}</button>`; return `<div class="pips">${h}</div>`; };
+
+  function storyPhase() {
+    const ph = S.ph || '';
+    const chip = (v, t) => `<button type="button" class="chip ${ph === v ? 'on' : ''}" data-a="st-phase" data-v="${v}">${t}</button>`;
+    const now = ph === 'pnr' ? 'The Point of No Return is on. At its end the Heat rises by 1 and everyone Advances.' : ph === 'mot' ? 'The Moment of Truth is on: the Heat is locked, Spotlights cannot be won back with a coin, and the Rival is no longer a Hindrance.' : 'Neither special Shot is running.';
+    return `<h2>The special Shots</h2><div class="card"><div class="chips">${chip('', 'Ordinary play')}${chip('pnr', 'Point of No Return')}${chip('mot', 'Moment of Truth')}</div>
+      <p class="note">${esc(now)} Players see a short banner on the board.</p>
+      ${ph === 'pnr' ? '<div class="row"><button type="button" class="go" data-a="st-pnr-end">End it: Heat +1, everyone Advances</button></div>' : ''}
+      ${tipS('phase', '<p><b>Point of No Return</b> (one in a shorter Campaign, midway between the Pilot Shot and the Moment of Truth; up to two in a longer one): the Adventurers are left with no way back. Afterwards no long-term plans and no calls for help to the authorities succeed. It ends with Heat +1, and all Adventurers Advance. A good moment to let them learn one of the Rival\u2019s Weak Spots, or to bring back someone who was Left for Dead.</p><p><b>Moment of Truth</b> (the final Shot, 1 or 2 Sessions): the Adventurers make their last Advancement at its start. The Heat stops rising until the end. A Spotlight cannot be kept with a coin flip. The Rival stops being a Hindrance, meets their bitter end, and a Supernatural Rival takes full power. The Treasure is never taken home.</p>')}${RR(['pnr', 'mot'])}</div>`;
+  }
+  function storyAppointments() {
+    const h = S.heat.n, list = DIR.ap.slice().sort((a, b) => a.h - b.h);
+    const rows = list.map((a) => {
+      const hit = h >= a.h && !a.s;
+      return `<div class="srow ${hit ? 'hit' : ''}"><span class="sh">Heat ${a.h}</span><span class="grow">${esc(a.t)}</span>${a.s ? `<span class="pill">${a.s === 1 ? 'stopped' : 'went off'}</span>` : (hit ? '<span class="pill warn">Heat is here</span>' : '')}
+        <span class="srow-b">${a.s === 1 ? '' : `<button type="button" data-a="st-ap" data-id="${a.id}" data-v="1">Stopped</button>`}${a.s === 2 ? '' : `<button type="button" data-a="st-ap" data-id="${a.id}" data-v="2">Went off</button>`}${a.s ? `<button type="button" data-a="st-ap" data-id="${a.id}" data-v="0">Undo</button>` : ''}<button type="button" class="warn" data-a="st-ap-del" data-id="${a.id}" aria-label="Delete">\u00d7</button></span></div>`;
+    }).join('');
+    let opts = ''; for (let i = 1; i <= 12; i++) opts += `<option value="${i}" ${i === (Number(DIR.apH) || Math.min(12, h + 1)) ? 'selected' : ''}>Heat ${i}</option>`;
+    return `<div class="row"><select id="apH" aria-label="Heat level">${opts}</select><input type="text" id="apT" class="grow" maxlength="90" placeholder="What goes off if they are too late\u2026" aria-label="Appointment"><button type="button" class="go" data-a="st-ap-add">Add</button></div>
+      ${rows || '<p class="note">None yet. These are secret, and they are yours alone.</p>'}
+      ${tipS('ap', '<p>Mark up to a few of the 12 Heat boxes with something secret that happens if the Adventurers are too late: the Heat reaches that box before they have stopped it. When the Heat reaches one on the Heat tab or the chips above, a warning shows at the top of your screen.</p>')}${RR('appointments')}`;
+  }
+  function storyHeatPoints() {
+    const pts = S.heat.points, log = DIR.hp.slice(0, 8);
+    return `<div class="row"><span>You hold <b>${pts}</b> Heat Point${pts === 1 ? '' : 's'}.</span><span class="note">Earned at Heat 6, 9 and 12. Pick what you spend one on:</span></div>
+      <div class="chips">${HEATFX.map((f, i) => `<button type="button" class="chip" data-a="st-hp" data-i="${i}" ${pts < 1 ? 'disabled' : ''} title="${esc(f[1])}">${esc(f[0])}</button>`).join('')}</div>
+      ${log.length ? `<div class="srow-l">${log.map((x) => `<div class="srow"><span class="sh">Heat ${x.h}</span><span class="grow">${esc(x.t)}</span></div>`).join('')}<div class="row"><button type="button" data-a="st-hp-undo">Undo the last spend (give the point back)</button></div></div>` : ''}
+      ${tipS('hp', HEATFX.map((f) => `<p><b>${esc(f[0])}.</b> ${esc(f[1])}</p>`).join(''))}${RR('heatpoints')}`;
+  }
+  function storyRival() {
+    const r = DIR.rv, mot = S.ph === 'mot';
+    const sh = (k, on) => `<label class="shr"><input type="checkbox" data-st="rv" data-f="sh-${k}" ${on ? 'checked' : ''}> show players</label>`;
+    return `<div class="row"><input type="text" class="grow" data-st="rv" data-f="n" maxlength="40" value="${esc(r.n)}" placeholder="Name" aria-label="Rival name">${sh('n', r.sh.n)}</div>
+      <div class="row"><input type="text" class="grow" data-st="rv" data-f="d" maxlength="80" value="${esc(r.d)}" placeholder="Desire: why they want the Treasure" aria-label="Rival Desire">${sh('d', r.sh.d)}</div>
+      <div class="lab">Strong Spots (2 or 3) ${sh('s', r.sh.s)}</div>
+      <div class="chips">${STRONG.map((x) => `<button type="button" class="chip ${r.ss.includes(x) ? 'on' : ''}" data-a="st-ss" data-v="${esc(x)}" title="${esc(STRONG_HINT[x])}">${esc(x)}</button>`).join('')}</div>
+      <div class="lab">Weak Spots (1 or 2). Tick when the players find one: it then shows in their journal.</div>
+      ${r.ws.map((w, i) => `<div class="row"><input type="text" class="grow" data-st="rv" data-f="w${i}" maxlength="60" value="${esc(w.t)}" placeholder="${i ? 'A second Weak Spot (optional)' : 'e.g. Afraid to disappoint his son'}" aria-label="Weak Spot ${i + 1}"><label class="shr"><input type="checkbox" data-st="rv" data-f="wf${i}" ${w.f ? 'checked' : ''}> found</label></div>`).join('')}
+      <div class="heat-line">${mot ? 'The Moment of Truth is on: the Rival is <b>no longer a Hindrance</b>, and Spotlights may now be spent against them. A Supernatural Rival takes full power and may be immune to its weaknesses.' : 'Until the Moment of Truth the Rival is a <b>Hindrance</b> whenever they are dealt with (cunning, strength or goons), and nobody can spend a Spotlight to hurt, capture or swindle them.'}</div>
+      ${tipS('rv', '<p>The Rival is cunning (always one step ahead, whatever the Adventurers destroy) but also stupid, so they make mistakes. Using a known Weak Spot against them in a fitting action gives a Help. Give the Rival their reckoning at the Moment of Truth: their Desire turns on them, with a touch of irony.</p><p>The Rival is also the one a Heat Point can send after the Key (\u201cI\u2019ll Take That\u201d).</p>')}${RR('rival')}`;
+  }
+  function storyEnemies() {
+    const sel = `<select id="enP" aria-label="Enemy to add">${ENEMIES.map((e, i) => `<option value="${i}">${esc(e[0])} (${esc(e[1])} / ${esc(e[2])})</option>`).join('')}<option value="-1">My own\u2026</option></select>`;
+    const list = DIR.en.map((e) => {
+      const out = e.f >= e.g;
+      const opt = (arr, v) => arr.map((x) => `<option ${x === v ? 'selected' : ''}>${x}</option>`).join('');
+      return `<div class="card inner ${out ? 'out-card' : ''}"><div class="row"><input type="text" class="grow" data-st="en" data-id="${e.id}" data-f="nm" maxlength="40" value="${esc(e.nm)}" aria-label="Enemy name"><button type="button" class="warn" data-a="st-en-del" data-id="${e.id}" aria-label="Remove enemy">\u00d7</button></div>
+        <div class="row"><label class="shr">Attack <select data-st="en" data-id="${e.id}" data-f="a">${opt(ATTACKS, e.a)}</select></label><label class="shr">Defense <select data-st="en" data-id="${e.id}" data-f="df">${opt(DEFENSES, e.df)}</select></label>
+        <span class="step"><button type="button" data-a="st-en-g" data-id="${e.id}" data-d="-1" aria-label="Fewer Grit boxes">\u2212</button><output>${e.g}</output><button type="button" data-a="st-en-g" data-id="${e.id}" data-d="1" aria-label="More Grit boxes">+</button></span><span class="note">Grit boxes</span></div>
+        ${pipsS('en', e.id, e.g, e.f, 'Grit box')}
+        <div class="row"><button type="button" data-a="st-en-hit" data-id="${e.id}" data-d="1">Hit: \u22121 Grit</button><button type="button" data-a="st-en-hit" data-id="${e.id}" data-d="3">Higher success: \u22123</button><button type="button" data-a="st-en-hit" data-id="${e.id}" data-d="-1">Undo</button>${out ? '<span class="pill ok">Beaten or fled</span>' : `<span class="note">${e.g - e.f} left. Hits on ${esc(e.df)} need a success of ${esc(e.df)}.</span>`}</div>
+        <div class="row"><input type="text" class="grow" data-st="en" data-id="${e.id}" data-f="wk" maxlength="70" value="${esc(e.wk || '')}" placeholder="Weakness (supernatural enemies)" aria-label="Weakness"><label class="shr"><input type="checkbox" data-st="en" data-id="${e.id}" data-f="wf" ${e.wf ? 'checked' : ''}> found</label></div></div>`;
+    }).join('');
+    return `<div class="row">${sel}<button type="button" class="go" data-a="st-en-add">Add</button></div>${list || '<p class="note">No enemy on the table. An Enemy is one abstract opponent: a giant or twenty soldiers are each a single Enemy, and a group fighting together is one stronger Enemy.</p>'}
+      ${tipS('en', '<p>An Enemy has three stats: Grit, Attack and Defense. Grit is 3 to 12 boxes: usually 3 to 6 with Basic or Critical Defense, more when they are especially strong or many; Extreme Defense usually 3 and never above 6.</p><p>An attack whose success equals the Defense takes 1 Grit; a higher success takes 3. Basic Defense: very easy to hit. Critical: a tough nut, the usual. Extreme: almost perfect. For a Basic Defense Enemy, each Basic Success is 1 Grit.</p><p>For a group, each lost Grit can be one soldier knocked out. Supernatural enemies can have a Weakness the Adventurers learn through clues.</p>')}${RR('enemygrit')}`;
+  }
+  function storyContacts() {
+    const list = DIR.ct.map((c) => {
+      const gone = !!c.gone;
+      return `<div class="card inner ${gone ? 'out-card' : ''}"><div class="row"><input type="text" class="grow" data-st="ct" data-id="${c.id}" data-f="nm" maxlength="40" value="${esc(c.nm)}" placeholder="Name" aria-label="Contact name"><button type="button" class="warn" data-a="st-ct-del" data-id="${c.id}" aria-label="Remove">\u00d7</button></div>
+        <div class="row"><input type="text" class="grow" data-st="ct" data-id="${c.id}" data-f="h" maxlength="70" value="${esc(c.h || '')}" placeholder="Help: what they can do for the party" aria-label="Help"></div>
+        <div class="row"><input type="text" class="grow" data-st="ct" data-id="${c.id}" data-f="fl" maxlength="70" value="${esc(c.fl || '')}" placeholder="Flaw: how they get in the way" aria-label="Flaw"><label class="shr"><input type="checkbox" data-st="ct" data-id="${c.id}" data-f="sh" ${c.sh ? 'checked' : ''}> players know</label></div>
+        <div class="row"><span class="lab">Grit</span>${pipsS('ct', c.id, 3, c.f || 0, 'Grit box')}${gone ? '<span class="pill">met their bitter end</span>' : '<button type="button" data-a="st-ct-end">Bitter end</button>'.replace('data-a="st-ct-end"', `data-a="st-ct-end" data-id="${c.id}"`)}</div></div>`;
+    }).join('');
+    return `<div class="row"><button type="button" class="go" data-a="st-ct-add">Add a Contact</button></div>${list || '<p class="note">None yet. Supporting Characters are more than extras and less than Adventurers.</p>'}
+      ${tipS('ct', '<p>A Supporting Character has a Name, a Help (what they can do for the party in particular circumstances), a Flaw (it works against the Help, at the worst moment), 3 Grit (they always lose exactly 1 at a time) and 5 Attributes of 3 to 5 dice for your rolls. You decide whether to tell the players the Flaw.</p><p>When one meets their bitter end, the Heat rises by 1 (a Sad Goodbye).</p>')}${RR('support')}`;
+  }
+  function storyJournal() {
+    const rows = DIR.jr.map((e) => `<div class="srow"><label class="shr"><input type="checkbox" data-st="jr" data-id="${e.id}" data-f="sh" ${e.sh ? 'checked' : ''}> shown</label><span class="grow">${esc(e.t)}</span><button type="button" class="warn" data-a="st-jr-del" data-id="${e.id}" aria-label="Delete note">\u00d7</button></div>`).join('');
+    const shown = DIR.jr.filter((e) => e.sh).length;
+    return `<div class="row"><input type="text" id="jrT" class="grow" maxlength="110" placeholder="A clue, a promise, a summary of the Shot\u2026" aria-label="New journal note"><button type="button" class="go" data-a="st-jr-add">Add</button></div>
+      ${rows || '<p class="note">Nothing yet.</p>'}<p class="note">${shown} of ${DIR.jr.length} notes shown on the board (at most 8). The Rival details you chose to show appear there too.</p>
+      ${tipS('jr', '<p>The Travel Journal is the party\u2019s shared sheet. It logs the Heat, clues about the Rival and the Treasure, a short summary of each Shot, Contacts and Notes, the Rival (Name, Desire, Strong Spots, Weak Spot), the Ride and the Advancement diamonds. You keep your own notes here and choose which ones the players can read.</p><p>Keep it spoiler-free: write only what the players have actually learned.</p>')}${RR('journal')}`;
+  }
+  function viewStory() {
+    sd();
+    return `${storyPhase()}
+      <h2>Story notes</h2>
+      ${foldS('ap', 'Important Appointments', `${DIR.ap.filter((a) => !a.s).length} waiting`, storyAppointments(), true)}
+      ${foldS('hp', 'Heat Points: what you spend', `${S.heat.points} held`, storyHeatPoints(), false)}
+      ${foldS('rv', 'The Rival', esc(DIR.rv.n || 'not set'), storyRival(), false)}
+      ${foldS('en', 'Enemies', DIR.en.length ? `${DIR.en.filter((e) => e.f < e.g).length} standing` : 'none', storyEnemies(), false)}
+      ${foldS('ct', 'Contacts (Supporting Characters)', `${DIR.ct.length}`, storyContacts(), false)}
+      ${foldS('jr', 'Travel Journal', `${(S.jr || []).length} shown`, storyJournal(), false)}`;
+  }
+
+  function stDone(shared) { if (shared) { syncShared(); changed(); } else { persist(); render(true); } }
+  function storyAction(b) {
+    sd(); const a = b.dataset.a, id = b.dataset.id, find = (arr) => arr.find((x) => x.id === id);
+    switch (a) {
+      case 'st-phase': {
+        const v = b.dataset.v || '';
+        if (v === 'mot' && S.ph !== 'mot' && !confirm('Start the Moment of Truth? The Heat locks where it is, and players can no longer win a Spotlight back with a coin.')) return;
+        S.ph = v;
+        if (v === 'mot') toast('Moment of Truth: the Heat is locked. The Adventurers make their last Advancement now.');
+        else if (v === 'pnr') toast('Point of No Return. No way back, and no help from the authorities.');
+        changed(); return;
+      }
+      case 'st-pnr-end': { bumpHeat(1); S.ph = ''; DIR.pnrDone = (DIR.pnrDone || 0) + 1; toast('Point of No Return over: Heat +1. Everyone Advances (see the Table tab).'); changed(); return; }
+      case 'st-ap-add': { const t = ($('#apT').value || '').trim().slice(0, 90); if (!t) return; const hh = clamp(Number($('#apH').value) || 1, 1, 12); DIR.apH = hh; DIR.ap.push({ id: uid(), h: hh, t, s: 0 }); stDone(false); return; }
+      case 'st-ap': { const x = find(DIR.ap); if (x) x.s = Number(b.dataset.v) || 0; stDone(false); return; }
+      case 'st-ap-del': DIR.ap = DIR.ap.filter((x) => x.id !== id); stDone(false); return;
+      case 'st-hp': { const f = HEATFX[Number(b.dataset.i)]; if (!f || S.heat.points < 1) return; S.heat.points -= 1; DIR.hp.unshift({ t: f[0], h: S.heat.n }); DIR.hp = DIR.hp.slice(0, 30); toast(f[0] + ': ' + f[1]); changed(); return; }
+      case 'st-hp-undo': { if (!DIR.hp.length) return; DIR.hp.shift(); S.heat.points = clamp(S.heat.points + 1, 0, 9); changed(); return; }
+      case 'st-ss': { const r = DIR.rv, v = b.dataset.v; if (r.ss.includes(v)) r.ss = r.ss.filter((x) => x !== v); else if (r.ss.length < 3) r.ss.push(v); else { toast('A Rival has 2 or 3 Strong Spots. Remove one first.'); return; } stDone(true); return; }
+      case 'st-en-add': {
+        const i = Number($('#enP').value), p = ENEMIES[i];
+        const df = p ? p[2] : 'Critical', g = df === 'Extreme' ? 3 : 4;
+        DIR.en.push({ id: uid(), nm: p ? p[0] : 'New enemy', a: p ? p[1] : 'Critical', df, g, f: 0, wk: '', wf: 0 }); stDone(false); return;
+      }
+      case 'st-en-del': DIR.en = DIR.en.filter((x) => x.id !== id); stDone(false); return;
+      case 'st-en-g': { const e = find(DIR.en); if (!e) return; const cap = e.df === 'Extreme' ? 6 : 12; e.g = clamp(e.g + Number(b.dataset.d), 3, cap); e.f = Math.min(e.f, e.g); stDone(false); return; }
+      case 'st-en-hit': { const e = find(DIR.en); if (!e) return; e.f = clamp(e.f + Number(b.dataset.d), 0, e.g); stDone(false); return; }
+      case 'st-pip': {
+        const k = b.dataset.k, n = Number(b.dataset.n), o = find(k === 'en' ? DIR.en : DIR.ct); if (!o) return;
+        o.f = (o.f || 0) === n ? n - 1 : n; stDone(false); return;
+      }
+      case 'st-ct-add': DIR.ct.push({ id: uid(), nm: '', h: '', fl: '', sh: 0, f: 0, gone: 0 }); stDone(false); return;
+      case 'st-ct-del': DIR.ct = DIR.ct.filter((x) => x.id !== id); stDone(false); return;
+      case 'st-ct-end': {
+        const c = find(DIR.ct); if (!c || c.gone) return; c.gone = 1; c.f = 3;
+        if (S.ph === 'mot') { toast((c.nm || 'They') + ' meets their bitter end. The Heat is locked, so it does not rise.'); stDone(false); return; }
+        bumpHeat(1); toast((c.nm || 'A Contact') + ' meets their bitter end: Heat +1 (a Sad Goodbye).'); changed(); return;
+      }
+      case 'st-jr-add': { const t = ($('#jrT').value || '').trim().slice(0, 110); if (!t) return; DIR.jr.unshift({ id: uid(), t, sh: 0 }); DIR.jr = DIR.jr.slice(0, 30); stDone(false); return; }
+      case 'st-jr-del': { DIR.jr = DIR.jr.filter((x) => x.id !== id); stDone(true); return; }
+    }
+  }
+  function storyChange(e) {
+    const t = e.target, st = t.dataset && t.dataset.st; if (!st) return;
+    sd(); const f = t.dataset.f, id = t.dataset.id, val = t.type === 'checkbox' ? (t.checked ? 1 : 0) : t.value;
+    const before = sig();
+    if (st === 'rv') {
+      const r = DIR.rv;
+      if (f === 'n' || f === 'd') r[f] = String(val).slice(0, f === 'n' ? 40 : 80);
+      else if (/^sh-/.test(f)) r.sh[f.slice(3)] = val;
+      else if (/^w\d$/.test(f)) r.ws[Number(f[1])].t = String(val).slice(0, 60);
+      else if (/^wf\d$/.test(f)) r.ws[Number(f[2])].f = val;
+    } else if (st === 'en') {
+      const o = DIR.en.find((x) => x.id === id); if (!o) return;
+      if (f === 'nm' || f === 'wk') o[f] = String(val).slice(0, 70);
+      else if (f === 'a') o.a = val;
+      else if (f === 'df') { o.df = val; if (val === 'Extreme' && o.g > 6) { o.g = 6; o.f = Math.min(o.f, 6); } stDone(false); return; }
+      else if (f === 'wf') o.wf = val;
+    } else if (st === 'ct') {
+      const o = DIR.ct.find((x) => x.id === id); if (!o) return;
+      if (f === 'sh') o.sh = val; else o[f] = String(val).slice(0, 70);
+    } else if (st === 'jr') {
+      const o = DIR.jr.find((x) => x.id === id); if (o && f === 'sh') o.sh = val;
+    }
+    syncShared();
+    if (sig() !== before) { persist(); if (cfg.url) { dirty = true; say('Saving\u2026', ''); clearTimeout(pushT); pushT = setTimeout(push, 500); } if (t.type === 'checkbox') render(true); }
+    else persist();
+  }
+
   function viewChase() {
     const c = S.chase;
     const pick = `<div class="card"><div class="lab">Start a chase</div><div class="row"><input type="text" id="chName" class="grow" maxlength="40" placeholder="Name (e.g. The river chase)">
@@ -518,7 +748,7 @@
     if (tab === 'sounds') { v.hidden = true; $('#soundsHost').hidden = false; return; }
     $('#soundsHost').hidden = true; v.hidden = false;
     const y = keep ? window.scrollY : 0;
-    v.innerHTML = tab === 'scenes' ? viewScenes() : tab === 'table' ? viewTable() : tab === 'messages' ? viewMessages() : tab === 'ready' ? viewReady() : tab === 'heat' ? viewHeat() : tab === 'chase' ? viewChase() : viewParty();
+    v.innerHTML = tab === 'scenes' ? viewScenes() : tab === 'table' ? viewTable() : tab === 'messages' ? viewMessages() : tab === 'ready' ? viewReady() : tab === 'heat' ? viewHeat() : tab === 'story' ? viewStory() : tab === 'chase' ? viewChase() : viewParty();
     if (keep) window.scrollTo(0, y);
   }
 
@@ -535,6 +765,8 @@
       case 'heat+': bumpHeat(1); break;
       case 'heat': bumpHeat(d); break;
       case 'heat-set': bumpHeat(Number(btn.dataset.n) - S.heat.n); break;
+      case 'sheets-refresh': takeSheets(); toast('Reading the character sheets\u2026'); return;
+      case 'key-set': S.key = btn.dataset.s || ''; S.kv = (Number(S.kv) || 0) + 1; break;
       case 'heat-party': S.heat.n = clamp(S.party.length, 0, 30); break;
       case 'heat-reset': if (!confirm('Reset Heat to 4, bank to 0 and forget the earned Heat Points?')) return; S.heat = { n: 4, points: 0, earned: [] }; $('#alert').hidden = true; break;
       case 'points': S.heat.points = clamp(S.heat.points + d, 0, 9); break;
@@ -709,8 +941,10 @@
     if (t) { tab = t.dataset.tab; document.querySelectorAll('[role=tab]').forEach((x) => x.setAttribute('aria-selected', String(x === t))); render(); if (tab === 'ready') { takeReady(); takeDiscord(true); } return; }
     if (e.target.closest('#alert')) { $('#alert').hidden = true; return; }
     if (e.target.closest('#lockBtn')) { store.del(SS, sessionStorage); players.forEach((p) => p.audio.pause()); if (EMBED && window.parent !== window) { window.parent.postMessage('director-lock', location.origin); return; } location.reload(); return; }
-    const b = e.target.closest('[data-a]'); if (b && b.type !== 'checkbox' && b.tagName !== 'SELECT') { if (/^ms-/.test(b.dataset.a)) msAction(b); else if (/^rd-/.test(b.dataset.a)) rdAction(b); else onAction(b); }
+    const b = e.target.closest('[data-a]'); if (b && b.type !== 'checkbox' && b.tagName !== 'SELECT') { if (/^ms-/.test(b.dataset.a)) msAction(b); else if (/^rd-/.test(b.dataset.a)) rdAction(b); else if (/^st-/.test(b.dataset.a)) storyAction(b); else onAction(b); }
   });
+  $('#app').addEventListener('change', storyChange);
+  $('#app').addEventListener('toggle', (e) => { const d = e.target; if (d && d.tagName === 'DETAILS' && d.dataset.k && (d.classList.contains('fold') || d.classList.contains('tip'))) { sd(); const v = d.open ? 1 : 0; if (DIR.sf[d.dataset.k] !== v) { DIR.sf[d.dataset.k] = v; persist(); } } }, true);
   $('#app').addEventListener('change', (e) => {
     const a = e.target.dataset && e.target.dataset.a;
     if (a === 'c-show') { S.chase.showTotal = e.target.checked; changed(); }

@@ -100,6 +100,19 @@
     const h = HELP[key];
     return `<details class="tb-help" data-k="${key}" ${openHelp.has(key) ? 'open' : ''}><summary>${h[0]}</summary><div class="tb-helpbody">${html || h[1]}${RR(HELP_RULES[key] || [])}</div></details>`;
   }
+  /* ---- a quieter layout: explanations hide behind a small "?", and long sections fold away. Both choices are remembered on this device. ---- */
+  const loadSet = (k) => { try { const a = JSON.parse(localStorage.getItem(k) || '[]'); return new Set(Array.isArray(a) ? a.filter((x) => typeof x === 'string') : []); } catch (e) { return new Set(); } };
+  const tipOpen = loadSet('tbTips');
+  let foldState = {};
+  try { const f = JSON.parse(localStorage.getItem('tbFold') || '{}'); if (f && typeof f === 'object') foldState = f; } catch (e) {}
+  const tipBtn = (k) => `<button type="button" class="tb-q" data-a="tip" data-k="${k}" aria-expanded="${tipOpen.has(k)}" aria-label="What is this?" title="What is this?">?</button>`;
+  const tipBody = (k, html) => (tipOpen.has(k) ? `<div class="tb-tipbody">${html}</div>` : '');
+  const tipRow = (k, label, html) => `<div class="tb-tiprow">${tipBtn(k)}<span>${label}</span></div>${tipBody(k, html)}`;
+  const helpRow = (k) => tipRow(k, HELP[k][0], HELP[k][1] + RR(HELP_RULES[k] || []));
+  const lab = (title, right, k) => `<div class="tb-lab"><span>${title}${k ? ' ' + tipBtn(k) : ''}</span><span>${right || ''}</span></div>`;
+  const foldOpen = (k, def) => (foldState[k] == null ? !!def : !!foldState[k]);
+  const fold = (k, title, right, body, def, force) => `<details class="tb-fold tb-sec" data-k="${k}" ${force || foldOpen(k, def) ? 'open' : ''} ${force ? 'data-force="1"' : ''}><summary><span class="tb-ft">${title}</span><span class="tb-fr">${right || ''}</span></summary><div class="tb-fb">${body}</div></details>`;
+  const bookRef = (t) => `<div class="rref"><b>Rule:</b> ${t}</div>`;
   const CHASE_RULES = { run: 'run', dash: 'extended', extended: 'extended', timed: 'extended' };
   const LADDER = [
     ['Building', 'Below 6', (n) => n < 6, 'No Heat Points yet, but every rise is a warning.'],
@@ -110,6 +123,29 @@
     ['\u2605 Third Heat Point', '12', (n) => n >= 12, 'The top of the clock. The pressure is at its worst.']
   ];
   const tierOf = (n) => LADDER.find((t) => t[2](n)) || LADDER[0];
+
+  /* ---- the Director's story switch: Point of No Return and Moment of Truth (Adventure book pp.200-201) ---- */
+  const lastTruth = () => !!(state && state.ph === 'mot');
+  function phaseBanner(s) {
+    if (!s || (s.ph !== 'pnr' && s.ph !== 'mot')) return '';
+    return s.ph === 'pnr'
+      ? `<div class="tb-sec tb-phase"><div class="tb-lab"><span>Point of No Return</span></div><div class="tb-note">There is no way back. From now on no long-term plan and no call for help to the authorities will work. When it ends, everyone Advances.${RR('pnr')}</div></div>`
+      : `<div class="tb-sec tb-phase"><div class="tb-lab"><span>Moment of Truth</span></div><div class="tb-note">The final Shot. The Heat has stopped rising, so it stays where it is. A Spotlight can no longer be won back with a coin flip. Nobody is a Hindrance by their cunning any more.${RR('mot')}</div></div>`;
+  }
+  /* the party's Travel Journal: only what the Director has chosen to show */
+  function journalBlock(s) {
+    const rv = s.rv && typeof s.rv === 'object' ? s.rv : null, jr = Array.isArray(s.jr) ? s.jr.filter((x) => typeof x === 'string' && x) : [];
+    const rows = [];
+    if (rv) {
+      if (rv.n) rows.push(`<div class="tb-jrow"><b>The Rival</b> ${esc(String(rv.n).slice(0, 40))}</div>`);
+      if (rv.d) rows.push(`<div class="tb-jrow"><b>Their Desire</b> ${esc(String(rv.d).slice(0, 80))}</div>`);
+      if (Array.isArray(rv.s) && rv.s.length) rows.push(`<div class="tb-jrow"><b>Strong Spots</b> ${rv.s.map((x) => esc(String(x).slice(0, 40))).join(', ')}</div>`);
+      if (Array.isArray(rv.w) && rv.w.length) rows.push(`<div class="tb-jrow"><b>Weak Spot found</b> ${rv.w.map((x) => esc(String(x).slice(0, 60))).join('; ')}</div>`);
+    }
+    jr.slice(0, 8).forEach((t) => rows.push(`<div class="tb-jrow tb-jnote">${esc(t.slice(0, 110))}</div>`));
+    if (!rows.length) return '';
+    return fold('journal', 'Travel Journal', `${rows.length} ${rows.length === 1 ? 'note' : 'notes'}`, `${rows.join('')}<div class="tb-note">A Weak Spot you know of can give you a Help when you use it against the Rival.${RR('journal')}</div>`, false);
+  }
 
   function heatBlock(s) {
     const h = s.heat || {}, n = num(h.n, 0, 30, 4);
@@ -238,10 +274,10 @@
       const cond = (c.cond || []).map((x) => `<span class="tb-chip">${esc(x)}</span>`).join('');
       let g = '';
       for (let i = 1; i <= 12; i++) g += `<span class="tb-pip ${i <= grit ? 'on' : ''} ${i === 8 ? 'bad' : ''} ${i === 12 ? 'hotbox' : ''}" ${i === 8 ? 'title="Bad Box"' : i === 12 ? 'title="Hot Box"' : ''}></span>`;
-      return `<div class="tb-pc"><div class="nm"><span>${esc(c.name || c.slug)}</span><em>Luck ${'\u2726'.repeat(luck) || '0'} \u00b7 Bullets ${bul}</em></div>
+      return `<div class="tb-pc"><div class="nm"><span>${esc(c.name || c.slug)}${s.key && s.key === c.slug ? ' <i class="tb-keyg" title="Holds the Key" aria-label="holds the Key">\ud83d\udddd</i>' : ''}</span><em>Luck ${'\u2726'.repeat(luck) || '0'} \u00b7 Bullets ${bul}</em></div>
         <div class="tb-pips">${g}</div>${cond ? `<div class="tb-chips">${cond}</div>` : ''}</div>`;
     }).join('');
-    return `<div class="tb-sec"><div class="tb-lab"><span>The party</span><span>Grit boxes marked</span></div>${rows}${help('rail')}<div class="tb-note">Red boxes are marked. The gold-edged 8th is the Bad Box and the red-edged 12th is the Hot Box.</div>${help('grit')}</div>`;
+    return `<div class="tb-sec">${lab('The party', 'Grit boxes marked', 'party')}${tipBody('party', '<p>Red boxes are marked. The gold-edged 8th is the Bad Box and the red-edged 12th is the Hot Box. A key marks whoever holds the Key.</p>')}${rows}${help('rail')}${help('grit')}</div>`;
   }
 
   /* telegram style: capitals, and every full stop becomes STOP (the same function as the site's telegram form) */
@@ -406,6 +442,75 @@
   };
   const keepLocalSpot = (slug, v) => { try { const L = localSpot(); L[slug] = v; localStorage.setItem('tbSpot', JSON.stringify(L)); } catch (e) {} };
 
+  /* ---- each character's extra sheet: Cash and gear. Kept on the board's server so the Director can see it; until the server script is
+     updated it stays on this device only. The starting contents come from each character's sheet (data/gear.json). ---- */
+  let serverSheet = false, gearSeed = {}, sheets = {}, sheetPend = {}, sheetT = 0, sheetLast = 0, sheetMsg = '';
+  let gearUi = { nm: '', d: '', k: 'g', where: 'bag', shop: 0 }, keyUi = { to: '', camp: false, msg: '' }, pendKey = {};
+  const SHEET_MAX = 5800;
+  const SHOP = [      // Adventure book, pp. 132 and 133 (printed numbers): name, price in $, kind, what it does
+    ['Pistol/Revolver', 1, 'f', 'Allows you to shoot'], ['Old Rifle', 1, 'f', 'Slow Reload. Shoots with +1'], ['Hunting Rifle', 2, 'f', 'Accurate, Slow Reload. Shoots with +1'],
+    ['Shotgun', 2, 'f', 'Impact, Slow Reload. Shoots with +1'], ['Machine Gun', 3, 'f', 'Rapid Fire. Shoots with +1'],
+    ['Bow', 2, 's', 'Silent, Single Shot'], ['Hunting Bow', 3, 's', 'Accurate, Silent, Single Shot. Shoots with +1'], ['Dynamite', 2, 's', 'Boom!, Single Shot'],
+    ['Knife', 1, 'm', 'Sharp'], ['Machete/Axe', 1, 'm', 'Melee Weapon, Sharp'], ['Club/Hammer', 1, 'm', 'Impact, Melee Weapon'], ['Boomerang', 2, 'm', 'Comes back when thrown'], ['Whip', 1, 'm', 'Melee Weapon. Grabs distant items'],
+    ['Compass', 1, 'g', 'Help to find your bearings or magnetic North'], ['Rope', 1, 'g', 'A long rope, very sturdy'], ['Tool-bag', 1, 'g', 'Help to repair objects or rides'], ['Lighter', 1, 'g', 'Help to light a fire'],
+    ['Lantern', 1, 'g', 'Help to see in the dark; Hindrance when hiding'], ['Winter Clothes', 1, 'g', 'Help to withstand cold or bad weather'], ['Grappling Hook', 1, 'g', 'Help to climb and swing'],
+    ['Camping Cookware', 1, 'g', 'Help to cook in a Camp'], ['First-aid Kit', 2, 'g', 'Help to treat wounds'], ['Lockpicking Set', 2, 'g', 'Help to pick locks and disarm traps'], ['Climbing Gear', 2, 'g', 'Help when climbing rock or ice'],
+    ['Musical Instrument', 2, 'g', 'Allows you to play and perform'], ['Elegant Clothes', 3, 'g', 'Help for stylish occasions; Hindrance to movement'], ['Radio', 3, 'g', 'Talk at a distance. Bulky'], ['Old Ride', 3, 'r', 'An old plane, ship or jeep']
+  ];
+  const KIND = { f: 'Firearm', m: 'Melee weapon', s: 'Single-shot weapon', g: 'Gear', r: 'Ride' };
+  const isWeapon = (it) => it.k === 'f' || it.k === 'm' || it.k === 's';
+  const isBulky = (it) => /bulky/i.test(`${it.n} ${it.d || ''}`);
+  const normItems = (a, max) => (Array.isArray(a) ? a : []).slice(0, max).filter((x) => x && typeof x === 'object' && String(x.n || '').trim()).map((x) => {
+    const k = 'fmsgr'.includes(x.k) && x.k ? x.k : 'g', it = { n: String(x.n).slice(0, 44), d: String(x.d || '').slice(0, 90), k };
+    if (k === 'f') { it.sp = num(x.sp, 0, 3, 0); it.ld = x.ld ? 1 : 0; }
+    if (k === 's') it.q = num(x.q, 0, 20, 1);
+    return it;
+  });
+  const normExp = (a) => (Array.isArray(a) ? a : []).slice(0, 8).filter((e) => e && String(e.x || '').trim()).map((e) => ({ t: e.t && 'asbr'.includes(e.t) ? e.t : 'a', x: String(e.x).slice(0, 80), u: e.u ? 1 : 0 }));
+  const normSheet = (x) => {
+    x = x && typeof x === 'object' ? x : {};
+    const c = x.camp && typeof x.camp === 'object' ? x.camp : {}, ad = Array.isArray(x.adv) ? x.adv : [], r = x.rd && typeof x.rd === 'object' ? x.rd : {};
+    return {
+      cash: num(x.cash, 0, 5, 1), on: normItems(x.on, 12), bag: normItems(x.bag, 12), pack: normItems(x.pack, 14),
+      exp: normExp(x.exp), camp: { a: num(c.a, 0, 3, 0), x: c.x ? 1 : 0, rm: num(c.rm, 0, 2, 0), fl: (Array.isArray(c.fl) ? c.fl : []).map((n) => String(n).slice(0, 14)).filter(Boolean).slice(0, 6) },
+      adv: [0, 1, 2].map((i) => num(ad[i], 0, 7, 0)),
+      rd: { n: String(r.n || '').slice(0, 30), t: 'bcnfa'.split('').filter((k) => String(r.t || '').includes(k)).join(''), sp: num(r.sp, 0, 3, 1), am: String(r.t || '').includes('a') ? 1 : 0, fl: num(r.fl, 0, 6, 0), ex: r.ex ? 1 : 0 },
+      sv: Number(x.sv) || 0
+    };
+  };
+  const sheetLocal = (slug) => { try { const o = JSON.parse(localStorage.getItem('tbSheet_' + slug) || 'null'); return o && typeof o === 'object' ? o : null; } catch (e) { return null; } };
+  const keepSheet = (slug, sh) => { try { localStorage.setItem('tbSheet_' + slug, JSON.stringify(sh)); } catch (e) {} };
+  const sheetOf = (slug) => { if (sheets[slug]) return sheets[slug]; const src = sheetLocal(slug) || gearSeed[slug], sh = normSheet(src || {}); if (src) sheets[slug] = sh; return sh; };
+  const sheetSlug = () => { const t = partyOf(state || {}).find((x) => x.slug === tabSel); return t ? t.slug : (me && me !== DIRME ? me : ''); };
+  const canSheet = (slug) => !!(state && state.playerEdit && me && me === slug);
+  function editSheet(slug, fn) {
+    if (!canSheet(slug)) return false;
+    const sh = sheetOf(slug), before = JSON.stringify(sh);
+    sheets[slug] = sh; sheetMsg = '';
+    fn(sh);
+    const after = JSON.stringify(sh);
+    if (after.length > SHEET_MAX && after.length > before.length) { sheets[slug] = normSheet(JSON.parse(before)); sheetMsg = 'Your sheet is full. Drop something before you add more.'; render(); return false; }
+    keepSheet(slug, sh); sheetPend[slug] = 1; sheetLast = Date.now();
+    render(); clearTimeout(sheetT); sheetT = setTimeout(flushSheets, 600);
+    return true;
+  }
+  async function flushSheets() {
+    sheetT = 0;
+    const jobs = sheetPend; sheetPend = {};
+    if (!serverSheet) return;      // an older server script: the sheet stays on this device
+    for (const slug of Object.keys(jobs)) {
+      try {
+        const r = await fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: cfg.tableWord || '', sheetw: { slug, sheet: normSheet(sheetOf(slug)) } }) });
+        const j = await r.json();
+        if (!j || !j.ok) throw new Error((j && j.error) || 'refused');
+        sheetMsg = ''; if (sheets[slug]) sheets[slug].sv = j.sv;
+      } catch (e) { sheetMsg = 'That did not reach the board (' + ((e && e.message) || 'offline') + '). It is kept on this device. Change something to try again.'; sheetPend[slug] = 1; }
+      render();
+    }
+  }
+  const addItem = (sh, sec, it) => { const a = sh[sec]; if (a.length < (sec === 'pack' ? 14 : 12)) a.push(it); };
+  const newItem = (n, d, k) => { const it = { n: String(n).slice(0, 44), d: String(d || '').slice(0, 90), k }; if (k === 'f') { it.sp = 0; it.ld = 1; } if (k === 's') it.q = 1; return it; };
+
   /* the roll in hand, and the last plain coin toss */
   const rr = { open: false, slug: '', att: '', sk: '', raw: 4, label: '', other: 0, luck: 0, free: false, diff: '', fx: {}, snap: null, freeNow: false, danger: false, gamble: false, gritDone: false, gritMsg: '', phase: 'idle', dice: [], dead: new Set(), canAllIn: false, msg: '', busy: false, spent: 0, coin: null, rescue: null };
   let cn = { busy: false, side: '' }, flipping = false;
@@ -542,6 +647,7 @@
   /* a coin: heads is a success, tails a failure. For a Spotlight the book works the other way round: tails brings it back. */
   async function doFlip(kind) {
     if (flipping || cn.busy) return;
+    if ((kind === 'spot' || kind === 'rescue') && lastTruth()) return;
     const side = flip(), ms = calm() ? 200 : 1500;
     const loose = kind === 'plain' || kind === 'poison';      // a coin on its own, not part of a roll
     if (loose) { cn = { busy: true, side: '', kind }; } else { rr.coin = { kind, spinning: true, side: '' }; }
@@ -711,8 +817,8 @@
       body += `<div class="tb-note">In an Opposed Roll you can spend only 1 Luck and cannot use a Spotlight.</div>`;
     } else if (rr.phase === 'spot') {
       body = `<p class="tb-tier extreme">Extreme Success</p><p class="tb-note">You spent a Spotlight: an Extreme Success, automatically. No dice are rolled. Describe what you do.</p>
-        ${rr.coin && !rr.coin.spinning ? (`<div class="tb-coinrow">${coinHtml(rr.coin)}<span>${rr.coin.side === 'tails' ? '<b>Tails.</b> The Spotlight comes back to you.' : '<b>Heads.</b> The Spotlight is spent.'}</span></div>`) : (rr.coin ? `<div class="tb-coinrow">${coinHtml(rr.coin)}<span>Flipping\u2026</span></div>` : '<p class="tb-note">Now flip a coin. Tails and you get the Spotlight back; heads and it is gone.</p>')}`;
-      acts = rr.coin ? '' : '<button type="button" class="tb-dirbtn" data-a="rr-coin" data-k="spot">Flip the coin</button>';
+        ${rr.coin && !rr.coin.spinning ? (`<div class="tb-coinrow">${coinHtml(rr.coin)}<span>${rr.coin.side === 'tails' ? '<b>Tails.</b> The Spotlight comes back to you.' : '<b>Heads.</b> The Spotlight is spent.'}</span></div>`) : (rr.coin ? `<div class="tb-coinrow">${coinHtml(rr.coin)}<span>Flipping\u2026</span></div>` : (lastTruth() ? '<p class="tb-note">It is the Moment of Truth, so there is no coin flip. This Spotlight is spent.</p>' : '<p class="tb-note">Now flip a coin. Tails and you get the Spotlight back; heads and it is gone.</p>'))}`;
+      acts = rr.coin ? '' : (lastTruth() ? '<div class="tb-note">Moment of Truth: no coin flip. This Spotlight is spent.</div>' : '<button type="button" class="tb-dirbtn" data-a="rr-coin" data-k="spot">Flip the coin</button>');
     } else {
       body = `<div class="tb-pool">${esc(rollTitle())}: ${rr.dice.length} dice${rr.spent ? ` (${rr.spent} Luck spent)` : ''}</div>${whyHtml(rr.snap)}${tray}${rr.phase === 'choose' ? `<p class="tb-note">That was no improvement, so you lose one of your successes. Which one do you give up?</p><div class="tb-rrrow wrap">${ss.map((s) => `<button type="button" class="tb-dirbtn tb-alt" data-a="rr-lose" data-i="${s.idx[0]}">Give up the ${esc(TIERS[lvl(s.size)][0])} (${NUMW[s.size]} ${s.face}s)</button>`).join('')}</div>` : resultHtml()}`;
       if (rr.phase === 'rolled') {
@@ -730,7 +836,7 @@
 
   function statsBlock(m, mine) {
     const st = stats[m.slug]; if (!st) return '';
-    let h = `<div class="tb-sec"><div class="tb-lab"><span>Attributes and skills</span><span>${mine ? 'tap a die to roll' : 'pool = Attribute + Skill'}</span></div>${mine ? '' : `<div class="tb-note tb-hint">To roll, tap \u201cI am playing ${esc(m.name || m.slug)}\u201d at the top of this page first. Then a die button works beside every skill.</div>`}`;
+    let h = mine ? '' : `<div class="tb-note tb-hint">To roll, tap \u201cI am playing ${esc(m.name || m.slug)}\u201d at the top of this page first. Then a die button works beside every skill.</div>`;
     ATTRS.forEach(([ak, al, sks]) => {
       const av = st.a[ak] || 0, pen = condPenalty(m, ak).n;
       h += `<div class="tb-attr"><div class="tb-ah"><b>${al}</b><span class="tb-dots">${diamonds(av)}</span>${pen ? `<em class="tb-pen">\u2212${pen} die${pen > 1 ? 's' : ''} from Conditions</em>` : ''}</div>`;
@@ -740,11 +846,11 @@
       });
       h += '</div>';
     });
-    return h + `${help('dice')}</div>`;
+    return fold('stats', 'Attributes and skills', mine ? 'tap a die to roll' : 'pool = Attribute + Skill', h + helpRow('dice'), true);
   }
   function featsBlock(m) {
     const st = stats[m.slug]; if (!st || !(st.f || []).length) return '';
-    return `<div class="tb-sec"><div class="tb-lab"><span>Feats</span></div><ul class="tb-feats">${st.f.map((f) => `<li><b>${esc(f.n)}</b><br>${esc(f.t)}</li>`).join('')}</ul><div class="tb-note">A Feat that gives a Free Re-roll? Tick \u201cI have a Free Re-roll\u201d before you roll.</div></div>`;
+    return fold('feats', 'Feats', String(st.f.length), `<ul class="tb-feats">${st.f.map((f) => `<li><b>${esc(f.n)}</b><br>${esc(f.t)}</li>`).join('')}</ul>${tipRow('freerr', 'A Feat with a Free Re-roll?', 'Tick \u201cI have a Free Re-roll\u201d before you roll.')}`, false);
   }
   function customBlock(m, mine) {
     if (!mine || !stats[m.slug]) return '';
@@ -756,7 +862,7 @@
     }).join('');
     const opt = (arr, cur) => arr.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`).join('');
     const skills = [].concat(...ATTRS.map((a) => a[2])).map((k) => [k, cap1(k)]);
-    return `<div class="tb-sec"><div class="tb-lab"><span>My own rolls</span><span>${list.length} of 12</span></div>${rows || '<div class="tb-note">Make a roll you use a lot, such as Smooth + Speech with a Free Re-roll, and it will sit here on one button.</div>'}
+    return fold('rolls', 'My own rolls', `${list.length} of 12`, `${rows || '<div class="tb-note">Make a roll you use a lot, such as Smooth + Speech with a Free Re-roll, and it will sit here on one button.</div>'}
       <details class="tb-help" ${cb.open ? 'open' : ''} data-k="cb"><summary>Make a new roll</summary><div class="tb-helpbody">
       <input class="tb-in" id="cbName" maxlength="30" placeholder="Name it (for example: Talk my way in)" value="${esc(cb.name)}">
       <div class="tb-rrrow"><label><input type="checkbox" data-a="cb-raw" ${cb.raw ? 'checked' : ''}> Just a number of dice</label></div>
@@ -765,29 +871,110 @@
       <div class="tb-rrrow"><span>Standing Help (+1) or Hindrance (\u22121)</span><span class="tb-stepper"><button type="button" class="tb-step" data-a="cb-m" data-d="-1" aria-label="Down">\u2212</button><b>${cb.m > 0 ? '+' : ''}${cb.m}</b><button type="button" class="tb-step" data-a="cb-m" data-d="1" aria-label="Up">+</button></span></div>`}
       <div class="tb-rrrow"><label><input type="checkbox" data-a="cb-free" ${cb.free ? 'checked' : ''}> Has a Free Re-roll</label></div>
       <div class="tb-rrrow"><button type="button" class="tb-dirbtn" data-a="cust-save" ${list.length >= 12 ? 'disabled' : ''}>Save this roll</button></div>
-      <div class="tb-note">Saved on this device only. Any Attribute can go with any Skill.</div></div></details></div>`;
+      <div class="tb-note">Saved on this device only. Any Attribute can go with any Skill.</div></div></details>`, false);
   }
   function spotBlock(m, mine) {
     const s = spotOf(m), isMe = me === m.slug;
     let pips = ''; for (let i = 1; i <= 3; i++) pips += `<span class="tb-star ${i <= s ? 'on' : ''}" aria-hidden="true">\u2605</span>`;
     const friends = !mine ? [] : partyOf(state).filter((f) => f.slug !== m.slug && f.dr && f.dr.f && !f.dr.s);
     const res = rr.rescue && isMe ? rr.rescue : null;
-    return `<div class="tb-lab" style="margin-top:8px"><span>Spotlight</span><span>${mine ? `<button type="button" class="tb-step" data-a="spot-d" data-d="-1" aria-label="Spotlight down">\u2212</button> <b>${s}</b> <button type="button" class="tb-step" data-a="spot-d" data-d="1" aria-label="Spotlight up">+</button>` : s + ' of 3'}</span></div>
-      <div class="tb-pips">${pips}</div>
-      <div class="tb-note">Up to 3. Spend one for an automatic Extreme Success, to save a friend at the Death Roulette, to avoid or remove any Condition (even Broken), to save a ride, or to do something epic. Then flip a coin: tails and it comes back.${RR('spotlight')}</div>
+    const tip = `<p>Up to 3. Spend one for an automatic Extreme Success, to save a friend at the Death Roulette, to avoid or remove any Condition (even Broken), to save a ride, or to do something epic. ${lastTruth() ? 'In the Moment of Truth there is no coin flip: it is spent for good.' : 'Then flip a coin: tails and it comes back.'}</p>${isMe && !serverSpot ? '<p>Your Spotlight count is kept on this device until the board\u2019s server is updated.</p>' : ''}${RR('spotlight')}`;
+    return `${lab(`Spotlight <span class="tb-stars">${pips}</span>`, mine ? `<span class="tb-stepper"><button type="button" class="tb-step" data-a="spot-d" data-d="-1" aria-label="Spotlight down">\u2212</button><b>${s}</b><button type="button" class="tb-step" data-a="spot-d" data-d="1" aria-label="Spotlight up">+</button></span>` : s + ' of 3', 'spot')}${tipBody('spot', tip)}
       ${mine && num(m.luck, 0, 9, 1) >= 6 && s < 3 ? '<div class="tb-rrrow"><button type="button" class="tb-dirbtn tb-alt" data-a="spot-swap">Swap 6 Luck for a Spotlight</button></div>' : ''}
       ${friends.map((f) => `<div class="tb-rrrow"><button type="button" class="tb-dirbtn tb-alt" data-a="rescue" data-s="${esc(f.slug)}" ${s < 1 ? 'disabled' : ''}>Spend a Spotlight to save ${esc(f.name || f.slug)}</button></div>`).join('')}
-      ${res ? `<div class="tb-note">You saved ${esc(res.name)}. They add a Lethal Bullet but they live. Flip the coin: <b>tails</b> and ${esc(res.name)} gains a Spotlight.</div>${rr.coin && rr.coin.kind === 'rescue' ? `<div class="tb-coinrow">${coinHtml(rr.coin)}<span>${rr.coin.spinning ? 'Flipping\u2026' : rr.coin.side === 'tails' ? `<b>Tails.</b> ${esc(res.name)} gains a Spotlight.` : '<b>Heads.</b> Nothing more.'}</span></div>` : '<div class="tb-rrrow"><button type="button" class="tb-dirbtn" data-a="rr-coin" data-k="rescue">Flip the coin</button></div>'}` : ''}
-      ${isMe && !serverSpot ? '<div class="tb-note">The Spotlight count is kept on this device until the board\u2019s server is updated.</div>' : ''}`;
+      ${res ? `<div class="tb-note">You saved ${esc(res.name)}. They add a Lethal Bullet but they live.${lastTruth() ? '' : ` Flip the coin: <b>tails</b> and ${esc(res.name)} gains a Spotlight.`}</div>${rr.coin && rr.coin.kind === 'rescue' ? `<div class="tb-coinrow">${coinHtml(rr.coin)}<span>${rr.coin.spinning ? 'Flipping\u2026' : rr.coin.side === 'tails' ? `<b>Tails.</b> ${esc(res.name)} gains a Spotlight.` : '<b>Heads.</b> Nothing more.'}</span></div>` : (lastTruth() ? '<div class="tb-note">Moment of Truth: no coin flip for this Spotlight.</div>' : '<div class="tb-rrrow"><button type="button" class="tb-dirbtn" data-a="rr-coin" data-k="rescue">Flip the coin</button></div>')}` : ''}`;
   }
   function coinBlock(isMe) {
     if (!isMe) return '';
     const m = meChar(), poisoned = !!(m && Array.isArray(m.cond) && m.cond.includes('Poisoned'));
     const result = cn.busy ? `${coinHtml({ spinning: true })}<span>Flipping\u2026</span>`
       : (cn.side ? `${coinHtml({ side: cn.side, ooze: cn.kind === 'poison' && cn.side === 'heads' ? (Date.now() - (cn.at || 0)) / 1000 : null })}<span>${cn.kind === 'poison' ? esc(cn.msg || '') : (cn.side === 'heads' ? '<b>Heads.</b> Success.' : '<b>Tails.</b> Failure.')}</span>` : '');
-    return `<div class="tb-lab" style="margin-top:8px"><span>Flip a coin</span><span>heads: success, tails: failure</span></div>
-      <div class="tb-coinrow">${result}<button type="button" class="tb-dirbtn" data-a="coin" ${cn.busy ? 'disabled' : ''}>Flip a coin</button>${poisoned ? `<button type="button" class="tb-dirbtn tb-alt" data-a="coin" data-k="poison" ${cn.busy ? 'disabled' : ''}>Poisoned: flip for this Turn</button>` : ''}</div>
-      <div class="tb-note">${poisoned ? 'You are Poisoned: at the start of each Turn, flip. <b>Heads</b> and you lose 1 Grit, marked for you. ' : ''}For any other coin toss the Director asks for.</div>`;
+    const tip = `<p>Heads: success. Tails: failure. Use it for any coin toss the Director asks for.</p>${poisoned ? '<p>You are Poisoned: at the start of each Turn, flip. <b>Heads</b> and you lose 1 Grit, marked for you.</p>' : ''}`;
+    return `${lab('Coin', `<button type="button" class="tb-mini" data-a="coin" ${cn.busy ? 'disabled' : ''}>Flip a coin</button>${poisoned ? ` <button type="button" class="tb-mini" data-a="coin" data-k="poison" ${cn.busy ? 'disabled' : ''}>Poisoned: flip for this Turn</button>` : ''}`, 'coin')}${tipBody('coin', tip)}${result ? `<div class="tb-coinrow">${result}</div>` : ''}`;
+  }
+
+  /* ---- the Key: one per adventure, shown with a marker. Its holder can hand it on; losing it by a failed roll costs Grit instead ---- */
+  const KEYG = '\ud83d\udddd';
+  function keyBlock(m, isMe, mine) {
+    const holder = state.key ? partyOf(state).find((x) => x.slug === state.key) : null;
+    const tip = `<p>There is one Key in the adventure, and it is shown here with a marker. Failing a roll can never make you lose it: you lose 1 Grit instead, and if you are out of Grit the Director picks a Condition for you.</p><p>You can pass it to a friend for free at a Camp. Anywhere else, passing it costs 1 Grit. The Director can take it only when you are captured or Left for Dead, when a Rival or their right hand takes it (for 1 Heat Point), or at the Point of No Return and the Moment of Truth.</p>${bookRef('Adventure book, pp. 138\u2013139')}`;
+    if (!mine) return holder && holder.slug === m.slug ? `<div class="tb-keyrow"><span class="tb-keyg" aria-hidden="true">${KEYG}</span> <b>${esc(m.name || m.slug)} holds the Key.</b></div>` : '';
+    const others = partyOf(state).filter((x) => x.slug !== m.slug);
+    const note = keyUi.msg ? `<div class="tb-note">${esc(keyUi.msg)}</div>` : '';
+    if (holder && holder.slug === m.slug) {
+      if (!others.some((x) => x.slug === keyUi.to)) keyUi.to = others[0] ? others[0].slug : '';
+      return `${lab(`${KEYG} The Key`, 'you hold it', 'key')}${tipBody('key', tip)}
+        <div class="tb-rrrow"><select data-a="key-to" aria-label="Hand the Key to">${others.map((x) => `<option value="${esc(x.slug)}" ${x.slug === keyUi.to ? 'selected' : ''}>${esc(x.name || x.slug)}</option>`).join('')}</select>
+        <label><input type="checkbox" data-a="key-camp" ${keyUi.camp ? 'checked' : ''}> at Camp (free)</label></div>
+        <div class="tb-rrrow"><button type="button" class="tb-dirbtn tb-alt" data-a="key-give" ${others.length ? '' : 'disabled'}>Hand it over${keyUi.camp ? '' : ' (\u22121 Grit)'}</button><button type="button" class="tb-dirbtn tb-alt" data-a="key-risk">A roll put it at risk (\u22121 Grit)</button></div>${note}`;
+    }
+    if (holder) return `${lab(`${KEYG} The Key`, `${esc(holder.name || holder.slug)} holds it`, 'key')}${tipBody('key', tip)}${note}`;
+    return `${lab(`${KEYG} The Key`, 'nobody holds it', 'key')}${tipBody('key', tip)}<div class="tb-rrrow"><button type="button" class="tb-dirbtn tb-alt" data-a="key-take">Pick it up</button></div>${note}`;
+  }
+  function keyAct(act) {
+    const m = meChar(); if (!m || !state.playerEdit) return;
+    const grit = num(m.grit, 0, 12, 0);
+    const cost = (why) => {
+      if (grit >= 12) return { patch: {}, msg: `${why} You are out of Grit, so the Director picks a Condition for you instead.` };
+      const g = markGrit(m, 1); return { patch: g.patch, msg: `${why} ${g.msg}` };
+    };
+    if (act === 'take') { keyUi.msg = 'You picked up the Key.'; editMine({ keyTo: me }); return; }
+    if (act === 'risk') { const c = cost('A roll put the Key at risk, so you lose 1 Grit instead of the Key.'); keyUi.msg = c.msg; editMine(c.patch); return; }
+    if (act === 'give') {
+      const to = partyOf(state).find((x) => x.slug === keyUi.to); if (!to) return;
+      if (keyUi.camp) { keyUi.msg = `You passed the Key to ${to.name || to.slug} at Camp. It is free.`; editMine({ keyTo: to.slug }); }
+      else { const c = cost(`You passed the Key to ${to.name || to.slug} outside Camp, which costs 1 Grit.`); keyUi.msg = c.msg; editMine(Object.assign({ keyTo: to.slug }, c.patch)); }
+    }
+  }
+
+  /* ---- Cash and gear ---- */
+  function magPips(it) {
+    let h = `<span class="tb-mag ld ${it.ld ? 'on' : ''}"></span><span class="tb-mgsep"></span>`;
+    for (let i = 1; i <= 3; i++) h += `<span class="tb-mag ${i <= it.sp ? 'on' : ''}"></span>`;
+    return h;
+  }
+  function gearRow(sec, i, it, can, cash) {
+    const ds = `data-sec="${sec}" data-i="${i}"`;
+    const mini = (a, label, extra, dis) => `<button type="button" class="tb-mini" data-a="${a}" ${ds} ${extra || ''} ${dis ? 'disabled' : ''}>${label}</button>`;
+    let ex = '';
+    if (it.k === 'f') {
+      ex = `<div class="tb-mags"><span class="tb-magpips" role="img" aria-label="${it.ld ? 'A mag in the weapon' : 'Weapon empty'}, ${it.sp} spare mag${it.sp === 1 ? '' : 's'}">${magPips(it)}</span><span class="tb-magtxt">${it.ld ? 'loaded' : 'empty'} + ${it.sp} spare</span></div>`;
+      if (can) ex += `<div class="tb-gbtns">${it.ld ? mini('g-empty', 'Mag emptied') : mini('g-reload', 'Reload', '', it.sp < 1)}${mini('g-sp', '\u2212 spare', 'data-d="-1"', it.sp < 1)}${mini('g-sp', '+ spare', 'data-d="1"', it.sp > 2)}${mini('g-mags', '+2 mags (1$)', '', cash < 1 || it.sp > 2)}</div>`;
+    } else if (it.k === 's') {
+      ex = `<div class="tb-mags"><span class="tb-magtxt">Shots left</span>${can ? `<span class="tb-stepper"><button type="button" class="tb-step" data-a="g-q" data-d="-1" ${ds} aria-label="One fewer">\u2212</button><b>${it.q}</b><button type="button" class="tb-step" data-a="g-q" data-d="1" ${ds} aria-label="One more">+</button></span>` : ` <b>${it.q}</b>`}</div>`;
+    }
+    const where = can ? (it.k === 'r' ? `<button type="button" class="tb-link" data-a="g-del" ${ds}>drop</button>`
+      : `<select data-a="g-move" ${ds} aria-label="Move ${esc(it.n)}">${[['on', 'On you'], ['bag', 'In the bag'], ['pack', 'In the backpack'], ['del', 'Drop it']].map(([v, l]) => `<option value="${v}" ${v === sec ? 'selected' : ''}>${l}</option>`).join('')}</select>`) : '';
+    return `<div class="tb-gi"><div class="tb-gtop"><span class="tb-gn"><b>${esc(it.n)}</b>${it.d ? `<em>${esc(it.d)}</em>` : ''}</span>${where}</div>${ex}</div>`;
+  }
+  function gearBlock(m, isMe) {
+    const sh = sheetOf(m.slug), can = canSheet(m.slug);
+    const list = (sec, title, items, hint) => `<div class="tb-gh"><span>${title}</span><span>${hint || ''}</span></div>${items.length ? items.map(([i, it]) => gearRow(sec, i, it, can, sh.cash)).join('') : '<div class="tb-dim">Nothing.</div>'}`;
+    const idx = (a, f) => a.map((it, i) => [i, it]).filter(([, it]) => f(it));
+    const onWep = sh.on.filter(isWeapon), packWep = sh.pack.filter(isWeapon);
+    const warn = [];
+    if (onWep.length > 3) warn.push('You carry more than 3 weapons on you. Move one to the backpack.');
+    if (onWep.filter(isBulky).length > 1) warn.push('Only one Bulky weapon can be on you.');
+    if (packWep.length > 3) warn.push('The backpack holds up to 3 more weapons.');
+    if (packWep.filter(isBulky).length > 1) warn.push('Only one Bulky weapon fits in the backpack.');
+    let coins = ''; for (let i = 1; i <= 5; i++) coins += can ? `<button type="button" class="tb-cash ${i <= sh.cash ? 'on' : ''}" data-a="cash-set" data-n="${i}" aria-label="Cash ${i}$">$</button>` : `<span class="tb-cash ${i <= sh.cash ? 'on' : ''}">$</span>`;
+    const cashTip = `<p>You can hold between 0$ and 5$, and you start with 1$. Most things cost 1$ to 3$. Selling something gets you a third of its price. On the Black Market everything costs 1$ more (never under 1$). Whenever you buy a gun you get 1 Mag for free.</p>${bookRef('Adventure book, pp. 131\u2013133 \u00b7 Core book, pp. 108\u2013111')}`;
+    const magTip = `<p>Each weapon holds 1 Mag and you can carry up to 3 spare. Only four things empty a Mag: <b>a failed roll to shoot</b>, <b>Full Auto</b> (+1 to the roll), <b>Covering Fire</b>, and <b>Bad Luck</b> (the Director says one is lost or ruined). Reloading is a Quick Action; a Slow Reload weapon needs a Full Action. Single Shot weapons count shots, not Mags.</p><p>You can carry 3 weapons on you (only one Bulky). The bag takes a Quick Action to reach into; the backpack takes a full Turn, and a full backpack can be a Hindrance.</p>${bookRef('Adventure book, pp. 128\u2013137')}`;
+    const stepper = can ? `<span class="tb-stepper"><button type="button" class="tb-step" data-a="cash-d" data-d="-1" aria-label="Cash down">\u2212</button><b>${sh.cash}$</b><button type="button" class="tb-step" data-a="cash-d" data-d="1" aria-label="Cash up">+</button></span>` : `${sh.cash}$`;
+    const shop = can ? `<details class="tb-help" data-k="gadd" ${openHelp.has('gadd') ? 'open' : ''}><summary>Buy or add something</summary><div class="tb-helpbody">
+        <div class="tb-rrrow"><select data-a="g-shop" aria-label="Something to buy">${SHOP.map((x, i) => `<option value="${i}" ${i === gearUi.shop ? 'selected' : ''}>${esc(x[0])} \u2013 ${x[1]}$</option>`).join('')}</select><button type="button" class="tb-dirbtn tb-alt" data-a="g-buyitem" ${(SHOP[gearUi.shop] || [0, 9])[1] > sh.cash ? 'disabled' : ''}>Buy</button></div>
+        <div class="tb-note">Costs Cash. A gun comes with 1 free Mag. For anything the Director gives you or you find, add it below.</div>
+        <input class="tb-in" id="gNm" maxlength="44" placeholder="Name" value="${esc(gearUi.nm)}"><input class="tb-in" id="gDesc" maxlength="90" placeholder="What it does (optional)" value="${esc(gearUi.d)}">
+        <div class="tb-rrrow wrap"><select data-a="g-k" aria-label="What kind of thing">${['g', 'f', 'm', 's', 'r'].map((k) => `<option value="${k}" ${k === gearUi.k ? 'selected' : ''}>${KIND[k]}</option>`).join('')}</select><select data-a="g-where" aria-label="Where to put it">${[['on', 'On you'], ['bag', 'In the bag'], ['pack', 'In the backpack']].map(([v, l]) => `<option value="${v}" ${v === gearUi.where ? 'selected' : ''}>${l}</option>`).join('')}</select><button type="button" class="tb-dirbtn tb-alt" data-a="g-add">Add</button></div></div></details>` : '';
+    const body = `${lab('Cash', stepper, 'cash')}${tipBody('cash', cashTip)}<div class="tb-cashrow">${coins}</div>
+      ${tipRow('mags', 'How Mags and carrying work', magTip)}
+      ${warn.map((w) => `<div class="tb-warn">${esc(w)}</div>`).join('')}
+      ${list('on', 'On you', idx(sh.on, (it) => it.k !== 'r'), `${onWep.length} of 3 weapons`)}
+      ${idx(sh.on, (it) => it.k === 'r').length ? list('on', 'Ride', idx(sh.on, (it) => it.k === 'r')) : ''}
+      ${list('bag', 'In the bag', idx(sh.bag, () => true), 'a Quick Action')}
+      ${list('pack', 'In the backpack', idx(sh.pack, () => true), 'a full Turn')}
+      ${shop}${sheetMsg ? `<div class="tb-note tb-err">${esc(sheetMsg)}</div>` : ''}${!serverSheet ? `<div class="tb-note">${isMe ? 'Kept on this device until the board\u2019s server is updated.' : 'Shown as on their sheet at the start. Live changes appear once the board\u2019s server is updated.'}</div>` : ''}`;
+    return fold('gear', 'Cash and gear', `${sh.cash}$ \u00b7 ${onWep.length} weapon${onWep.length === 1 ? '' : 's'}`, body, true);
   }
 
   /* clicks and changes inside the roller, the custom rolls and the Spotlight */
@@ -835,6 +1022,183 @@
   });
   panel.addEventListener('input', (e) => { if (e.target && e.target.id === 'cbName') { cb.name = e.target.value; cb.open = true; } });
 
+  /* clicks and changes for the "?" tips, Cash and gear, and the Key */
+  panel.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    const a = b.dataset.a, d = Number(b.dataset.d), sec = b.dataset.sec, i = Number(b.dataset.i);
+    if (a === 'tip') {
+      const k = b.dataset.k; if (tipOpen.has(k)) tipOpen.delete(k); else tipOpen.add(k);
+      try { localStorage.setItem('tbTips', JSON.stringify([...tipOpen])); } catch (x) {}
+      render(); return;
+    }
+    if (a === 'key-take' || a === 'key-give' || a === 'key-risk') { keyAct(a.slice(4)); return; }
+    const at = (sh) => sh[sec] && sh[sec][i];
+    if (a === 'cash-d') editSheet(me, (sh) => { sh.cash = clampN(sh.cash + d, 0, 5); });
+    else if (a === 'cash-set') editSheet(me, (sh) => { const n = Number(b.dataset.n); sh.cash = sh.cash === n ? n - 1 : n; });
+    else if (a === 'g-empty') editSheet(me, (sh) => { const it = at(sh); if (it) it.ld = 0; });
+    else if (a === 'g-reload') editSheet(me, (sh) => { const it = at(sh); if (it && it.sp > 0) { it.sp -= 1; it.ld = 1; } });
+    else if (a === 'g-sp') editSheet(me, (sh) => { const it = at(sh); if (it) it.sp = clampN((it.sp || 0) + d, 0, 3); });
+    else if (a === 'g-mags') editSheet(me, (sh) => { const it = at(sh); if (it && sh.cash >= 1 && it.sp < 3) { sh.cash -= 1; it.sp = Math.min(3, it.sp + 2); } });
+    else if (a === 'g-q') editSheet(me, (sh) => { const it = at(sh); if (it) it.q = clampN((it.q || 0) + d, 0, 20); });
+    else if (a === 'g-del') editSheet(me, (sh) => { if (sh[sec] && sh[sec][i]) sh[sec].splice(i, 1); });
+    else if (a === 'g-buyitem') {
+      const x = SHOP[gearUi.shop];
+      editSheet(me, (sh) => {
+        if (!x || sh.cash < x[1]) return;
+        const it = newItem(x[0], x[3], x[2]), to = x[2] === 'r' ? 'on' : (isWeapon(it) && sh.on.filter(isWeapon).length < 3 ? 'on' : 'bag');
+        if (sh[to].length >= 12) { sheetMsg = 'That place is full. Drop something first.'; return; }
+        sh.cash -= x[1]; sh[to].push(it);
+      });
+    }
+    else if (a === 'g-add') {
+      const nm = (gearUi.nm || '').trim(); if (!nm) { sheetMsg = 'Give it a name first.'; render(); return; }
+      const ok = editSheet(me, (sh) => {
+        const to = sh[gearUi.where] ? gearUi.where : 'bag';
+        if (sh[to].length >= (to === 'pack' ? 14 : 12)) { sheetMsg = 'That place is full. Drop something first.'; return; }
+        sh[to].push(newItem(nm, gearUi.d, gearUi.k));
+      });
+      if (ok && !sheetMsg) { gearUi.nm = ''; gearUi.d = ''; render(); }
+    }
+  });
+  panel.addEventListener('change', (e) => {
+    const t = e.target, a = t && t.dataset && t.dataset.a; if (!a) return;
+    if (a === 'g-move') {
+      editSheet(me, (sh) => {
+        const from = sh[t.dataset.sec], n = Number(t.dataset.i), it = from && from[n]; if (!it) return;
+        if (t.value === 'del') { from.splice(n, 1); return; }
+        const to = sh[t.value]; if (!to || to === from) return;
+        if (to.length >= (t.value === 'pack' ? 14 : 12)) { sheetMsg = 'That place is full.'; return; }
+        from.splice(n, 1); to.push(it);
+      });
+    }
+    else if (a === 'g-shop') { gearUi.shop = Number(t.value) || 0; render(); }
+    else if (a === 'g-k') { gearUi.k = t.value; }
+    else if (a === 'g-where') { gearUi.where = t.value; }
+    else if (a === 'key-to') { keyUi.to = t.value; }
+    else if (a === 'key-camp') { keyUi.camp = t.checked; render(); }
+  });
+  panel.addEventListener('input', (e) => {
+    const t = e.target; if (!t) return;
+    if (t.id === 'gNm') gearUi.nm = t.value; else if (t.id === 'gDesc') gearUi.d = t.value;
+  });
+
+  /* clicks and changes for Experiences, Camp, Advancement and the ride */
+  panel.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    const a = b.dataset.a, i = Number(b.dataset.i), d = Number(b.dataset.d), n = Number(b.dataset.n), cn2 = b.dataset.c, m = meChar();
+    const clearCond = (name) => condsOf(m).filter((x) => x !== name);
+    if (a === 'x-add') {
+      const x = (expUi.x || '').trim(); if (!x) { sheetMsg = 'Write the Experience first.'; render(); return; }
+      if (editSheet(me, (sh) => { if (sh.exp.length < 8) sh.exp.push({ t: expUi.t, x: x.slice(0, 80), u: 0 }); })) { expUi.x = ''; render(); }
+    }
+    else if (a === 'x-del') editSheet(me, (sh) => { sh.exp.splice(i, 1); });
+    else if (a === 'x-use') editSheet(me, (sh) => { if (sh.exp[i]) sh.exp[i].u = sh.exp[i].u ? 0 : 1; });
+    else if (a === 'x-new') editSheet(me, (sh) => { sh.exp.forEach((x) => { x.u = 0; }); });
+    else if (a === 'x-scar') { expUi.t = 's'; render(); const f = panel.querySelector('#xTxt'); if (f) f.focus(); }
+    else if (a === 'camp-a') editSheet(me, (sh) => { sh.camp.a = sh.camp.a === n ? n - 1 : n; });
+    else if (a === 'camp-new') {
+      campMsg = 'A new Camp: everyone recovers their Grit, and Relaxed from the last Camp ends.';
+      editSheet(me, (sh) => { sh.camp.a = 0; sh.camp.x = 0; });
+      if (m && condsOf(m).includes('Relaxed')) editMine({ cond: clearCond('Relaxed') });
+    }
+    else if (a === 'camp-day') { campMsg = 'A new day: you can try again, and you can remove 2 more Conditions.'; editSheet(me, (sh) => { sh.camp.rm = 0; sh.camp.fl = []; }); }
+    else if (a === 'cd-free') { if (m) editMine({ cond: clearCond(cn2) }); }
+    else if (a === 'cd-done') { if (m) { campMsg = `${cn2} removed.`; editSheet(me, (sh) => { if (sh.camp.rm < 2) sh.camp.rm += 1; }); editMine({ cond: clearCond(cn2) }); } }
+    else if (a === 'cd-fail') { campMsg = `${cn2}: it did not work. Try again tomorrow.`; editSheet(me, (sh) => { if (!sh.camp.fl.includes(cn2)) sh.camp.fl.push(cn2); }); }
+    else if (a === 'cd-luck') { if (m && num(m.luck, 0, 9, 1) >= 2) { campMsg = `${cn2} removed for 2 Luck.`; editSheet(me, (sh) => { if (sh.camp.rm < 2) sh.camp.rm += 1; }); editMine({ cond: clearCond(cn2), luck: num(m.luck, 0, 9, 1) - 2 }); } }
+    else if (a === 'cd-spot') { if (m && spotOf(m) >= 1) { campMsg = `${cn2} removed with a Spotlight. Flip a coin: tails and the Spotlight comes back.`; editMine({ cond: clearCond(cn2), spot: spotOf(m) - 1 }); } }
+    else if (a === 'rd-t') editSheet(me, (sh) => { const k = b.dataset.k; sh.rd.t = sh.rd.t.includes(k) ? sh.rd.t.replace(k, '') : sh.rd.t + k; const max = sh.rd.t.includes('a') ? 6 : 3; sh.rd.fl = Math.min(sh.rd.fl, max); });
+    else if (a === 'rd-sp') editSheet(me, (sh) => { sh.rd.sp = clampN(sh.rd.sp + d, 0, 3); });
+    else if (a === 'rd-fl') editSheet(me, (sh) => { sh.rd.fl = sh.rd.fl === n ? n - 1 : n; sh.rd.ex = 0; });
+    else if (a === 'rd-hit') editSheet(me, (sh) => { const max = sh.rd.t.includes('a') ? 6 : 3; if (sh.rd.fl >= max) sh.rd.ex = 1; else sh.rd.fl += 1; });
+    else if (a === 'rd-fix') editSheet(me, (sh) => { sh.rd.fl = n >= 9 ? 0 : Math.max(0, sh.rd.fl - n); });
+    else if (a === 'rd-new') editSheet(me, (sh) => { sh.rd = { n: '', t: '', sp: 1, am: 0, fl: 0, ex: 0 }; });
+  });
+  panel.addEventListener('change', (e) => {
+    const t = e.target, a = t && t.dataset && t.dataset.a; if (!a) return;
+    if (a === 'x-t') { expUi.t = t.value; render(); }
+    else if (a === 'camp-x') editSheet(me, (sh) => { sh.camp.x = t.checked ? 1 : 0; if (!sh.camp.x && sh.camp.a > 2) sh.camp.a = 2; });
+    else if (a === 'adv-bit') editSheet(me, (sh) => { const i = Number(t.dataset.i), bit = Number(t.dataset.b); sh.adv[i] = t.checked ? (sh.adv[i] | bit) : (sh.adv[i] & ~bit); });
+    else if (a === 'adv-luck') {
+      const m = meChar(), i = Number(t.dataset.i); if (!m || !t.checked) { render(); return; }
+      if (editSheet(me, (sh) => { sh.adv[i] |= 4; })) editMine({ luck: Math.min(9, num(m.luck, 0, 9, 1) + 1) });
+    }
+    else if (a === 'rd-name') editSheet(me, (sh) => { sh.rd.n = t.value.trim().slice(0, 30); });
+  });
+  panel.addEventListener('input', (e) => { if (e.target && e.target.id === 'xTxt') expUi.x = e.target.value; });
+
+
+  /* ===== Experiences, Camp and Conditions, Advancement, and the ride (Adventure book pp. 224-233, Core book pp. 104-107) ===== */
+  let expUi = { t: 'a', x: '' }, campMsg = '';
+  const EXPT = { a: ['Achievement', 'I survived the sandstorm'], s: ['Scar', 'I could not save him'], b: ['Bond', 'I can rely on Raymond'], r: ['Reputation', 'They know I never cooperate'] };
+  const condsOf = (m) => (Array.isArray(m.cond) ? m.cond : []);
+  function expBlock(m) {
+    const sh = sheetOf(m.slug), can = canSheet(m.slug), due = !!(m.dr && m.dr.f && !m.dr.s);
+    const rows = sh.exp.map((e, i) => `<div class="tb-xp"><span class="tb-xt tb-xt-${e.t}">${EXPT[e.t][0]}</span><span class="tb-xx ${e.u ? 'used' : ''}">${esc(e.x)}</span>${can ? `<button type="button" class="tb-mini" data-a="x-use" data-i="${i}" title="Each Experience can be called into play once per Session">${e.u ? 'used' : 'use'}</button><button type="button" class="tb-link" data-a="x-del" data-i="${i}" aria-label="Delete this Experience">\u2715</button>` : (e.u ? '<em class="tb-dim">used</em>' : '')}</div>`).join('');
+    const tip = `<p>An Experience is a short sentence about something that changed you. There are four kinds: an <b>Achievement</b> (a lesson learned, something great done), a <b>Scar</b> (you suffered or were let down), a <b>Bond</b> (a friend, lover or rival) and a <b>Reputation</b> (people have heard about you).</p><p>An Experience works like a small custom Feat: you or the Director can call it into play for Help or Hindrance, but only once per Session, when it fits well. Usually Achievements help and Scars hinder, but not always. At the end of a Shot the Director can ask you to erase or change one that no longer fits.</p><p>Ask yourself at the end of a Shot: did I face a fear, get close to someone, learn something, risk not making it, deal with my past, or spark anger or gratitude? If yes, talk to the Director. Anyone who is Left for Dead and comes back always gets a Scar connected to it.</p>${bookRef('Adventure book, pp. 230\u2013233')}`;
+    const add = can && sh.exp.length < 8 ? `<div class="tb-rrrow wrap"><select data-a="x-t" aria-label="What kind of Experience">${['a', 's', 'b', 'r'].map((k) => `<option value="${k}" ${k === expUi.t ? 'selected' : ''}>${EXPT[k][0]}</option>`).join('')}</select></div><input class="tb-in" id="xTxt" maxlength="80" placeholder="${esc(EXPT[expUi.t][1])}" value="${esc(expUi.x)}"><div class="tb-rrrow"><button type="button" class="tb-dirbtn tb-alt" data-a="x-add">Add</button>${sh.exp.some((e) => e.u) ? '<button type="button" class="tb-link" data-a="x-new">A new Session starts</button>' : ''}</div>` : '';
+    const body = `${due ? `<div class="tb-warn">You were Left for Dead. If you come back into the action you always suffer a Scar connected to your demise.${can ? ' <button type="button" class="tb-link" data-a="x-scar">Write the Scar</button>' : ''}</div>` : ''}${rows || '<div class="tb-dim">None yet. Your first one is usually earned in the first Shot or two.</div>'}${add}${tipRow('exp', 'What are Experiences?', tip)}${sheetMsg && can ? `<div class="tb-note tb-err">${esc(sheetMsg)}</div>` : ''}`;
+    return fold('exp', 'Experiences', sh.exp.length ? `${sh.exp.length} noted` : 'none yet', body, false, due && can);
+  }
+
+  const CONDREM = {
+    Tired: ['Eat a hot meal and get some good sleep.'],
+    Hurt: ['Medical care, or at Camp a friend uses an action: Focus + Heal, Critical Success. Treating yourself is at \u22121.', 1],
+    Nervous: ['At Camp, use an action to relax, enjoy a hobby or indulge a bit.'],
+    'Like a Fool': ['Prove your worth or earn someone\u2019s respect, or at Camp a friend uses an action: Smooth + Heal, Critical Success.', 1],
+    Distracted: ['Spend 2 Luck on any Focus roll, or at Camp use an action to do absolutely nothing and clear your mind.', 0, 'luck'],
+    Scared: ['Face the subject of your fear and win, or at Camp use an action to confide in a friend, who uses an action to listen.'],
+    Broken: ['A couple of days in hospital, or at Camp a friend uses an action: Focus + Heal, Extreme Success.', 1],
+    Relaxed: ['Lost when you would next suffer a Condition, or at the start of your next Camp.', 0, 'free'],
+    Poisoned: ['The right antidote: at Camp you or a friend uses an action: Focus + Heal, Critical Success, with the tools.', 1],
+    Stunned: ['At Camp, use an action to do nothing at all and let your senses settle.'],
+    Frozen: ['At Camp, use an action to get warm by a fire or under heavy blankets.'],
+    Weak: ['A day of complete rest and a warm meal, or at Camp a friend cooks for you: Smooth + Heal, Critical Success. Cooking for yourself is at \u22121.', 1]
+  };
+  function campBlock(m) {
+    const sh = sheetOf(m.slug), can = canSheet(m.slug), c = sh.camp, held = condsOf(m), allowed = 2 + (c.x ? 1 : 0), luck = num(m.luck, 0, 9, 1), spot = spotOf(m);
+    let pips = ''; for (let i = 1; i <= allowed; i++) pips += can ? `<button type="button" class="tb-pip lg ${i <= c.a ? 'on' : ''}" data-a="camp-a" data-n="${i}" aria-label="Camp action ${i}"></button>` : `<span class="tb-pip lg ${i <= c.a ? 'on' : ''}"></span>`;
+    const rows = held.map((n) => {
+      const r = CONDREM[n] || ['Ask the Director how this one is removed.'], failed = c.fl.includes(n), full = c.rm >= 2;
+      const note = r[2] === 'free' ? '' : failed ? '<em class="tb-dim">Tried and failed today: try again tomorrow.</em>' : full ? '<em class="tb-dim">Two Conditions already removed today.</em>' : '';
+      const btns = can ? `<div class="tb-gbtns">${r[2] === 'free' ? `<button type="button" class="tb-mini" data-a="cd-free" data-c="${esc(n)}">Remove ${esc(n)}</button>`
+        : `<button type="button" class="tb-mini" data-a="cd-done" data-c="${esc(n)}" ${failed || full ? 'disabled' : ''}>It worked: remove it</button><button type="button" class="tb-mini" data-a="cd-fail" data-c="${esc(n)}" ${failed || full ? 'disabled' : ''}>It failed</button>${r[2] === 'luck' ? `<button type="button" class="tb-mini" data-a="cd-luck" data-c="${esc(n)}" ${luck < 2 || full ? 'disabled' : ''}>Spend 2 Luck</button>` : ''}<button type="button" class="tb-mini" data-a="cd-spot" data-c="${esc(n)}" ${spot < 1 ? 'disabled' : ''}>Use a Spotlight</button>`}</div>` : '';
+      return `<div class="tb-gi"><div class="tb-gn"><b>${esc(n)}</b><em>${esc(r[0])}</em></div>${note}${btns}</div>`;
+    }).join('');
+    const tip = `<p>You can set up Camp once per Session, somewhere safe. Everyone recovers all lost Grit. Each Adventurer then takes <b>2 actions</b> from: Investigate, Heal, Fix, Comfort, Resources, Explore, Advice or Job. The group can agree to extend Camp: everyone gains one more action, but <b>the Heat rises by 1</b>, so tell the Director.</p><p>You can remove up to <b>2 Conditions each day</b>. If an attempt fails, you cannot try that same Condition again until another day has passed. A Spotlight removes a Condition of any kind, even Broken (then flip a coin: tails and it comes back). Relaxed ends at your next Camp or the next time you would suffer a Condition.</p>${bookRef('Adventure book, pp. 97\u2013101 and 224\u2013227')}`;
+    const body = `${lab('Camp actions', can ? `<span class="tb-pips">${pips}</span>` : `${c.a} of ${allowed}`)}
+      ${can ? `<div class="tb-rrrow"><label><input type="checkbox" data-a="camp-x" ${c.x ? 'checked' : ''}> Camp extended (+1 action, Heat +1: tell the Director)</label></div><div class="tb-rrrow"><button type="button" class="tb-dirbtn tb-alt" data-a="camp-new">A new Camp</button><button type="button" class="tb-dirbtn tb-alt" data-a="camp-day">A new day</button></div>` : ''}
+      ${lab('Conditions removed today', `${c.rm} of 2`)}
+      ${rows || '<div class="tb-dim">You have no Conditions.</div>'}${campMsg ? `<div class="tb-note">${esc(campMsg)}</div>` : ''}${tipRow('camp', 'How Camp and healing work', tip)}`;
+    return fold('camp', 'Camp and healing', `${c.rm} of 2 removed today`, body, false);
+  }
+
+  function advBlock(m) {
+    const sh = sheetOf(m.slug), can = canSheet(m.slug), done = sh.adv.filter((b) => b === 7).length;
+    const bits = [[1, '2 Skill Points placed'], [2, '1 Feat chosen'], [4, '+1 Luck taken']];
+    const rows = sh.adv.map((b, i) => `<div class="tb-adv"><b>Advancement ${i + 1}</b>${bits.map(([bit, l]) => can ? `<label><input type="checkbox" data-a="adv-${bit === 4 ? 'luck' : 'bit'}" data-i="${i}" data-b="${bit}" ${b & bit ? 'checked' : ''}${bit === 4 && b & bit ? ' disabled' : ''}> ${l}</label>` : `<span class="tb-advs ${b & bit ? 'on' : ''}">${b & bit ? '\u2713' : '\u25cb'} ${l}</span>`).join('')}</div>`).join('');
+    const tip = `<p>When you Advance you gain <b>2 Skill Points</b> to place freely, <b>1 Feat</b> of your choice from any Role or Trope, and <b>1 Luck</b>. You Advance after a Point of No Return and before the Moment of Truth, up to <b>3 times</b> in all (6 Skill Points and 3 Feats).</p><p>Once you have Advanced 3 times, at the next Point of No Return or Moment of Truth you can reassign 2 Skill Points and/or swap one Feat. If you do neither, you gain 1 more Luck.</p>${bookRef('Adventure book, pp. 228\u2013229')}`;
+    return fold('adv', 'Advancement', `${done} of 3`, `${rows}${can ? '<div class="tb-note">Ticking \u201c+1 Luck taken\u201d adds the Luck to you now.</div>' : ''}${tipRow('adv', 'When and how do I Advance?', tip)}`, false);
+  }
+
+  const RIDET = [['b', 'Bike'], ['c', 'Car'], ['n', 'Nautical'], ['f', 'Flying'], ['a', 'Armored']];
+  function rideBlock(m) {
+    const sh = sheetOf(m.slug), can = canSheet(m.slug), r = sh.rd, armored = r.t.includes('a'), max = armored ? 6 : 3;
+    const old = (sh.on.find((x) => x.k === 'r') || {}).n || '', name = r.n || old;
+    let sh6 = ''; for (let i = 1; i <= max; i++) sh6 += can ? `<button type="button" class="tb-shield ${i <= r.fl ? 'on' : ''} ${i > 3 ? 'plate' : ''}" data-a="rd-fl" data-n="${i}" aria-label="Armor shield ${i}"></button>` : `<span class="tb-shield ${i <= r.fl ? 'on' : ''} ${i > 3 ? 'plate' : ''}"></span>`;
+    const hasRide = !!(name || r.t || r.fl || r.ex);
+    const uncommon = /[nfa]/.test(r.t) ? '<div class="tb-note">Nautical, flying and armored rides are uncommon: driving one is at \u22121 unless you have the right Feat (Proven Driver, or Military Background for armored). Aces ignore it.</div>' : '';
+    const state2 = r.ex ? '<div class="tb-warn">The ride exploded spectacularly. Everyone still on board loses 6 Grit.</div>' : (r.fl >= max ? '<div class="tb-warn">The ride is smoking and acting up. The next time it would lose Armor, it explodes and everyone aboard loses 6 Grit.</div>' : '');
+    const tip = `<p>Speed is 1, 2 or 3 (0 for a real junker) and is the Speed you start a Chase with. A ride has <b>3 Armor</b> shields (6 if armored). Fill one whenever it loses Armor, from the left. With all shields full it starts to smoke; the next time it would lose Armor it <b>explodes</b>, and everyone still on board loses <b>6 Grit</b>.</p><p>To repair it you need peace and quiet, for example a Focus + Fix roll at Camp: a Critical Success recovers 1 Armor, an Extreme 2, an Impossible all of it. Common rides (bikes, cars, Speed 1 boats) cost 3$; faster or rarer ones you have to steal or earn.</p>${bookRef('Core book, pp. 104\u2013107')}`;
+    const body = `${can ? `<input class="tb-in" data-a="rd-name" maxlength="30" placeholder="Name your ride" value="${esc(r.n)}" aria-label="Ride name">` : `<div class="tb-gn"><b>${esc(name || 'No ride')}</b></div>`}
+      <div class="tb-chips">${RIDET.map(([k, l]) => can ? `<button type="button" class="tb-chip ${r.t.includes(k) ? 'on' : ''}" data-a="rd-t" data-k="${k}" aria-pressed="${r.t.includes(k)}">${l}</button>` : (r.t.includes(k) ? `<span class="tb-chip on">${l}</span>` : '')).join('')}</div>
+      ${lab('Speed', can ? `<span class="tb-stepper"><button type="button" class="tb-step" data-a="rd-sp" data-d="-1" aria-label="Speed down">\u2212</button><b>${r.sp}</b><button type="button" class="tb-step" data-a="rd-sp" data-d="1" aria-label="Speed up">+</button></span>` : String(r.sp))}
+      ${lab('Armor', `${max - r.fl} of ${max} left`)}<div class="tb-shields">${sh6}</div>${state2}
+      ${can ? `<div class="tb-gbtns"><button type="button" class="tb-mini" data-a="rd-hit" ${r.ex ? 'disabled' : ''}>Ride loses 1 Armor</button><button type="button" class="tb-mini" data-a="rd-fix" data-n="1" ${r.ex || !r.fl ? 'disabled' : ''}>Repaired: Critical (+1)</button><button type="button" class="tb-mini" data-a="rd-fix" data-n="2" ${r.ex || !r.fl ? 'disabled' : ''}>Extreme (+2)</button><button type="button" class="tb-mini" data-a="rd-fix" data-n="9" ${r.ex || !r.fl ? 'disabled' : ''}>Impossible (all)</button>${r.ex || r.fl ? '<button type="button" class="tb-mini" data-a="rd-new">A new ride</button>' : ''}</div>` : ''}
+      ${uncommon}${tipRow('ride', 'How rides work', tip)}`;
+    return fold('ride', 'Ride', hasRide ? `${esc(name || 'ride')} \u00b7 Speed ${r.sp}${r.ex ? ' \u00b7 wrecked' : ''}` : 'none', body, false);
+  }
+
   function characterBlock(s, m) {
     const ch = chars.find((c) => c.slug === m.slug) || {};
     const mine = !!s.playerEdit && me === m.slug;
@@ -846,21 +1210,27 @@
     }
     const chips = mine
       ? CONDS.map((x) => `<button type="button" class="tb-chip ${held.includes(x) ? 'on' : ''}" data-a="cond" data-c="${esc(x)}" aria-pressed="${held.includes(x)}">${esc(x)}</button>`).join('')
-      : (held.length ? held.map((x) => `<span class="tb-chip on">${esc(x)}</span>`).join('') : '<span class="tb-note">No Conditions.</span>');
+      : (held.length ? held.map((x) => `<span class="tb-chip on">${esc(x)}</span>`).join('') : '<span class="tb-dim">No Conditions.</span>');
     const head = `<div class="tb-char">${ch.portrait ? `<img src="${esc(ch.portrait)}" alt="${esc(ch.name || m.name)}">` : ''}<div><div class="tb-cname">${esc(ch.name || m.name || m.slug)}</div><div class="tb-crole">${esc([ch.role, ch.tagline].filter(Boolean).join(' \u00b7 '))}</div></div></div>`;
     const isMe = me === m.slug;
+    const whoTip = s.playerEdit ? 'Tap a Grit box to set how many are marked; tap it again to take one back. Luck, the Spotlight, Conditions, Cash and gear are yours to change too.' : 'The Director marks Grit, Luck and Conditions for now. They may let you tick your own later.';
     const who = isMe
-      ? `<div class="tb-note">You are playing ${esc(m.name || ch.name)}. ${s.playerEdit ? 'Tap a Grit box to set how many are marked; tap it again to take one back. Luck and Conditions are yours to change too.' : 'The Director marks Grit, Luck and Conditions for now. They may let you tick your own later.'} <button type="button" class="tb-link" data-a="notme">Not me</button></div>`
-      : `<div class="tb-me"><button type="button" class="tb-dirbtn" data-a="me" data-s="${esc(m.slug)}">I am playing ${esc(m.name || ch.name)}</button></div>${s.playerEdit ? '' : '<div class="tb-note">The Director marks Grit, Luck and Conditions for now. Choosing your character lets you read your telegrams and send your own.</div>'}`;
+      ? `<div class="tb-note">You are playing ${esc(m.name || ch.name)}. ${tipBtn('who')} <button type="button" class="tb-link" data-a="notme">Not me</button></div>${tipBody('who', whoTip)}`
+      : `<div class="tb-me"><button type="button" class="tb-dirbtn" data-a="me" data-s="${esc(m.slug)}">I am playing ${esc(m.name || ch.name)}</button>${s.playerEdit ? '' : ' ' + tipBtn('who')}</div>${s.playerEdit ? '' : tipBody('who', 'The Director marks Grit, Luck and Conditions for now. Choosing your character lets you read your telegrams and send your own.')}`;
     const sheet = ch.sheet ? `<div class="tb-note"><a href="${esc(ch.sheet)}" target="_blank" rel="noopener">Open ${esc(m.name || ch.name)}\u2019s character sheet (PDF)</a></div>` : '';
-    const roulette = `<div class="tb-sec">
-      <div class="tb-lab" style="margin-top:8px"><span>Death Roulette: Lethal Bullets</span><span>${bul} of 6</span></div><div class="tb-cylwrap">${cylinder(bul, m.dr)}</div>${rouletteNote(m)}${mine ? `<div class="tb-rollrow"><button type="button" class="tb-dirbtn" data-a="roll">Roll the Death Roulette</button><span class="tb-note">or tap the number you rolled on your own die:</span>${m.dr && m.dr.f && !m.dr.s ? '<button type="button" class="tb-dirbtn" data-a="spot">A friend spends a Spotlight to save me</button>' : ''}<span class="tb-nums">${[1,2,3,4,5,6].map((n) => `<button type="button" class="tb-step" data-a="rolled" data-n="${n}" aria-label="I rolled a ${n}">${n}</button>`).join('')}</span></div>` : ''}${help('roulette')}</div>`;
-    return `<div class="tb-sec">${head}${who}
-      <div class="tb-lab" style="margin-top:8px"><span>Grit</span><span>${grit} of 12 marked</span></div><div class="tb-pips">${g}</div>
-      <div class="tb-note">Gold edge: the Bad Box (a Condition). Red edge: the Hot Box (2 Luck, and the next failed Dangerous Roll sends you to the Death Roulette).</div>
-      <div class="tb-lab" style="margin-top:8px"><span>Luck</span><span>${mine ? `<button type="button" class="tb-step" data-a="luck" data-d="-1" aria-label="Luck down">\u2212</button> <b>${luck}</b> <button type="button" class="tb-step" data-a="luck" data-d="1" aria-label="Luck up">+</button>` : '\u2726'.repeat(luck) || '0'}</span></div>
+    const gritTip = `<p>Gold edge: the Bad Box (a Condition). Red edge: the Hot Box (2 Luck, and the next failed Dangerous Roll sends you to the Death Roulette).</p>${HELP.grit[1]}${RR(HELP_RULES.grit)}`;
+    const urgent = !!(m.dr && m.dr.f && !m.dr.s);
+    const roulette = fold('roulette', 'Death Roulette', `${bul} of 6 Lethal Bullets`, `${cylinderBlock(m, mine, bul)}${helpRow('roulette')}`, false, urgent);
+    const vitals = `<div class="tb-sec">${head}${who}
+      ${lab('Grit', `${grit} of 12 marked`, 'gritbox')}${tipBody('gritbox', gritTip)}<div class="tb-pips">${g}</div>
+      ${lab('Luck', mine ? `<span class="tb-stepper"><button type="button" class="tb-step" data-a="luck" data-d="-1" aria-label="Luck down">\u2212</button><b>${luck}</b><button type="button" class="tb-step" data-a="luck" data-d="1" aria-label="Luck up">+</button></span>` : '\u2726'.repeat(luck) || '0')}
       ${spotBlock(m, mine)}${coinBlock(isMe)}
-      <div class="tb-lab" style="margin-top:8px"><span>Conditions</span></div><div class="tb-chips">${chips}</div>${saveMsg ? `<div class="tb-note tb-err">${esc(saveMsg)}</div>` : ''}${sheet}${help('grit')}</div>${rollerBlock(m, mine)}${statsBlock(m, isMe)}${customBlock(m, isMe)}${featsBlock(m)}${roulette}${isMe ? noticeBlock(s, true) : ''}${isMe ? recBlock() : ''}${telegramBlock(m, ch, isMe)}`;
+      ${lab('Conditions', '')}<div class="tb-chips">${chips}</div>${saveMsg ? `<div class="tb-note tb-err">${esc(saveMsg)}</div>` : ''}
+      ${keyBlock(m, isMe, mine)}${sheet}</div>`;
+    return `${vitals}${rollerBlock(m, mine)}${gearBlock(m, isMe)}${statsBlock(m, isMe)}${customBlock(m, isMe)}${featsBlock(m)}${expBlock(m)}${isMe ? campBlock(m) : ''}${advBlock(m)}${rideBlock(m)}${roulette}${isMe ? noticeBlock(s, true) : ''}${isMe ? recBlock() : ''}${telegramBlock(m, ch, isMe)}`;
+  }
+  function cylinderBlock(m, mine, bul) {
+    return `<div class="tb-cylwrap">${cylinder(bul, m.dr)}</div>${rouletteNote(m)}${mine ? `<div class="tb-rollrow"><button type="button" class="tb-dirbtn" data-a="roll">Roll the Death Roulette</button><span class="tb-note">or tap the number you rolled on your own die:</span>${m.dr && m.dr.f && !m.dr.s ? '<button type="button" class="tb-dirbtn" data-a="spot">A friend spends a Spotlight to save me</button>' : ''}<span class="tb-nums">${[1,2,3,4,5,6].map((n) => `<button type="button" class="tb-step" data-a="rolled" data-n="${n}" aria-label="I rolled a ${n}">${n}</button>`).join('')}</span></div>` : ''}`;
   }
 
   /* ===== messages with the Director: one thread per character, kept on the board's own server ===== */
@@ -913,7 +1283,7 @@
     if (!isMe) return `<div class="tb-sec"><div class="tb-note">\u2709 Press \u201cI am playing ${esc(m.name || nm)}\u201d above to write to the Director as ${esc(m.name || nm)} and read the replies.</div></div>`;
     const on = !!thread.msgOn;
     return `<div class="tb-sec tb-tgform"><div class="tb-lab"><span>\u2709 Messages with the Director</span></div>
-      <div class="tb-note">You are writing as <b>${esc(String(m.name || nm).toUpperCase())}</b>. Only the Director replies here. Messages sit on the table board\u2019s own server, tucked away rather than secret.</div>
+      <div class="tb-note">Writing as <b>${esc(String(m.name || nm).toUpperCase())}</b>. ${tipBtn('tg')}</div>${tipBody('tg', 'Only the Director replies here. Messages sit on the table board\u2019s own server, tucked away rather than secret.')}
       ${threadHtml()}
       ${on ? `<textarea id="tgText" class="tb-in" rows="3" maxlength="500" placeholder="Write your message. Every full stop will be sent as STOP.">${esc(tgDraft)}</textarea>
       <div class="tb-tgpre"><span class="tb-lab"><span>As wired</span></span><pre id="tgPre">${esc(telegramize(tgDraft) || '\u2026')}</pre></div>
@@ -962,16 +1332,19 @@
     for (const slug of Object.keys(jobs)) {
       const m = partyOf(state).find((x) => x.slug === slug); if (!m) continue;
       try {
-        const r = await fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: cfg.tableWord || '', player: { slug, grit: m.grit, luck: m.luck, bul: num(m.bul, 1, 6, 1), dr: m.dr ? { r: m.dr.r, f: m.dr.f, s: m.dr.s ? 1 : 0, q: m.dr.q } : undefined, cond: m.cond || [], spot: spotOf(m) } }) });
+        const pk = pendKey[slug]; delete pendKey[slug];
+        const r = await fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: cfg.tableWord || '', player: { slug, grit: m.grit, luck: m.luck, bul: num(m.bul, 1, 6, 1), dr: m.dr ? { r: m.dr.r, f: m.dr.f, s: m.dr.s ? 1 : 0, q: m.dr.q } : undefined, cond: m.cond || [], spot: spotOf(m), keyTo: pk } }) });
         const j = await r.json();
         if (!j || !j.ok) throw new Error((j && j.error) || 'refused');
         saveMsg = ''; m.mr = j.mr; seenRev = j.rev; if (j.spot != null) serverSpot = true;
+        if (j.key != null) { state.key = String(j.key); state.kv = Number(j.kv) || 0; }
       } catch (e) { saveMsg = 'That did not reach the board (' + ((e && e.message) || 'offline') + '). Try again.'; lastSave = 0; }
       render();
     }
   }
   function editChar(slug, patch) {
     const m = partyOf(state).find((x) => x.slug === slug); if (!m || !state.playerEdit) return;
+    if (Object.prototype.hasOwnProperty.call(patch, 'keyTo')) { patch = Object.assign({}, patch); state.key = String(patch.keyTo || ''); state.kv = (Number(state.kv) || 0) + 1; pendKey[slug] = state.key; delete patch.keyTo; }
     Object.assign(m, patch); if (patch.spot != null) keepLocalSpot(slug, patch.spot);
     pend[slug] = true; lastSave = Date.now(); saveMsg = '';
     render(); clearTimeout(sendT); sendT = setTimeout(flushEdits, 450);
@@ -996,7 +1369,7 @@
     if (mem && mem.slug === me && panelOpen) markRead();
     syncMark();
     const strip = (!mem && unread()) ? `<div class="tb-sec tb-msgstrip"><button type="button" class="tb-dirbtn" data-tab="${esc(me)}" data-a="gomsg">\u2709 A message from the Director</button></div>` : '';
-    const content = mem ? characterBlock(state, mem) : `${strip}${noticeBlock(state)}${whereBlock(state)}${heatBlock(state)}${chaseBlock(state.chase)}${partyBlock(state)}`;
+    const content = phaseBanner(state) + (mem ? characterBlock(state, mem) : `${strip}${noticeBlock(state)}${whereBlock(state)}${heatBlock(state)}${chaseBlock(state.chase)}${journalBlock(state)}${partyBlock(state)}`);
     panel.innerHTML = `<div class="tb-head"><span>The table board</span><button class="tb-x" type="button" aria-label="Close the board">\u00d7</button></div>
       <div class="tb-split">${tabsBar(state)}<div class="tb-main">${content}</div></div>
       <div class="tb-foot"><span class="${failed ? 'tb-err' : ''}">${failed ? 'Connection lost. Showing the last news.' : esc(when(state))}</span><button type="button" data-a="refresh">refresh</button></div>
@@ -1029,11 +1402,17 @@
       if (!document.hidden) {
         const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 12000);
         try {
-          const u = cfg.url + (cfg.url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(cfg.tableWord || '') + (me && me !== DIRME ? '&slug=' + encodeURIComponent(me) : '') + '&_=' + Date.now();
+          const wantSheet = sheetSlug();
+          const u = cfg.url + (cfg.url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(cfg.tableWord || '') + (me && me !== DIRME ? '&slug=' + encodeURIComponent(me) : '') + (wantSheet ? '&sheet=' + encodeURIComponent(wantSheet) : '') + '&_=' + Date.now();
           const r = await fetch(u, { signal: ctl.signal });
           const j = await r.json();
           if (!j || !j.ok || !j.state) throw new Error('bad');
           failed = false;
+          if ('sheet' in j) {      // the server script knows about sheets
+            serverSheet = true;
+            if (wantSheet && j.sheet && typeof j.sheet === 'object') { if (!sheetPend[wantSheet] && !sheetT && Date.now() - sheetLast > 3500) { sheets[wantSheet] = normSheet(j.sheet); keepSheet(wantSheet, sheets[wantSheet]); } }
+            else if (wantSheet && wantSheet === me && sheetLocal(me) && state && state.playerEdit && !sheetPend[me] && !sheetT) { sheetPend[me] = 1; sheetT = setTimeout(flushSheets, 300); }      // a copy kept on this device goes up to the server once
+          }
           askId = String(j.ask || ''); askMine = j.mine === 'y' || j.mine === 'n' ? j.mine : ''; showAsk();
           if (sendT || Date.now() - lastSave < 3500) { /* the player is ticking their own sheet: do not overwrite it with an older picture */ }
           else {
@@ -1061,7 +1440,12 @@
     if (on) { mark(false); render(); poll(); }
   }
   panel.addEventListener('toggle', (e) => {
-    const d = e.target; if (!d || !d.classList || !d.classList.contains('tb-help')) return;
+    const d = e.target; if (!d || !d.classList) return;
+    if (d.classList.contains('tb-fold')) {
+      if (!d.dataset.force && foldState[d.dataset.k] !== d.open) { foldState[d.dataset.k] = d.open; try { localStorage.setItem('tbFold', JSON.stringify(foldState)); } catch (x) {} }
+      return;
+    }
+    if (!d.classList.contains('tb-help')) return;
     if (d.open) openHelp.add(d.dataset.k); else openHelp.delete(d.dataset.k);
     try { localStorage.setItem('tbHelpSeen', '1'); } catch (x) {}
   }, true);
@@ -1085,7 +1469,7 @@
     else if (e.target.closest('[data-a="director"]')) { mode = 'code'; codeMsg = ''; renderCode(); }
     else if (e.target.closest('[data-a="back"]')) { mode = 'board'; codeMsg = ''; wantDir = false; render(); }
     else if (e.target.closest('[data-a="notdir"]')) { wantDir = false; setMe(''); renderCode(); }
-    else if (e.target.closest('[role=tab]')) { tabSel = e.target.closest('[role=tab]').dataset.tab; render(); }
+    else if (e.target.closest('[role=tab]')) { tabSel = e.target.closest('[role=tab]').dataset.tab; render(); poll(); }
     else if (e.target.closest('[data-a="me"]')) { setMe(e.target.closest('[data-a="me"]').dataset.s); loadThread().then(() => render()); render(); }
     else if (e.target.closest('[data-a="notme"]')) { me = ''; try { localStorage.removeItem('tbMe'); } catch (x) {} thread = { msgs: [], msgOn: false }; threadFor = ''; announceMe(); render(); }
     else if (e.target.closest('[data-a="tg-send"]')) sendTelegram();
@@ -1156,6 +1540,7 @@
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && cfg) poll(); });
 
+  fetch('data/gear.json').then((r) => (r.ok ? r.json() : {})).then((c) => { gearSeed = c || {}; if (state && panelOpen) render(); }).catch(() => {});
   fetch('data/stats.json').then((r) => (r.ok ? r.json() : {})).then((c) => { stats = c || {}; if (state && panelOpen) render(); }).catch(() => {});
   fetch('data/characters.json').then((r) => (r.ok ? r.json() : {})).then((c) => { chars = (c && c.characters) || []; if (state && panelOpen) render(); }).catch(() => {});
   fetch('data/config.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((c) => {
