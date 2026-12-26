@@ -358,3 +358,6 @@ span.tb-shield { cursor: default; }
 .tb-jrow { font-size: 13px; line-height: 1.4; padding: 3px 0; border-bottom: 1px dotted rgba(201,163,74,.25); }
 .tb-jrow b { color: #e6c46a; font-weight: normal; letter-spacing: .04em; margin-right: 6px; font-size: 12px; text-transform: uppercase; }
 .tb-jnote { font-style: italic; }
+.tb-pip.cap { opacity: .25; }
+.tb-rrrow select.tb-in { flex: 1 1 0; min-width: 0; width: auto; margin: 0; }
+.tb-chip[disabled] { opacity: .55; cursor: default; }

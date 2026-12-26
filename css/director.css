@@ -142,3 +142,10 @@ details.tip[open] > summary { background: rgba(201,163,74,.15); }
 .card select, .card input[type=text] { max-width: 100%; min-width: 0; }
 #enP, #apH { min-width: 0; }
 #enP { flex: 1; }
+.tipl { margin: 4px 0 6px 16px; padding: 0; font-size: 12px; line-height: 1.4; }
+.tipl li { margin: 3px 0; }
+.gloss p { margin: 5px 0; font-size: 12px; line-height: 1.4; }
+.crew { margin: 6px 0 8px; }
+.crew ul { margin: 4px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.5; }
+.crew li span { opacity: .75; }
+.crew li i { opacity: .5; }

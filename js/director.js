@@ -19,7 +19,7 @@
   if (EMBED) document.documentElement.classList.add('embed');
   const CONDITIONS = ['Tired', 'Hurt', 'Nervous', 'Like a Fool', 'Distracted', 'Scared', 'Broken', 'Relaxed', 'Poisoned', 'Stunned', 'Frozen', 'Weak'];
   const RR = (k) => (window.ruleRef ? window.ruleRef(k) : '');      // where a rule is in the books (js/rules.js)
-  const KINDS = { run: 'A Run (on foot)', speed: 'A ride chase (Need and Speed)', dash: 'A short dash', extended: 'Slip away', timed: 'Escape against the clock', pool: 'A sneak away (pooled roll)', battle: 'An air battle' };
+  const KINDS = { run: 'A Run (on foot)', speed: 'A ride chase (Need and Speed)', dash: 'A short dash', extended: 'Slip away', timed: 'Escape against the clock', cumul: 'Keep rolling until you slip', best: 'Best of 3 or 5', foot: 'A chase on foot (no ride)', pool: 'A sneak away (pooled roll)', battle: 'An air battle' };
 
   /* What the players may see for each scene: places only, nothing that gives the next scene away. Editable on the Table tab. */
   const LABELS = { 1: 'Dinner at the Ritz, Cairo', 2: 'Up the Nile', 3: 'The far bank', 4: 'The ridge', 5: 'The plateau', 6: 'The great doors', 7: 'A hidden passage', 8: 'The Outer Hall', 9: 'The twisted passage', 10: 'The river tunnel', 11: 'Deep underground', 12: 'The priest\u2019s rooms', 13: 'The underground river', 14: 'The Inner Hall', 15: 'The plinth', 16: 'The inner sanctum', 17: 'The way out', 18: 'On the river', 19: 'On the run', 20: 'The Ritz, Cairo', 21: 'The streets of Cairo', 22: 'The aerodrome' };
@@ -92,7 +92,7 @@
       const j = await (await fetch(u)).json();
       if (j && j.ok && j.state) {
         const s = j.state;
-        if ((s.rev || 0) > 0) { S = { heat: s.heat || S.heat, party: s.party || [], chase: s.chase || null, scene: s.scene || null, notices: Array.isArray(s.notices) ? s.notices : [], playerEdit: !!s.playerEdit, msgOn: !!s.msgOn, key: String(s.key || ''), kv: Number(s.kv) || 0, ph: s.ph === 'pnr' || s.ph === 'mot' ? s.ph : '', jr: Array.isArray(s.jr) ? s.jr : [], rv: s.rv && typeof s.rv === 'object' ? s.rv : null, rev: s.rev }; persist(); say('Connected. Board loaded.', 'good'); }
+        if ((s.rev || 0) > 0) { S = { heat: s.heat || S.heat, party: s.party || [], chase: s.chase || null, chase2: s.chase2 || null, scene: s.scene || null, notices: Array.isArray(s.notices) ? s.notices : [], playerEdit: !!s.playerEdit, msgOn: !!s.msgOn, key: String(s.key || ''), kv: Number(s.kv) || 0, ph: s.ph === 'pnr' || s.ph === 'mot' ? s.ph : '', jr: Array.isArray(s.jr) ? s.jr : [], rv: s.rv && typeof s.rv === 'object' ? s.rv : null, rev: s.rev }; persist(); say('Connected. Board loaded.', 'good'); }
         else { say('Connected. The board was empty, so yours is being sent.', ''); push(); }
       } else say('The board did not answer properly. Check the set-up.', 'bad');
     } catch { say('The board could not be reached. Working locally.', 'bad'); }
@@ -110,7 +110,7 @@
         const m = S.party.find((x) => x.slug === sm.slug);
         if (!m || (Number(sm.mr) || 0) <= (Number(m.mr) || 0)) return;
         const before = m.grit;
-        m.grit = sm.grit; m.luck = sm.luck; const newRoll = sm.dr && (!m.dr || m.dr.t !== sm.dr.t); m.bul = sm.bul; m.dr = sm.dr; m.cond = Array.isArray(sm.cond) ? sm.cond : []; m.mr = sm.mr; if (sm.spot != null) m.spot = sm.spot; hit = true;
+        m.grit = sm.grit; m.luck = sm.luck; const newRoll = sm.dr && (!m.dr || m.dr.t !== sm.dr.t); m.bul = sm.bul; m.dr = sm.dr; m.cond = Array.isArray(sm.cond) ? sm.cond : []; m.mr = sm.mr; if (sm.spot != null) m.spot = sm.spot; m.rn = sm.rn; m.rt = sm.rt; if (sm.st) m.st = sm.st; else delete m.st; hit = true;
         if (newRoll) toast(m.name + ' spun the Death Roulette: chamber ' + sm.dr.r + (sm.dr.f ? (sm.dr.s ? ' was loaded, but a friend\u2019s Spotlight saved them.' : ' was loaded. Left for Dead unless a friend spends a Spotlight.') : ' was empty. Survived.'));
         if (before < 8 && m.grit >= 8) toast(m.name + ' marked the Bad Box: a Condition.');
         else if (before < 12 && m.grit >= 12) toast(m.name + ' marked the Hot Box: 2 Luck.');
@@ -134,6 +134,30 @@
     } catch {}
   }
   setInterval(takeSheets, 12000); setTimeout(takeSheets, 2500);
+  /* Crew positions: who sits where in each ride. A player picks their seat on their own tab; here you see everyone and can move anyone. */
+  const dirRide = (slug) => { const sh = SHEETS[slug], r = sh && sh.rd, m = S.party.find((x) => x.slug === slug) || {}; return r && (r.n || r.t) ? { n: r.n, t: r.t } : (m.rn || m.rt ? { n: m.rn || '', t: m.rt || '' } : null); };
+  const hasRide = (p) => { const r = dirRide(p.slug); return !!(r && (r.n || r.t)); };
+  function seatDrivers() {
+    const d = S.party.filter((p) => { if (!p.st) return false; const r = dirRide(p.st.o) || {}; return window.rideSeats(r.n, r.t)[0] === p.st.s; });
+    return d.length ? `<p class="note">In a steering seat: ${d.map((p) => esc(p.name) + ' (' + esc((dirRide(p.st.o) || {}).n || 'a ride') + ')').join(', ')}.</p>` : '';
+  }
+  function seatsCard() {
+    if (!S.party.length) return '';
+    const owners = S.party.filter(hasRide);
+    const rows = S.party.map((p, i) => {
+      const cur = p.st && S.party.some((x) => x.slug === p.st.o) ? p.st.o + '|' + p.st.s : '';
+      let known = false;
+      const groups = owners.map((o) => {
+        const r = dirRide(o.slug), seats = window.rideSeats(r.n, r.t);
+        return `<optgroup label="${esc((r.n || 'A ride') + ' (' + o.name + '\u2019s)')}">${seats.map((lb) => { const v = o.slug + '|' + lb; if (v === cur) known = true; return `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(lb)}</option>`; }).join('')}</optgroup>`;
+      }).join('');
+      const odd = cur && !known ? `<option value="${esc(cur)}" selected>${esc(p.st.s)}</option>` : '';
+      return `<div class="row"><span class="lab">${esc(p.name)}</span><select class="grow" data-a="seat-set" data-i="${i}" aria-label="Seat for ${esc(p.name)}"><option value="">Not in a ride</option>${odd}${groups}</select></div>`;
+    }).join('');
+    const rideOf = (slug) => dirRide(slug) || {};
+    return `<h2>Who is in which ride</h2><div class="card">${window.crewHtml(S.party, rideOf, esc)}${owners.length ? rows : '<p class="note">Nobody has named a ride yet. Players name theirs in the Ride section of their tab, and it shows up here.</p>'}
+      <p class="note">Players pick their own seat on their tab. Use the lists above to move anyone yourself. The first seat of each ride is the one that steers; gunner seats come with the ride\u2019s guns.</p></div>`;
+  }
   const EXPN = { a: 'Achievement', s: 'Scar', b: 'Bond', r: 'Reputation' };
   function sheetsCard() {
     if (!S.party.length) return '';
@@ -276,7 +300,7 @@
     const missing = I.party.filter((p) => p.al !== 'game').map((p) => p.name + (p.best ? (p.al === 'join' ? ' (at the join screen)' : p.al ? ' (not in the game)' : ' (online, Alchemy not seen)') : ' (offline)'));
     const sc = S.scene, heatN = Number(S.heat && S.heat.n), probs = [];
     if (!(sc && sc.on)) probs.push('the scene is not shown on the board');
-    if (S.chase && !S.chase.outcome) probs.push('a chase is still running');
+    if ((S.chase && !S.chase.outcome) || (S.chase2 && !S.chase2.outcome)) probs.push('a chase is still running');
     const checks = [
       { ok: n > 0 && voice != null && voice >= n + 1, text: voice == null ? 'The Discord widget is not available.' : voice + ' in voice; ' + (n + 1) + ' expected (the players plus you).' },
       { ok: n > 0 && ing.length === n, text: ing.length + ' of ' + n + ' in the game.' },
@@ -396,6 +420,7 @@
     if (c.kind === 'extended') return c.got >= c.need ? 'clear' : c.fails >= c.limit ? 'caught' : null;
     if (c.kind === 'timed') return c.got >= c.need ? 'clear' : c.turn > c.turns ? 'caught' : null;
     if (c.kind === 'pool') return c.got >= c.target ? 'clear' : null;
+    if (c.kind === 'best') return c.ok > c.of / 2 ? 'clear' : c.bad > c.of / 2 ? 'caught' : null;
     if (c.kind === 'battle') {
       if (c.armor < 0) return 'caught';
       if (c.fightersOn === false) return c.round > 3 ? 'clear' : null;
@@ -413,7 +438,10 @@
   function newChase(kind, name) {
     const base = { kind, name: name || (kind === 'run' ? 'The chase' : 'The escape'), outcome: null };
     if (kind === 'run') Object.assign(base, { turn: 1, total: 5, showTotal: false, fallen: [] });
-    if (kind === 'speed') Object.assign(base, { need: 10, filled: 0, speed: 1, secret: false, hot: true, armor: 0, driver: '', countdown: 0, left: 0, phase: 'action', turn: 1 });
+    if (kind === 'foot') { kind = 'speed'; base.kind = 'speed'; base.name = name || 'The chase on foot'; Object.assign(base, { noride: 1, fallen: [] }); }
+    if (kind === 'speed') Object.assign(base, { need: 10, filled: 0, speed: base.noride ? 0 : 1, secret: false, hot: 2, armor: 0, amax: 0, adr: 0, driver: '', countdown: 0, left: 0, phase: 'action', turn: 1 });
+    if (kind === 'cumul') Object.assign(base, { got: 0, stop: 0 });
+    if (kind === 'best') Object.assign(base, { of: 3, ok: 0, bad: 0 });
     if (kind === 'dash') Object.assign(base, { ok: 0, bad: 0 });
     if (kind === 'extended') Object.assign(base, { need: 3, got: 0, limit: 3, fails: 0 });
     if (kind === 'timed') Object.assign(base, { need: 3, got: 0, turns: 5, turn: 0 });
@@ -452,6 +480,7 @@
       <div class="chips">${S.party.map((p) => `<button type="button" class="chip ${S.key === p.slug ? 'on' : ''}" data-a="key-set" data-s="${esc(p.slug)}">${esc(p.name)}</button>`).join('') || '<span class="note">Set the party first.</span>'}<button type="button" class="chip ${!S.key ? 'on' : ''}" data-a="key-set" data-s="">Nobody</button></div>
       <p class="note">${S.key ? esc((S.party.find((p) => p.slug === S.key) || {}).name || S.key) + ' holds the Key. Players see it on the table page and on their own tab.' : 'Nobody holds the Key yet. Pick who does, or a player can take it on their own tab.'} A player may hand it on (costing them 1 Grit outside Camp). You can take it from anyone for the four reasons in the book: captured or Left for Dead, the Rival or their right hand takes it, you spend a Heat Point, or at the Point of No Return or Moment of Truth.</p></div>
       ${sheetsCard()}
+      ${seatsCard()}
       <h2>Notices to the table</h2><div class="card">
       <div class="row"><input type="text" id="ntText" class="grow" maxlength="${NOTICE_LEN}" placeholder="A short note for the players\u2026" aria-label="New notice"><button type="button" class="go" data-a="nt-send">Send</button></div>
       <div class="chips">${QUICK.map((q, i) => `<button type="button" class="chip" data-a="nt-quick" data-i="${i}">${esc(q.length > 34 ? q.slice(0, 32) + '\u2026' : q)}</button>`).join('')}</div>
@@ -662,11 +691,19 @@
     else persist();
   }
 
+  function ridePick(c) {
+    const rc = clamp(DIR.rc, 0, window.RIDES.length - 1), cat = window.RIDES[rc];
+    return `<div class="lab">Drop in a ride</div><div class="row"><select data-a="s-rcat" aria-label="Kind of ride">${window.RIDES.map((x, i) => `<option value="${i}" ${i === rc ? 'selected' : ''}>${esc(x[0])}</option>`).join('')}</select>
+      <select data-a="s-rpick" aria-label="Make and model"><option value="">Make and model\u2026</option>${cat[1].map((x, i) => `<option value="${i}">${esc(x[0])}: Speed ${x[2]}, top ${x[3]}</option>`).join('')}</select></div>
+      ${c.ride ? window.rideGuns(c.ride).map((g) => `<p class="note"><b>${esc(g[0])}</b> (built in${g[2] === 'house' ? ', house stats' : ''}): ${esc(g[1])}.</p>`).join('') : ''}<p class="note">${c.ride ? '<b>' + esc(c.ride) + '</b>: starts at the Speed on the list and cannot go past its top Speed' + (c.smax ? ' (' + c.smax + ')' : '') + '. ' : ''}Start Speed follows the Core book; the top Speed is a house guide for how far a chase can push the ride.</p>`;
+  }
+  const curChase = () => (DIR.slot === 1 ? S.chase2 : S.chase) || null;
   function viewChase() {
-    const c = S.chase;
+    sd(); const c = curChase();
+    const slots = `<div class="chips">${[S.chase, S.chase2].map((x, i) => `<button type="button" class="chip ${(DIR.slot === 1 ? 1 : 0) === i ? 'on' : ''}" data-a="c-slot" data-i="${i}">${i ? 'Parallel chase' : 'Chase'}: ${x ? esc(x.name || 'running') : 'empty'}</button>`).join('')}</div>`;
     const pick = `<div class="card"><div class="lab">Start a chase</div><div class="row"><input type="text" id="chName" class="grow" maxlength="40" placeholder="Name (e.g. The river chase)">
       <select id="chKind">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><button type="button" class="go" data-a="chase-start">Start</button></div></div>`;
-    if (!c) return '<h2>Chase</h2>' + pick + '<p class="note">A chase appears on the players\u2019 board as soon as you start it, and disappears when you end it.</p>';
+    if (!c) return '<h2>Chase</h2>' + slots + pick + '<p class="note">A chase appears on the players\u2019 board as soon as you start it, and disappears when you end it. Two groups of Heroes on separate rides with different objectives run as <b>parallel chases</b>: start the second in the Parallel slot, each with its own Need and Speed.' + RR(['chasestart']) + '</p><p class="note"><b>Carmageddon:</b> if the chase is mostly about wrecking each other\u2019s rides, ignore Need and Speed and run it as a fight, with the enemy rides as full Enemies (use the Story tab\u2019s enemy tracker).' + RR(['chasefoot']) + '</p>';
     let ctl = '';
     if (c.kind === 'run') {
       const sp = DIR.specials, spUsed = DIR.spTurn === c.turn;
@@ -674,22 +711,50 @@
         <div class="row"><label><input type="checkbox" data-a="c-show" ${c.showTotal ? 'checked' : ''}> Show the total to the players</label></div>
         <div class="lab">Fallen behind (tap to toggle)</div><div class="chips">${(S.party.length ? S.party : []).map((p) => `<button type="button" class="chip ${c.fallen.includes(p.name) ? 'on' : ''}" data-a="c-fall" data-n="${esc(p.name)}">${esc(p.name)}</button>`).join('') || '<span class="note">Add the party first.</span>'}</div>
         <div class="heat-line"><span class="lab">Special Actions (Director only)</span><br>Used ${sp} of 3. ${spUsed ? 'One already used this turn.' : 'None used this turn.'}${RR(['run', 'runspecial'])}
-        <div class="row"><button type="button" data-a="c-special" ${sp >= 3 || spUsed ? 'disabled' : ''}>Log a Special Action</button><button type="button" data-a="c-special-undo" ${sp ? '' : 'disabled'}>Undo</button></div></div>`;
+        <div class="row"><button type="button" data-a="c-special" ${sp >= 3 || spUsed ? 'disabled' : ''}>Log a Special Action</button><button type="button" data-a="c-special-undo" ${sp ? '' : 'disabled'}>Undo</button></div></div
+        ${foldS('rsa', 'Run Special Actions, Falling Behind', '', `<p class="note">Use at most 3 per Run and 1 per Turn: the first group from Turn 1, the second from Turn 2, the third from Turn 3.</p><ul class="tipl">${window.RUN_SA.map((x) => `<li><b>${esc(x[0])}</b> (Turn ${x[1]}): ${esc(x[2])}</li>`).join('')}</ul><p class="note">From Turn 2, whoever fails to score a Basic Success falls behind: a Hindrance on their next roll, and Broken if nobody helps (a helper takes a Hindrance too, and neither is Broken). Whoever loses no Grit finds an Opening: a free Action Roll after everyone has rolled. A lost Run can raise the Heat in a Campaign.${RR(['run', 'runspecial'])}</p>`)}`;
     } else if (c.kind === 'speed') {
-      const done = c.filled >= c.need;
-      ctl = `<div class="heat-line"><span class="lab">${c.phase === 'action' ? 'Action Turn' : 'Reaction Turn'} ${c.turn}</span><br>${c.phase === 'action' ? 'The party rolls to push the ride (Basic to start). Then tap the result below, and end the turn: Need fills by Speed.' : 'Cairo (or the pursuit) hits back: Reaction, Dangerous, Critical. Each failure costs 1 Speed. Then end the Reaction Turn.'}${RR(['chase', 'gamble', 'chasespecial'])}</div>
-        <div class="row"><span class="lab">Speed</span>${stepper('s-speed', c.speed, 'Speed')}<span class="note">${c.speed >= 6 ? 'Top Speed: the driver takes -1.' : c.speed === 5 ? 'Speed 5: the driver\u2019s Action Rolls are Gambles.' : 'Speed runs 0 to 6.'}</span></div>
+      const done = c.filled >= c.need, react = c.phase === 'reaction', ride = !c.noride, adr = c.adr || 0, hn = hotN(c);
+      const early = !react && !done && c.speed > c.need - c.filled;
+      const chips = (act, cur) => (S.party.length ? S.party.map((p) => `<button type="button" class="chip ${cur === p.name ? 'on' : ''}" data-a="${act}" data-n="${esc(p.name)}">${esc(p.name)}</button>`).join('') : '<span class="note">Add the party first.</span>');
+      const saList = window.CHASE_SA.map((x, i) => `<button type="button" class="chip ${c.sa === i ? 'on' : ''}" data-a="s-sa" data-i="${i}" ${adr < x[1] ? 'disabled' : ''} title="${esc(x[2])}">${esc(x[0])} (${x[1]})</button>`).join('');
+      const rxList = window.CHASE_RX.map((x, i) => `<button type="button" class="chip ${c.rx === i ? 'on' : ''}" data-a="s-rx" data-i="${i}">${esc(x[0])}</button>`).join('');
+      const hand = `<div class="row"><span class="lab">Adrenaline</span>${stepper('s-adr', adr, 'Adrenaline')}<span class="lab">Hot Boxes</span>${stepper('s-hotn', hn, 'Hot Boxes')}</div>`;
+      ctl = `<div class="heat-line"><span class="lab">${react ? 'Reaction Turn' : 'Action Turn'} ${c.turn}</span><br>${!react ? (ride ? 'The party rolls to push the ride (Basic to start). Then tap the result below, and end the turn: Need fills by Speed.' : 'Everyone rolls an Action Roll to keep up. Tap the result, then end the turn: Need fills by Speed.') : 'The pursuit hits back: Reaction, Dangerous, Critical. Each failure costs 1 Speed' + (ride ? ', and the driver\u2019s failure also costs the ride 1 Armor.' : '.')}${RR(['chase', 'gamble'])}</div>
+        <div class="row"><span class="lab">Speed</span>${stepper('s-speed', c.speed, 'Speed')}<span class="note">${c.speed >= 6 ? (c.ft ? 'Top Speed (Full Throttle!: no penalty).' : 'Top Speed: the driver takes -1.') : c.speed === 5 ? 'Speed 5: the driver\u2019s Action Rolls are Gambles.' : 'Speed runs 0 to 6.'}</span></div>
         <div class="lab">Action roll result</div>
-        <div class="row"><button type="button" data-a="s-roll" data-r="fail">Failure: Speed -1</button><button type="button" data-a="s-roll" data-r="0">Basic: no change</button><button type="button" data-a="s-roll" data-r="1">Critical +1</button><button type="button" data-a="s-roll" data-r="2">Extreme +2</button><button type="button" data-a="s-roll" data-r="3">Impossible +3</button></div>
-        <p class="note">A failure at Speed 0 wipes one filled Need box instead.</p>
-        <div class="row">${c.phase === 'action' ? `<button type="button" class="go" data-a="s-endaction">End Action Turn: fill Need by ${c.speed}</button>` : `<button type="button" data-a="s-reactfail">Reaction failure: Speed -1</button><button type="button" class="go" data-a="s-endreact">End Reaction Turn</button>`}</div>
+        <div class="row"><button type="button" data-a="s-roll" data-r="fail">Failure: Speed -1</button><button type="button" data-a="s-roll" data-r="0">Basic: no change</button><button type="button" data-a="s-roll" data-r="1">Critical +1</button><button type="button" data-a="s-roll" data-r="2">Extreme +2</button><button type="button" data-a="s-roll" data-r="3">Impossible +3</button><button type="button" data-a="s-jackpot">Jackpot: they win</button></div>
+        <p class="note">A failure at Speed 0 wipes one filled Need box instead.${early ? ' <b>Speed ' + c.speed + ' beats the ' + (c.need - c.filled) + ' empty boxes left: you may end the chase in their favour without rolling.</b>' : ''}</p>
+        ${early ? '<div class="row"><button type="button" class="go" data-a="s-early">End it now: they make it</button></div>' : ''}
+        <div class="row">${!react ? `<button type="button" class="go" data-a="s-endaction">End Action Turn: fill Need by ${c.speed}</button>` : `${ride ? '<button type="button" data-a="s-reactfail" data-w="d">Driver failed: Speed -1, ride -1 Armor</button><button type="button" data-a="s-reactfail" data-w="p">Passenger failed: Speed -1</button>' : '<button type="button" data-a="s-reactfail" data-w="p">Reaction failed: Speed -1</button>'}<button type="button" class="go" data-a="s-endreact">End Reaction Turn</button>`}</div>
         <div class="row"><span class="lab">Need</span>${stepper('s-need', c.need, 'Need boxes')}<span class="lab">Filled</span>${stepper('s-filled', c.filled, 'Need filled')}</div>
-        <div class="row"><span class="lab">Countdown (0 = none)</span>${stepper('s-cd', c.countdown, 'Countdown turns')}<span class="lab">Left</span>${stepper('s-cdleft', c.left, 'Turns left')}</div>
-        <div class="lab">Driver (tap a name; tap again to clear)</div>
-        <div class="chips">${S.party.length ? S.party.map((p) => `<button type="button" class="chip ${c.driver === p.name ? 'on' : ''}" data-a="s-driver" data-n="${esc(p.name)}">${esc(p.name)}</button>`).join('') : '<span class="note">Add the party first.</span>'}</div>
-        <div class="row"><span class="lab">Vehicle Armor (0 = hide)</span>${stepper('s-armor', c.armor, 'Armor')}</div>
-        <div class="row"><label><input type="checkbox" data-a="s-secret" ${c.secret ? 'checked' : ''}> Keep the Need total secret</label><label><input type="checkbox" data-a="s-hot" ${c.hot ? 'checked' : ''}> Mark the 3rd and 6th Need boxes as Hot Boxes</label></div>
-        ${done ? '<p class="note">Need is full: they have made it. The Countdown left decides what they see next.</p>' : ''}`;
+        ${hand}
+        ${foldS('sa', 'Special Actions', adr + ' Adrenaline', `<p class="note">Filling a Hot Box (the 3rd, 6th, 9th Need box) gives you 1 Adrenaline. Spend it on a Special Action in an Action or Reaction Turn; the players see it on their board. The cost is in brackets.${RR(['chasespecial'])}</p><div class="chips">${saList}</div>${c.sa >= 0 && window.CHASE_SA[c.sa] ? `<p class="note"><b>${esc(window.CHASE_SA[c.sa][0])}:</b> ${esc(window.CHASE_SA[c.sa][2])}</p><div class="row"><button type="button" data-a="s-sa-clear">Done with it</button></div>` : '<p class="note">Tap one to see what it does.</p>'}${c.minf ? '<p class="note">Faster! is on: Minimum Speed 4.</p>' : ''}${c.g60 ? '<p class="note">Gone in 60 Seconds: they lose at the end of their next Action Turn.</p>' : ''}`)}
+        ${foldS('rx', 'Reaction Rolls', c.rx >= 0 ? esc(window.CHASE_RX[c.rx][0]) : '', `<p class="note">Pick the one you call; the players see which rolls to make. Always Dangerous and Critical.${RR(['chasereact'])}</p><div class="chips">${rxList}</div>`)}
+        ${ride ? foldS('rd', 'The ride, Armor and starting Speed', 'Armor ' + (c.amax > 0 ? c.armor + ' of ' + c.amax : 'not tracked'), `${ridePick(c)}<div class="lab">Driver (tap a name; tap again to clear)</div><div class="chips">${chips('s-driver', c.driver)}</div>${seatDrivers()}
+          <div class="row"><button type="button" data-a="s-load" ${c.driver ? '' : 'disabled'}>Load the driver\u2019s ride</button><span class="note">Takes Speed and Armor from their Ride sheet.</span></div>
+          <div class="row"><span class="lab">Armor left</span>${stepper('s-armor', c.armor, 'Armor')}<span class="lab">of</span>${stepper('s-amax', c.amax, 'Armor maximum')}</div>
+          <p class="note">Maximum 0 hides Armor from the board. Armor gone and the ride hit again: it explodes, everyone loses 6 Grit and the chase is lost.${RR(['chaseloss'])}</p>
+          <div class="lab">Starting Speed change (at the start only)</div><div class="row"><button type="button" data-a="s-start" data-m="1">+1</button><button type="button" data-a="s-start" data-m="-1">-1</button><button type="button" data-a="s-start" data-m="-2">-2</button><button type="button" data-a="s-start" data-m="-3">-3</button></div>
+          <p class="note">Speed cannot start below 0: Need rises instead.${RR(['chasestart'])}</p>
+          <div class="row"><input type="text" id="sMulti" class="grow" maxlength="20" placeholder="Several rides: Speeds like 2 1 3"><button type="button" data-a="s-multi">Average</button></div>`) : foldS('rd', 'On foot', 'no ride', `<p class="note">No ride, no driver, Speed starts at 0. Everyone makes Action Rolls (Attribute + Skill). Anyone who loses all their Grit is left behind: tap their name.${RR(['chasefoot'])}</p><div class="chips">${S.party.length ? S.party.map((p) => `<button type="button" class="chip ${(c.fallen || []).includes(p.name) ? 'on' : ''}" data-a="c-fall" data-n="${esc(p.name)}">${esc(p.name)}</button>`).join('') : ''}</div>`)}
+        ${ride ? foldS('rgl', 'What the Armor and gun words mean', '', `<div class="gloss">${window.rideGlossHtml(esc)}</div>`) : ''}
+        ${ride ? foldS('ft', 'Feats the players may use', '', `<p class="note">Tap when a player uses one. The ones that flip a coin do it for you.${RR(['chasefeat'])}</p><div class="row"><button type="button" data-a="s-feat" data-f="jump">Car Jump</button><button type="button" data-a="s-feat" data-f="stunt">Crazy Stunt</button><button type="button" data-a="s-feat" data-f="spin">Spinout</button></div>
+          <div class="row"><label><input type="checkbox" data-a="s-ft" ${c.ft ? 'checked' : ''}> Full Throttle! (no Top Speed or Nervous penalty)</label><button type="button" data-a="s-ftadr" ${c.ftg ? 'disabled' : ''}>Reached Top Speed: +1 Adrenaline</button></div>
+          <p class="note">Car Jump: Full Turn, +2 Speed, the ride loses 1 Armor. Crazy Stunt: Full Turn, destroys the ride, heads fills 1 Need box and tails 5. Spinout: Full Turn, nobody makes a Reaction Roll, heads Speed -1, tails +1.</p>`) : ''}
+        ${foldS('lo', 'Losing, Countdown and Minimum Speed', c.why ? 'lost' : '', `<p class="note">The chase is lost if the ride explodes, everyone runs out of Grit, the Countdown ends (it counts down each Action Turn, and ending the Action Turn with none left loses it for you), the optional Minimum Speed catches them, or they give up.${RR(['chaseloss'])}</p>
+          <div class="row"><button type="button" data-a="s-lose" data-w="boom">The ride exploded</button><button type="button" data-a="s-lose" data-w="grit">Everyone out of Grit</button><button type="button" data-a="s-lose" data-w="time">Out of time</button><button type="button" data-a="s-lose" data-w="out">They withdrew</button></div>
+          <div class="row"><span class="lab">Countdown (0 = none)</span>${stepper('s-cd', c.countdown, 'Countdown turns')}<span class="lab">Left</span>${stepper('s-cdleft', c.left, 'Turns left')}</div>
+          <div class="row"><label><input type="checkbox" data-a="s-mins" ${c.mins ? 'checked' : ''}> Minimum Speed: after the 3rd Action Turn, each Reaction Turn I roll a die</label></div>
+          <p class="note">${c.mdie ? 'Last Minimum Speed die: ' + c.mdie + '. ' : ''}With this on, ending a Reaction Turn rolls the die for you: higher than Speed and the chase is lost.</p>`)}
+        <div class="row"><label><input type="checkbox" data-a="s-secret" ${c.secret ? 'checked' : ''}> Keep the Need total secret</label></div>
+        ${done ? '<p class="note">Need is full: they have made it.</p>' : ''}`;
+    } else if (c.kind === 'cumul') {
+      ctl = `<div class="row"><span class="lab">Successes so far</span>${stepper('cu-got', c.got, 'Successes so far')}<button type="button" data-a="cu-stop">${c.stop ? 'Rolling again' : 'A failure: stop here'}</button></div>
+        <p class="note">Cumulative Successes: they keep rolling until a failure, or until you say that is the best they can get or time is up. Count the successes; what they earn depends on the total.${RR(['extended'])}</p>`;
+    } else if (c.kind === 'best') {
+      ctl = `<div class="row"><span class="lab">Best of</span><button type="button" data-a="bo-of">${c.of}</button><span class="lab">Wins</span>${stepper('bo-ok', c.ok, 'Wins')}<span class="lab">Losses</span>${stepper('bo-bad', c.bad, 'Losses')}</div>
+        <p class="note">Best of ${c.of}: the first side to ${Math.floor(c.of / 2) + 1} wins the contest.${RR(['extended'])}</p>`;
     } else if (c.kind === 'pool') {
       const tot = DIR.plTotal || 0, sunk = c.hits >= 4;
       ctl = `<div class="heat-line"><span class="lab">Round ${c.round}</span><br>Everyone rolls an unused Attribute + Skill. Add up all the successes (Basic 1, Critical 3, Extreme 9, Impossible 27), enter the total and score the round.${RR(['threeone', 'extended'])}</div>
@@ -720,8 +785,9 @@
       ctl = `<div class="row"><span class="lab">Successes needed</span>${stepper('c-need', c.need, 'Successes needed')}<span class="lab">Got</span>${stepper('c-got', c.got, 'Successes got')}</div>
         <div class="row"><span class="lab">Turns allowed</span>${stepper('c-turns', c.turns, 'Turns allowed')}<span class="lab">Turn</span>${stepper('c-tturn', c.turn, 'Turn')}</div>`;
     }
-    const out = c.outcome ? `<div class="out ${c.outcome}">${c.outcome === 'clear' ? 'Clear' : 'Caught'}</div>` : '';
-    return `<h2>${esc(KINDS[c.kind])}: ${esc(c.name)}</h2><div class="card">${ctl}${out}
+    const WHY = { boom: ' (the ride exploded: everyone loses 6 Grit)', grit: ' (everyone is out of Grit)', time: ' (out of time)', slow: ' (too slow)', out: ' (they withdrew)', gone: ' (gone in 60 seconds)' };
+    const out = c.outcome ? `<div class="out ${c.outcome}">${c.outcome === 'clear' ? 'Clear' : 'Caught'}${c.outcome === 'caught' ? (WHY[c.why] || '') : ''}</div>` : '';
+    return slots + `<h2>${esc(c.noride ? KINDS.foot : KINDS[c.kind])}: ${esc(c.name)}</h2><div class="card">${ctl}${out}
       <div class="row"><button type="button" data-a="c-out" data-o="clear">They get clear</button><button type="button" data-a="c-out" data-o="caught">They are caught</button><button type="button" data-a="c-out" data-o="">Clear the result</button></div>
       <div class="row"><button type="button" class="warn" data-a="chase-end">End the chase (hide it)</button></div></div>`;
   }
@@ -758,8 +824,25 @@
   // Need and Speed helpers: a full Need means they have made it; every Turn counts off any Countdown
   function speedOut(c) { if (c.filled >= c.need) c.outcome = 'clear'; else if (c.outcome === 'clear') c.outcome = null; }
   function tick(c) { if (c.countdown > 0 && c.left > 0) c.left -= 1; }
+  /* Chase rules helpers (Core book pp. 150-161) */
+  const smaxOf = (c) => clamp(Number(c.smax) || 6, 1, 6);
+  const hotN = (c) => (c.hot === true ? 2 : clamp(Number(c.hot) || 0, 0, 3));
+  const lose = (c, why) => { c.outcome = 'caught'; c.why = why; };
+  function spdDown(c) { if (c.speed > 0) c.speed -= 1; else if (c.filled > 0) c.filled -= 1; }   // below 0, the Director may erase a Need box
+  function armorHit(c, n) {
+    if (!(c.amax > 0)) return false;
+    if (c.armor > 0) { c.armor = Math.max(0, c.armor - n); return false; }
+    c.boom = 1; lose(c, 'boom'); return true;   // Armor already gone: the ride explodes
+  }
+  function fillNeed(c, n) {   // fills boxes, and pays out 1 Adrenaline for each Hot Box crossed
+    const before = c.filled; c.filled = Math.min(c.need, c.filled + n); let gain = 0;
+    for (let k = 1; k <= hotN(c); k++) if (before < k * 3 && c.filled >= k * 3) gain++;
+    c.adr = Math.min(9, (c.adr || 0) + gain); speedOut(c); return gain;
+  }
+  const coin = () => (crypto.getRandomValues(new Uint8Array(1))[0] & 1 ? 'heads' : 'tails');
+  const d6 = () => 1 + (crypto.getRandomValues(new Uint8Array(1))[0] % 6 + 6) % 6;
   function onAction(btn) {
-    const a = btn.dataset.a, d = Number(btn.dataset.d || 0), c = S.chase;
+    const a = btn.dataset.a, d = Number(btn.dataset.d || 0), c = curChase();
     switch (a) {
       case 'heat-': bumpHeat(-1); break;
       case 'heat+': bumpHeat(1); break;
@@ -788,30 +871,92 @@
       case 'nt-del': S.notices = (S.notices || []).filter((x) => x.id !== btn.dataset.id); break;
       case 'nt-clear': if (!confirm('Remove every notice from the board?')) return; S.notices = []; break;
       case 'scene-done': DIR.done = DIR.done.includes(DIR.scene) ? DIR.done.filter((x) => x !== DIR.scene) : DIR.done.concat(DIR.scene); break;
-      case 'chase-start': { const k = $('#chKind').value; S.chase = newChase(k, $('#chName').value.trim()); break; }
-      case 'chase-end': if (!confirm('End the chase and hide it from the players?')) return; S.chase = null; break;
-      case 'c-out': c.outcome = btn.dataset.o || null; break;
+      case 'c-slot': DIR.slot = Number(btn.dataset.i) === 1 ? 1 : 0; persist(); render(); return;
+      case 'chase-start': { const k = $('#chKind').value, nc = newChase(k, $('#chName').value.trim()); if (DIR.slot === 1) S.chase2 = nc; else S.chase = nc; break; }
+      case 'chase-end': if (!confirm('End the chase and hide it from the players?')) return; if (DIR.slot === 1) S.chase2 = null; else S.chase = null; break;
+      case 'c-out': c.outcome = btn.dataset.o || null; if (c.outcome !== 'caught') { c.why = ''; c.boom = 0; } else if (!c.why) c.why = 'caught'; break;
       case 'c-turn': c.turn = clamp(c.turn + d, 1, 20); break;
       case 'c-total': c.total = clamp(c.total + d, 1, 20); break;
       case 'c-fall': c.fallen = c.fallen.includes(btn.dataset.n) ? c.fallen.filter((x) => x !== btn.dataset.n) : c.fallen.concat(btn.dataset.n); break;
       case 'c-special': DIR.specials = Math.min(3, DIR.specials + 1); DIR.spTurn = c.turn; break;
       case 'c-special-undo': DIR.specials = Math.max(0, DIR.specials - 1); DIR.spTurn = -1; break;
-      case 's-need': c.need = clamp(c.need + d, 4, 16); c.filled = Math.min(c.filled, c.need); speedOut(c); break;
+      case 's-need': c.need = clamp(c.need + d, 6, 18); c.filled = Math.min(c.filled, c.need); speedOut(c); break;
       case 's-filled': c.filled = clamp(c.filled + d, 0, c.need); speedOut(c); break;
-      case 's-speed': c.speed = clamp(c.speed + d, 0, 6); break;
+      case 's-speed': c.speed = clamp(c.speed + d, 0, smaxOf(c)); break;
       case 's-roll': {
         const r = btn.dataset.r;
-        if (r === 'fail') { if (c.speed > 0) c.speed -= 1; else if (c.filled > 0) c.filled -= 1; }
-        else c.speed = clamp(c.speed + Number(r), 0, 6);
+        if (r === 'fail') spdDown(c);
+        else c.speed = clamp(c.speed + Number(r), 0, smaxOf(c));
         speedOut(c); break;
       }
-      case 's-endaction': c.filled = Math.min(c.need, c.filled + c.speed); c.phase = 'reaction'; tick(c); speedOut(c); toast('Need fills by ' + c.speed + '.'); break;
-      case 's-endreact': c.phase = 'action'; c.turn += 1; tick(c); break;
-      case 's-reactfail': c.speed = Math.max(0, c.speed - 1); break;
+      case 's-endaction': {
+        const g = fillNeed(c, c.speed); c.phase = 'reaction'; tick(c);
+        if (c.g60 && !c.outcome) lose(c, 'gone');
+        else if (!c.outcome && c.countdown > 0 && c.left === 0) { lose(c, 'time'); toast('The Countdown has run out: the chase is lost.'); }
+        toast('Need fills by ' + c.speed + '.' + (g ? ' A Hot Box was filled: the Director gains ' + g + ' Adrenaline.' : '')); break;
+      }
+      case 's-endreact': {
+        let msg = '';
+        if (!c.outcome && c.minf && c.speed < 4) { lose(c, 'slow'); msg = 'Faster! Minimum Speed 4: they are too slow.'; }
+        else if (!c.outcome && c.mins && c.turn >= 3) { c.mdie = d6(); if (c.mdie > c.speed) { lose(c, 'slow'); msg = 'Minimum Speed die ' + c.mdie + ' beats Speed ' + c.speed + ': too slow, the chase is lost.'; } else msg = 'Minimum Speed die ' + c.mdie + ' against Speed ' + c.speed + ': the chase goes on.'; }
+        c.phase = 'action'; c.turn += 1; c.rx = -1; c.sk = 0; if (msg) toast(msg); break;
+      }
+      case 's-reactfail': {
+        const drv = btn.dataset.w === 'd'; spdDown(c);
+        if (drv && !c.noride && armorHit(c, 1)) toast('The ride explodes: everyone loses 6 Grit and the chase is lost.');
+        speedOut(c); break;
+      }
+      case 's-jackpot': c.filled = c.need; c.outcome = 'clear'; c.why = ''; toast('Jackpot: they win the chase outright.'); break;
+      case 's-early': c.filled = c.need; c.outcome = 'clear'; c.why = ''; toast('They are so fast that the chase ends in their favour.'); break;
+      case 's-lose': lose(c, btn.dataset.w); if (btn.dataset.w === 'boom') c.boom = 1; break;
+      case 's-load': {
+        const m = S.party.find((x) => x.name === c.driver), sh = m && SHEETS[m.slug], rd = sh && sh.rd;
+        if (!rd || !(rd.n || rd.t)) { toast('Name a driver whose Ride sheet is filled in.'); return; }
+        c.amax = String(rd.t || '').includes('a') ? 6 : 3; c.armor = rd.ex ? 0 : Math.max(0, c.amax - clamp(Number(rd.fl) || 0, 0, c.amax));
+        if (c.turn === 1 && c.filled === 0 && c.phase === 'action') c.speed = clamp(Number(rd.sp) || 0, 0, 3);
+        const ri = window.rideByName(rd.n); c.smax = ri ? ri[3] : 6; c.ride = String(rd.n || '').slice(0, 30); c.speed = Math.min(c.speed, c.smax);
+        toast('Loaded ' + (rd.n || 'the ride') + ': Speed ' + c.speed + ', Armor ' + c.armor + ' of ' + c.amax + '.'); break;
+      }
+      case 's-rcat': DIR.rc = clamp(btn.value, 0, window.RIDES.length - 1); break;
+      case 's-rpick': {
+        const ri = window.RIDES[clamp(DIR.rc, 0, window.RIDES.length - 1)][1][Number(btn.value)]; if (!ri) return;
+        c.ride = ri[0]; c.smax = ri[3]; c.amax = ri[1].includes('a') ? 6 : 3; c.armor = c.amax; c.wreck = 0; c.boom = 0;
+        if (c.turn === 1 && c.filled === 0 && c.phase === 'action') c.speed = ri[2]; c.speed = Math.min(c.speed, c.smax);
+        toast(ri[0] + ': Speed ' + c.speed + ' (top ' + c.smax + '), Armor ' + c.armor + '.'); break;
+      }
+      case 's-amax': c.amax = clamp((c.amax || 0) + d, 0, 6); c.armor = Math.min(c.armor, c.amax); break;
+      case 's-start': {
+        const m = Number(btn.dataset.m), v = c.speed + m;
+        if (v < 0) { c.need = clamp(c.need - v, 6, 18); c.speed = 0; toast('Speed cannot start below 0: Need rises by ' + (-v) + '.'); } else c.speed = clamp(v, 0, smaxOf(c));
+        break;
+      }
+      case 's-multi': {
+        const nums = ($('#sMulti').value.match(/\d+/g) || []).map(Number).filter((x) => x <= 3);
+        if (!nums.length) { toast('Type each ride\u2019s Speed (0 to 3), like 2 1 3.'); return; }
+        c.speed = Math.min(smaxOf(c), Math.round(nums.reduce((a, b) => a + b, 0) / nums.length)); toast('Start Speed ' + c.speed + ' (the average of ' + nums.join(', ') + ').'); break;
+      }
+      case 's-adr': c.adr = clamp((c.adr || 0) + d, 0, 9); break;
+      case 's-hotn': c.hot = clamp(hotN(c) + d, 0, 3); break;
+      case 's-mins': c.mins = btn.checked ? 1 : 0; break;
+      case 's-ft': c.ft = btn.checked ? 1 : 0; break;
+      case 's-ftadr': if (c.ftg) return; c.ftg = 1; c.adr = Math.min(9, (c.adr || 0) + 1); toast('Full Throttle!: 1 Adrenaline.'); break;
+      case 's-rx': c.rx = Number(btn.dataset.i) === c.rx ? -1 : Number(btn.dataset.i); break;
+      case 's-sa': {
+        const i = Number(btn.dataset.i), sa = window.CHASE_SA[i]; if (!sa || (c.adr || 0) < sa[1]) return;
+        c.adr -= sa[1]; c.sa = i; if (i === 4) c.minf = 1; if (i === 9) c.g60 = 1; break;
+      }
+      case 's-sa-clear': c.sa = -1; break;
+      case 's-feat': {
+        const f = btn.dataset.f;
+        if (f === 'jump') { c.speed = clamp(c.speed + 2, 0, smaxOf(c)); if (armorHit(c, 1)) toast('The landing wrecks the ride: it explodes.'); else toast('Car Jump: Speed +2, the ride lost 1 Armor on landing.'); }
+        else if (f === 'stunt') { const h = coin(); const n = h === 'heads' ? 1 : 5; fillNeed(c, n); c.armor = 0; c.wreck = 1; toast('Crazy Stunt: ' + h + ', so ' + n + ' Need ' + (n === 1 ? 'box' : 'boxes') + ' filled. The ride is destroyed.'); }
+        else if (f === 'spin') { const h = coin(); if (h === 'heads') spdDown(c); else c.speed = clamp(c.speed + 1, 0, smaxOf(c)); c.sk = 1; toast('Spinout: ' + h + ', Speed ' + (h === 'heads' ? '-1' : '+1') + '. Everyone on the ride skips their Reaction Turn.'); }
+        speedOut(c); break;
+      }
       case 's-cd': c.countdown = clamp(c.countdown + d, 0, 20); c.left = d > 0 ? c.countdown : Math.min(c.left, c.countdown); break;
       case 's-cdleft': c.left = clamp(c.left + d, 0, c.countdown || 0); break;
       case 's-driver': c.driver = c.driver === btn.dataset.n ? '' : btn.dataset.n; break;
-      case 's-armor': c.armor = clamp(c.armor + d, 0, 9); break;
+      case 's-armor': c.armor = clamp(c.armor + d, 0, c.amax > 0 ? c.amax : 9); break;
       case 's-secret': c.secret = btn.checked; break;
       case 'pl-total': DIR.plTotal = clamp((DIR.plTotal || 0) + d, 0, 99); break;
       case 'pl-got': c.got = clamp(c.got + d, 0, 99); c.outcome = outcomeOf(c); break;
@@ -833,10 +978,14 @@
       case 'b-guns': c.gunsOn = btn.checked; break;
       case 'b-fight': c.fightersOn = btn.checked; c.outcome = outcomeOf(c); break;
       case 'b-steer': c.steer = c.steer === btn.dataset.n ? '' : btn.dataset.n; break;
-      case 's-hot': c.hot = btn.checked; break;
       case 'c-ok': c.ok = clamp(c.ok + d, 0, 2); c.outcome = outcomeOf(c); break;
       case 'c-bad': c.bad = clamp(c.bad + d, 0, 2); c.outcome = outcomeOf(c); break;
       case 'c-need': c.need = clamp(c.need + d, 1, 12); c.outcome = outcomeOf(c); break;
+      case 'cu-got': c.got = clamp(c.got + d, 0, 20); break;
+      case 'cu-stop': c.stop = c.stop ? 0 : 1; break;
+      case 'bo-of': c.of = c.of === 3 ? 5 : 3; c.ok = Math.min(c.ok, c.of); c.bad = Math.min(c.bad, c.of); c.outcome = outcomeOf(c); break;
+      case 'bo-ok': c.ok = clamp(c.ok + d, 0, c.of); c.outcome = outcomeOf(c); break;
+      case 'bo-bad': c.bad = clamp(c.bad + d, 0, c.of); c.outcome = outcomeOf(c); break;
       case 'c-got': c.got = clamp(c.got + d, 0, 12); c.outcome = outcomeOf(c); break;
       case 'c-limit': c.limit = clamp(c.limit + d, 1, 12); c.outcome = outcomeOf(c); break;
       case 'c-fails': c.fails = clamp(c.fails + d, 0, 12); c.outcome = outcomeOf(c); break;
@@ -947,10 +1096,11 @@
   $('#app').addEventListener('toggle', (e) => { const d = e.target; if (d && d.tagName === 'DETAILS' && d.dataset.k && (d.classList.contains('fold') || d.classList.contains('tip'))) { sd(); const v = d.open ? 1 : 0; if (DIR.sf[d.dataset.k] !== v) { DIR.sf[d.dataset.k] = v; persist(); } } }, true);
   $('#app').addEventListener('change', (e) => {
     const a = e.target.dataset && e.target.dataset.a;
-    if (a === 'c-show') { S.chase.showTotal = e.target.checked; changed(); }
+    if (a === 'c-show') { curChase().showTotal = e.target.checked; changed(); }
     else if (a === 'ms-to') { DIR.mto = e.target.value; persist(); }
     else if (a === 'rd-chk' || a === 'rd-dirme') rdAction(e.target);
-    else if (a === 'sc-on' || a === 's-secret' || a === 's-hot' || a === 'pe-on' || a === 'ms-on' || a === 'b-guns' || a === 'b-fight') onAction(e.target);
+    else if (a === 'seat-set') { const p = S.party[Number(e.target.dataset.i)]; if (!p) return; const v = String(e.target.value || ''), k = v.indexOf('|'); if (k > 0) p.st = { o: v.slice(0, k), s: v.slice(k + 1).slice(0, 24) }; else delete p.st; changed(); }
+    else if (a === 'sc-on' || a === 's-secret' || a === 's-mins' || a === 's-ft' || a === 's-rcat' || a === 's-rpick' || a === 'pe-on' || a === 'ms-on' || a === 'b-guns' || a === 'b-fight') onAction(e.target);
   });
   $('#lockForm').addEventListener('submit', async (e) => {
     e.preventDefault(); const msg = $('#lockMsg'); msg.textContent = 'Checking\u2026';

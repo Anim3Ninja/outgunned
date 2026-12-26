@@ -89,7 +89,9 @@
     run: 'A Run: every turn each of you makes a Dangerous Reaction Roll. Fail to score at least a Basic after the first turn and you fall behind unless a friend helps. If you lose no Grit you have found an opening: use it to help a friend or to make the next turn easier. Lose all your Grit before it ends and you are caught, not killed.',
     dash: 'A short dash: two successes in a row and you are clear. Two failures in a row and they have you.',
     extended: 'Slipping away: the group needs enough successes before too many failures. One slip can spoil it for everybody, so help each other.',
-    timed: 'An escape against the clock: collect enough successes before the turns run out.'
+    timed: 'An escape against the clock: collect enough successes before the turns run out.',
+    cumul: 'Keep rolling and collecting successes. The first failure stops it, and what you scored until then counts.',
+    best: 'A short contest: whoever wins the most rolls out of three or five takes it.'
   };
   const openHelp = new Set();
   try { if (!localStorage.getItem('tbHelpSeen')) openHelp.add('heat'); } catch (e) {}
@@ -113,7 +115,7 @@
   const foldOpen = (k, def) => (foldState[k] == null ? !!def : !!foldState[k]);
   const fold = (k, title, right, body, def, force) => `<details class="tb-fold tb-sec" data-k="${k}" ${force || foldOpen(k, def) ? 'open' : ''} ${force ? 'data-force="1"' : ''}><summary><span class="tb-ft">${title}</span><span class="tb-fr">${right || ''}</span></summary><div class="tb-fb">${body}</div></details>`;
   const bookRef = (t) => `<div class="rref"><b>Rule:</b> ${t}</div>`;
-  const CHASE_RULES = { run: 'run', dash: 'extended', extended: 'extended', timed: 'extended' };
+  const CHASE_RULES = { run: 'run', dash: 'extended', extended: 'extended', timed: 'extended', cumul: 'extended', best: 'extended' };
   const LADDER = [
     ['Building', 'Below 6', (n) => n < 6, 'No Heat Points yet, but every rise is a warning.'],
     ['\u2605 First Heat Point', '6', (n) => n === 6, 'The Director has earned a Heat Point.'],
@@ -205,26 +207,40 @@
       const f = (c.fallen || []).filter(Boolean);
       body += f.length ? `<div class="tb-note">Fallen behind: ${f.map(esc).join(', ')}</div>` : '';
     } else if (c.kind === 'speed') {
-      const tot = num(c.need, 4, 16, 10), fill = num(c.filled, 0, tot, 0), sp = num(c.speed, 0, 6, 0), arm = num(c.armor, 0, 9, 0);
+      const tot = num(c.need, 6, 18, 10), fill = num(c.filled, 0, tot, 0), sp = num(c.speed, 0, 6, 0), amax = num(c.amax, 0, 6, 0), arm = num(c.armor, 0, amax || 9, 0), hotn = c.hot === true ? 2 : num(c.hot, 0, 3, 0), noride = !!c.noride;
       const cd = num(c.countdown, 0, 20, 0), left = num(c.left, 0, cd, 0), turn = num(c.turn, 1, 99, 1), react = c.phase === 'reaction';
       let sg = '';
-      for (let i = 1; i <= 6; i++) sg += `<span class="tb-pip lg ${i <= sp ? 'good on' : ''} ${i >= 5 ? 'pt' : ''}">${i}</span>`;
+      const smx = num(c.smax, 1, 6, 6);
+      for (let i = 1; i <= 6; i++) sg += `<span class="tb-pip lg ${i <= sp ? 'good on' : ''} ${i >= 5 ? 'pt' : ''} ${i > smx ? 'cap' : ''}">${i}</span>`;
       let ng = '';
       if (c.secret) { for (let i = 1; i <= fill; i++) ng += '<span class="tb-pip lg good on"></span>'; ng += '<span class="tb-pip lg">?</span>'; }
-      else for (let i = 1; i <= tot; i++) ng += `<span class="tb-pip lg ${i <= fill ? 'good on' : ''} ${c.hot && (i === 3 || i === 6) ? 'hotbox' : ''}"></span>`;
+      else for (let i = 1; i <= tot; i++) ng += `<span class="tb-pip lg ${i <= fill ? 'good on' : ''} ${i % 3 === 0 && i / 3 <= hotn ? 'hotbox' : ''}"></span>`;
       body = `<div class="row"><span>${react ? 'Reaction Turn' : 'Action Turn'} ${turn}: ${react ? 'the pursuit hits back' : 'push the ride'}</span></div>
-        <div class="row"><span>Speed ${sp}${sp >= 6 ? ' (Top Speed)' : ''}</span><div class="tb-pips">${sg}</div></div>
+        <div class="row"><span>Speed ${sp}${sp >= smx ? ' (Top Speed)' : ''}</span><div class="tb-pips">${sg}</div></div>
         <div class="row"><span>${c.secret ? 'Need: ' + fill + ' filled (the total is secret)' : 'Need ' + fill + ' of ' + tot}</span><div class="tb-pips">${ng}</div></div>`;
       if (cd) body += `<div class="row"><span>Turns left ${left} of ${cd}</span>${pips(left, cd, () => 'lg')}</div>`;
-      if (arm) body += `<div class="row"><span>The ride\u2019s Armor ${arm}</span>${pips(arm, arm, () => 'lg')}</div>`;
-      if (sp >= 6) body += '<div class="tb-note">Top Speed: the driver takes -1 on Action Rolls.</div>';
+      if (amax) body += `<div class="row"><span>The ride\u2019s Armor ${arm} of ${amax}</span>${pips(arm, amax, () => 'good lg')}</div>` + (arm === 0 && !c.boom ? '<div class="tb-note tb-warn">The Armor is gone. The next hit blows the ride up.</div>' : '');
+      else if (arm) body += `<div class="row"><span>The ride\u2019s Armor ${arm}</span>${pips(arm, arm, () => 'lg')}</div>`;
+      if (c.ride) body += `<div class="tb-note">The ride: <b>${esc(String(c.ride).slice(0, 30))}</b>${smx < 6 ? ', top Speed ' + smx : ''}.</div>` + gunsHtml(c.ride);
+      if (c.wreck) body += '<div class="tb-note tb-warn">The ride is wrecked.</div>';
+      if (c.boom) body += '<div class="tb-note tb-err">The ride explodes. Everyone loses 6 Grit.</div>';
+      if (react && num(c.rx, -1, 5, -1) >= 0 && window.CHASE_RX && window.CHASE_RX[c.rx]) { const x = window.CHASE_RX[c.rx]; body += `<div class="tb-note"><b>${esc(x[0])}.</b> A Dangerous Reaction Roll at Critical: ${noride ? 'everyone rolls ' + esc(x[2]) : 'the driver rolls ' + esc(x[1]) + ', everyone else ' + esc(x[2])}.</div>`; }
+      if (num(c.sa, -1, 9, -1) >= 0 && window.CHASE_SA && window.CHASE_SA[c.sa]) body += `<div class="tb-note tb-warn"><b>${esc(window.CHASE_SA[c.sa][0])}!</b> ${esc(window.CHASE_SA[c.sa][2])}</div>`;
+      if (c.sk) body += '<div class="tb-note">Spinout: nobody on the ride makes a Reaction Roll this turn.</div>';
+      if (c.minf) body += '<div class="tb-note tb-warn">Minimum Speed 4: end a Reaction Turn slower than that and the chase is lost.</div>';
+      else if (c.mins && turn > 3) body += `<div class="tb-note tb-warn">Minimum Speed: after every Reaction Turn the Director rolls a die. If it is higher than your Speed, you lose.${c.mdie ? ' Last die: ' + num(c.mdie, 1, 9, 1) + '.' : ''}</div>`;
+      if (c.g60) body += '<div class="tb-note tb-err">Gone in 60 Seconds: you lose at the end of your next Action Turn.</div>';
+      if (sp >= 6) body += `<div class="tb-note">${c.ft ? 'Top Speed: Full Throttle! means no penalty.' : 'Top Speed: the driver takes -1 on Action Rolls.'}</div>`;
       else if (sp === 5) body += '<div class="tb-note">Speed 5: the driver\u2019s Action Rolls are Gambles.</div>';
       if (cd && left === 0 && !c.outcome) body += '<div class="tb-note tb-err">The countdown has run out.</div>';
       const crew = (Array.isArray(state && state.party) ? state.party : []).map((m) => m.name).filter(Boolean);
-      const drv = String(c.driver || '').slice(0, 40);
-      if (drv) body += `<div class="tb-driver"><b>\u2638 Driver: ${esc(drv)}</b><span>${crew.filter((n) => n !== drv).length ? 'Helping: ' + crew.filter((n) => n !== drv).map(esc).join(', ') : ''}</span></div>`;
+      const drv = noride ? '' : String(c.driver || '').slice(0, 40);
+      if (noride) {
+        const lb = (Array.isArray(c.fallen) ? c.fallen : []).filter(Boolean);
+        body += '<div class="tb-note">On foot: everyone rolls an Action Roll. Run out of Grit and you are left behind.</div>' + (lb.length ? `<div class="tb-note tb-err">Left behind: ${lb.map(esc).join(', ')}</div>` : '');
+      } else if (drv) body += `<div class="tb-driver"><b>\u2638 Driver: ${esc(drv)}</b><span>${crew.filter((n) => n !== drv).length ? 'Helping: ' + crew.filter((n) => n !== drv).map(esc).join(', ') : ''}</span></div>`;
       else body += '<div class="tb-note">No driver has been named yet.</div>';
-      body += help('speed') + help('ride');
+      body += help('speed') + (noride ? '' : help('ride'));
     } else if (c.kind === 'dash') {
       body = `<div class="row"><span>Two clean rolls in a row to get clear</span>${pips(num(c.ok, 0, 2, 0), 2, () => 'good lg')}</div>
         <div class="row"><span>Two slips in a row and they have you</span>${pips(num(c.bad, 0, 2, 0), 2, () => 'lg')}</div>`;
@@ -236,6 +252,15 @@
       const need = num(c.need, 1, 12, 3), tot = num(c.turns, 1, 20, 5), t = num(c.turn, 0, tot, 0);
       body = `<div class="row"><span>Successes ${num(c.got, 0, 12, 0)} of ${need}</span>${pips(num(c.got, 0, need, 0), need, () => 'good lg')}</div>
         <div class="row"><span>Turn ${t} of ${tot}</span>${pips(t, tot, () => 'lg')}</div>`;
+    } else if (c.kind === 'cumul') {
+      const got = num(c.got, 0, 20, 0);
+      body = `<div class="row"><span>Successes so far ${got}</span>${pips(Math.min(got, 12), Math.max(6, Math.min(got, 12)), () => 'good lg')}</div>
+        <div class="tb-note">${c.stop ? 'A failure. The rolling stops here and the ' + got + ' success' + (got === 1 ? '' : 'es') + ' count.' : 'Keep rolling. The first failure stops it, and everything you scored until then counts.'}</div>`;
+    } else if (c.kind === 'best') {
+      const of = num(c.of, 3, 5, 3), win = Math.floor(of / 2) + 1;
+      body = `<div class="row"><span>Best of ${of}: first to ${win}</span></div>
+        <div class="row"><span>Won ${num(c.ok, 0, of, 0)}</span>${pips(num(c.ok, 0, of, 0), win, () => 'good lg')}</div>
+        <div class="row"><span>Lost ${num(c.bad, 0, of, 0)}</span>${pips(num(c.bad, 0, of, 0), win, () => 'lg')}</div>`;
     } else if (c.kind === 'pool') {
       const tg = num(c.target, 5, 40, 15), got = num(c.got, 0, 99, 0), mn = num(c.min, 1, 9, 1), hits = num(c.hits, 0, 4, 0), rd = num(c.round, 1, 99, 1), sunk = hits >= 4;
       body = `<div class="row"><span>Round ${rd}: everyone rolls, and the successes go into one pool</span></div>
@@ -261,7 +286,7 @@
     }
     let out = '';
     if (c.outcome === 'clear') out = `<div class="tb-out clear">${c.kind === 'speed' ? 'Need is full: you made it' : c.kind === 'battle' ? 'She is clear' : 'You are clear'}</div>`;
-    else if (c.outcome === 'caught') out = `<div class="tb-out caught">${c.kind === 'battle' ? 'She is going down' : 'They have you'}</div>`;
+    else if (c.outcome === 'caught') out = `<div class="tb-out caught">${c.kind === 'battle' ? 'She is going down' : c.kind === 'speed' && ({ boom: 'The ride explodes: the chase is lost', grit: 'Nobody has any Grit left: the chase is lost', time: 'Out of time: the chase is lost', slow: 'Too slow: the chase is lost', out: 'You gave up the chase', gone: 'Out of time: the chase is lost' })[c.why] || (c.kind === 'best' ? 'You lost the contest' : 'They have you')}</div>`;
     const how = CHASE_HELP[c.kind] ? `<div class="tb-note">${CHASE_HELP[c.kind]}${RR(CHASE_RULES[c.kind])}</div>` : '';
     return `<div class="tb-sec"><div class="tb-chase"><h4>\u2756 ${nm}</h4>${body}${out}${how}</div></div>`;
   }
@@ -305,12 +330,12 @@
 
   function tabsBar(s) {
     const p = partyOf(s); if (!p.length) return '';
-    const c = s.chase, drv = (c && c.kind === 'speed' && !c.outcome) ? String(c.driver || '') : '';
+    const drvs = [s.chase, s.chase2].filter((x) => x && x.kind === 'speed' && !x.outcome && !x.noride).map((x) => String(x.driver || '')).filter(Boolean), drvOf = (n) => drvs.includes(n);
     const items = p.map((m) => {
       const ch = chars.find((x) => x.slug === m.slug) || {};
       const grit = num(m.grit, 0, 12, 0), luck = num(m.luck, 0, 9, 1), nc = Array.isArray(m.cond) ? m.cond.length : 0;
       const mine = me === m.slug, msg = mine && unread();
-      const br = msg ? '\u2709' : (drv && drv === m.name ? 'D' : '');
+      const br = msg ? '\u2709' : (drvOf(m.name) ? 'D' : '');
       const tip = `${m.name || m.slug}: Grit ${grit} of 12, Luck ${luck}${nc ? ', ' + nc + (nc === 1 ? ' Condition' : ' Conditions') : ''}${mine ? ' (you)' : ''}`;
       const face = ch.portrait ? `<img src="${esc(ch.portrait)}" alt="">` : `<span class="ini">${esc(String(m.name || m.slug).slice(0, 1))}</span>`;
       return `<div class="tb-avw"><button type="button" role="tab" data-tab="${esc(m.slug)}" aria-selected="${tabSel === m.slug}" aria-label="${esc(tip)}" title="${esc(tip)}" class="tb-av ${mine ? 'me' : ''}">${face}<i class="c tl">${grit}</i><i class="c tr">${luck}</i>${nc ? `<i class="c bl">${nc}</i>` : ''}${br ? `<i class="c br ${msg ? 'msg' : ''}">${br}</i>` : ''}</button><span class="tb-avn">${esc(ch.short || m.name || m.slug)}</span></div>`;
@@ -445,7 +470,7 @@
   /* ---- each character's extra sheet: Cash and gear. Kept on the board's server so the Director can see it; until the server script is
      updated it stays on this device only. The starting contents come from each character's sheet (data/gear.json). ---- */
   let serverSheet = false, gearSeed = {}, sheets = {}, sheetPend = {}, sheetT = 0, sheetLast = 0, sheetMsg = '';
-  let gearUi = { nm: '', d: '', k: 'g', where: 'bag', shop: 0 }, keyUi = { to: '', camp: false, msg: '' }, pendKey = {};
+  let gearUi = { nm: '', d: '', k: 'g', where: 'bag', shop: 0 }, keyUi = { to: '', camp: false, msg: '' }, pendKey = {}, pendX = {};
   const SHEET_MAX = 5800;
   const SHOP = [      // Adventure book, pp. 132 and 133 (printed numbers): name, price in $, kind, what it does
     ['Pistol/Revolver', 1, 'f', 'Allows you to shoot'], ['Old Rifle', 1, 'f', 'Slow Reload. Shoots with +1'], ['Hunting Rifle', 2, 'f', 'Accurate, Slow Reload. Shoots with +1'],
@@ -567,6 +592,8 @@
       const id = 'f' + i;
       out.push({ id, kind: e[1], n: e[2], label: e[4], on: rr.fx[id] != null ? !!rr.fx[id] : !!e[3][rr.sk] });
     });
+    const ch = [state && state.chase, state && state.chase2].find((x) => x && x.kind === 'speed' && !x.outcome && !x.noride && x.driver && x.driver === m.name);
+    if (ch && num(ch.speed, 0, 6, 0) >= 6 && !ch.ft) out.push({ id: 'topspeed', kind: 'dice', n: -1, label: 'Top Speed (chase): \u22121 die for the driver', on: rr.fx.topspeed != null ? !!rr.fx.topspeed : true });
     const held = Array.isArray(m.cond) ? m.cond : [];
     if (held.includes('Frozen')) out.push({ id: 'frozen', kind: 'dice', n: -1, label: 'Frozen Condition: \u22121 die on rolls that need precision and steady hands', on: rr.fx.frozen != null ? !!rr.fx.frozen : !!FROZEN_SK[rr.sk] });
     const st = stats[m.slug] || { a: {}, s: {} }, plain = rr.att ? (st.a[rr.att] || 0) + (rr.sk ? st.s[rr.sk] || 0 : 0) : rr.raw;
@@ -810,6 +837,7 @@
         ${info.fx.length ? `<div class="tb-lab tb-fxlab"><span>Feats and Conditions that apply here</span><span>untick any that do not fit</span></div>${info.fx.map((f) => `<div class="tb-rrrow tb-fx"><label><input type="checkbox" data-a="rr-fx" data-id="${f.id}" ${f.on ? 'checked' : ''} ${f.kind === 'free' && pen.weak ? 'disabled' : ''}> ${esc(f.label)}${f.kind === 'free' ? ' (a Free Re-roll)' : ''}</label></div>`).join('')}` : ''}
         <div class="tb-rrrow"><label><input type="checkbox" data-a="rr-free" ${rr.free && !pen.weak ? 'checked' : ''} ${pen.weak ? 'disabled' : ''}> Another Free Re-roll applies</label></div>
         <div class="tb-rrrow"><label><input type="checkbox" data-a="rr-danger" ${rr.danger ? 'checked' : ''}> A Dangerous Roll (a failure costs Grit)</label></div>
+        ${(() => { const ch = [state && state.chase, state && state.chase2].find((x) => x && x.kind === 'speed' && !x.outcome && !x.noride && x.driver && m && x.driver === m.name); return ch && num(ch.speed, 0, 6, 0) === 5 && !rr.gamble ? '<div class="tb-note tb-warn">The chase is at Speed 5: the driver\u2019s Action Rolls are Gambles. Tick it below.</div>' : ''; })()}
         <div class="tb-rrrow"><label><input type="checkbox" data-a="rr-gamble" ${rr.gamble ? 'checked' : ''}> A Gamble (each 1 on the table costs 1 Grit)</label></div>
         ${rr.gamble ? `<div class="tb-note">Going all out for +1? Use the Help button above for the extra die. A Gamble can be Dangerous or normal.${RR('gamble')}</div>` : ''}
         <div class="tb-rrrow"><label>Difficulty <select data-a="rr-diff">${DIFFS.map((d) => `<option value="${d[0]}" ${rr.diff === d[0] ? 'selected' : ''}>${d[1]}</option>`).join('')}</select></label></div>`;
@@ -1107,12 +1135,14 @@
     else if (a === 'cd-fail') { campMsg = `${cn2}: it did not work. Try again tomorrow.`; editSheet(me, (sh) => { if (!sh.camp.fl.includes(cn2)) sh.camp.fl.push(cn2); }); }
     else if (a === 'cd-luck') { if (m && num(m.luck, 0, 9, 1) >= 2) { campMsg = `${cn2} removed for 2 Luck.`; editSheet(me, (sh) => { if (sh.camp.rm < 2) sh.camp.rm += 1; }); editMine({ cond: clearCond(cn2), luck: num(m.luck, 0, 9, 1) - 2 }); } }
     else if (a === 'cd-spot') { if (m && spotOf(m) >= 1) { campMsg = `${cn2} removed with a Spotlight. Flip a coin: tails and the Spotlight comes back.`; editMine({ cond: clearCond(cn2), spot: spotOf(m) - 1 }); } }
-    else if (a === 'rd-t') editSheet(me, (sh) => { const k = b.dataset.k; sh.rd.t = sh.rd.t.includes(k) ? sh.rd.t.replace(k, '') : sh.rd.t + k; const max = sh.rd.t.includes('a') ? 6 : 3; sh.rd.fl = Math.min(sh.rd.fl, max); });
+    else if (a === 'rd-t') { editSheet(me, (sh) => { const k = b.dataset.k; sh.rd.t = sh.rd.t.includes(k) ? sh.rd.t.replace(k, '') : sh.rd.t + k; const max = sh.rd.t.includes('a') ? 6 : 3; sh.rd.fl = Math.min(sh.rd.fl, max); }); pubRide(); }
     else if (a === 'rd-sp') editSheet(me, (sh) => { sh.rd.sp = clampN(sh.rd.sp + d, 0, 3); });
     else if (a === 'rd-fl') editSheet(me, (sh) => { sh.rd.fl = sh.rd.fl === n ? n - 1 : n; sh.rd.ex = 0; });
     else if (a === 'rd-hit') editSheet(me, (sh) => { const max = sh.rd.t.includes('a') ? 6 : 3; if (sh.rd.fl >= max) sh.rd.ex = 1; else sh.rd.fl += 1; });
     else if (a === 'rd-fix') editSheet(me, (sh) => { sh.rd.fl = n >= 9 ? 0 : Math.max(0, sh.rd.fl - n); });
-    else if (a === 'rd-new') editSheet(me, (sh) => { sh.rd = { n: '', t: '', sp: 1, am: 0, fl: 0, ex: 0 }; });
+    else if (a === 'rd-new') { editSheet(me, (sh) => { sh.rd = { n: '', t: '', sp: 1, am: 0, fl: 0, ex: 0 }; }); pubRide(); }
+    else if (a === 'seat-take') { const mm = meChar(); if (mm && seatUi.o) editMine({ st: mm.st && mm.st.o === seatUi.o && mm.st.s === b.dataset.s ? null : { o: seatUi.o, s: b.dataset.s } }); }
+    else if (a === 'seat-out') { seatUi.o = ''; editMine({ st: null }); }
   });
   panel.addEventListener('change', (e) => {
     const t = e.target, a = t && t.dataset && t.dataset.a; if (!a) return;
@@ -1123,7 +1153,10 @@
       const m = meChar(), i = Number(t.dataset.i); if (!m || !t.checked) { render(); return; }
       if (editSheet(me, (sh) => { sh.adv[i] |= 4; })) editMine({ luck: Math.min(9, num(m.luck, 0, 9, 1) + 1) });
     }
-    else if (a === 'rd-name') editSheet(me, (sh) => { sh.rd.n = t.value.trim().slice(0, 30); });
+    else if (a === 'rd-cat') { rideUi.c = Number(t.value) || 0; render(); }
+    else if (a === 'rd-pick') { const ri = t.value === '' ? null : window.RIDES[clampN(rideUi.c, 0, window.RIDES.length - 1)][1][Number(t.value)]; if (ri) { editSheet(me, (sh) => { sh.rd = { n: ri[0], t: ri[1], sp: ri[2], am: 0, fl: 0, ex: 0 }; }); pubRide(); } }
+    else if (a === 'rd-name') { editSheet(me, (sh) => { sh.rd.n = t.value.trim().slice(0, 30); }); pubRide(); }
+    else if (a === 'seat-ride') { seatUi.o = t.value; const mm = meChar(); if (!t.value) editMine({ st: null }); else if (mm && mm.st && mm.st.o !== t.value) editMine({ st: null }); else render(); }
   });
   panel.addEventListener('input', (e) => { if (e.target && e.target.id === 'xTxt') expUi.x = e.target.value; });
 
@@ -1182,6 +1215,58 @@
   }
 
   const RIDET = [['b', 'Bike'], ['c', 'Car'], ['n', 'Nautical'], ['f', 'Flying'], ['a', 'Armored']];
+  const rideUi = { c: 0 };
+  const gunsHtml = (n) => window.rideGuns(n).map((g) => `<div class="tb-note"><b>${esc(g[0])}</b> (built in): ${esc(g[1])}.</div>`).join('');
+  function ridePickHtml(r) {
+    const rc = clampN(rideUi.c, 0, window.RIDES.length - 1), cat = window.RIDES[rc], cur = window.rideByName(r.n);
+    return `<div class="tb-lab"><span>Pick a ride from the list</span></div><div class="tb-rrrow"><select class="tb-in" data-a="rd-cat" aria-label="Kind of ride">${window.RIDES.map((x, i) => `<option value="${i}" ${i === rc ? 'selected' : ''}>${esc(x[0])}</option>`).join('')}</select>
+      <select class="tb-in" data-a="rd-pick" aria-label="Make and model"><option value="">Make and model\u2026</option>${cat[1].map((x, i) => `<option value="${i}">${esc(x[0])} (Speed ${x[2]}, top ${x[3]})</option>`).join('')}</select></div>`;
+  }
+  /* Crew positions: which ride you are in and the seat you hold. The ride's name and type are shared on the board (m.rn, m.rt), and your seat is m.st = {o: whose ride, s: seat}. */
+  const seatUi = { o: '' };
+  const firstName = (m) => String((m && m.name) || '').split(' ')[0] || 'someone';
+  function rideOfSlug(slug) {
+    const m = partyOf(state).find((x) => x.slug === slug); if (!m) return null;
+    if (slug === me && sheets[slug]) { const r = sheetOf(slug).rd; if (r.n || r.t) return { n: r.n, t: r.t }; }
+    return m.rn || m.rt ? { n: m.rn || '', t: m.rt || '' } : null;
+  }
+  function pubRide() {
+    const m = meChar(); if (!m || !state || !state.playerEdit || !sheets[me]) return;
+    const r = sheetOf(me).rd;
+    if ((m.rn || '') !== r.n || (m.rt || '') !== r.t) editMine({ rn: r.n, rt: r.t });
+  }
+  function seatBlock(m) {
+    const mine = canSheet(m.slug), party = partyOf(state);
+    const own = rideOfSlug(m.slug);
+    if (mine) setTimeout(pubRide, 0);
+    const st = m.st && party.some((x) => x.slug === m.st.o) ? m.st : null;
+    if (mine && st && !seatUi.o) seatUi.o = st.o;
+    const rides = party.filter((x) => rideOfSlug(x.slug) && (rideOfSlug(x.slug).n || rideOfSlug(x.slug).t));
+    const where = (o) => { const r = rideOfSlug(o) || {}, ow = party.find((x) => x.slug === o); return (r.n || 'a ride') + (ow && o !== m.slug ? ` (${esc(firstName(ow))}’s)` : ''); };
+    const sum = st ? `${esc(st.s)}, ${esc(where(st.o))}` : 'not in a ride';
+    let body = '';
+    const sel = mine ? seatUi.o : (st ? st.o : '');
+    if (mine) {
+      body += `<div class="tb-lab"><span>Which ride are you in?</span></div><select class="tb-in" data-a="seat-ride" aria-label="Which ride are you in?"><option value="">Not in a ride</option>${rides.map((x) => `<option value="${esc(x.slug)}" ${x.slug === sel ? 'selected' : ''}>${esc((rideOfSlug(x.slug).n || 'A ride') + (x.slug === me ? ' (yours)' : ' (' + firstName(x) + '\u2019s)'))}</option>`).join('')}</select>`;
+      if (!rides.length) body += '<div class="tb-note">Nobody has named a ride yet. Name yours in the Ride section above and it shows up here for everyone.</div>';
+    }
+    if (sel) {
+      const r = rideOfSlug(sel) || {}, seats = window.rideSeats(r.n, r.t);
+      const crew = (label) => party.filter((x) => x.st && x.st.o === sel && x.st.s === label);
+      const mineHere = st && st.o === sel ? st.s : '';
+      body += `<div class="tb-lab"><span>${esc(where(sel))}: seats</span><span>${seats.length} seat${seats.length === 1 ? '' : 's'}</span></div><div class="tb-chips">${seats.map((lb) => {
+        const who = crew(lb), taken = who.filter((x) => x.slug !== m.slug);
+        const txt = esc(lb) + (taken.length ? ` \u00b7 ${esc(taken.map(firstName).join(', '))}` : '');
+        if (!mine) return `<span class="tb-chip ${who.length ? 'on' : ''}">${txt}</span>`;
+        return `<button type="button" class="tb-chip ${lb === mineHere ? 'on' : ''}" data-a="seat-take" data-s="${esc(lb)}" aria-pressed="${lb === mineHere}" ${taken.length ? 'disabled' : ''}>${txt}</button>`;
+      }).join('')}</div>`;
+      if (mineHere) { const ix = seats.indexOf(mineHere); body += `<div class="tb-note"><b>${esc(mineHere)}.</b> ${esc(window.seatHint(mineHere, ix))}</div>`; }
+      else if (mine) body += '<div class="tb-note">Tap a seat to take it. Tap it again to leave it. The Director sees where everyone is.</div>';
+      if (mine && mineHere) body += '<div class="tb-gbtns"><button type="button" class="tb-mini" data-a="seat-out">I have got out of the ride</button></div>';
+    } else if (!mine) body += '<div class="tb-note">Not in a ride at the moment.</div>';
+    body += tipRow('seats', 'Who sits where?', `<p>Each ride has seats, and the first one is the seat that steers. Say where you want to be before the chase starts, then tap your seat here so the Director sees it. Gunner seats come with the ride\u2019s guns. Every other seat is a passenger who can still Help the driver, Navigate, Fix or Stunt, as the Help card says.</p><p>This is a planning aid. The books have no seating rules, so the Director may ask you to swap seats mid-chase.</p>`);
+    return fold('seat', 'Seat in a ride', sum, body, false);
+  }
   function rideBlock(m) {
     const sh = sheetOf(m.slug), can = canSheet(m.slug), r = sh.rd, armored = r.t.includes('a'), max = armored ? 6 : 3;
     const old = (sh.on.find((x) => x.k === 'r') || {}).n || '', name = r.n || old;
@@ -1190,12 +1275,14 @@
     const uncommon = /[nfa]/.test(r.t) ? '<div class="tb-note">Nautical, flying and armored rides are uncommon: driving one is at \u22121 unless you have the right Feat (Proven Driver, or Military Background for armored). Aces ignore it.</div>' : '';
     const state2 = r.ex ? '<div class="tb-warn">The ride exploded spectacularly. Everyone still on board loses 6 Grit.</div>' : (r.fl >= max ? '<div class="tb-warn">The ride is smoking and acting up. The next time it would lose Armor, it explodes and everyone aboard loses 6 Grit.</div>' : '');
     const tip = `<p>Speed is 1, 2 or 3 (0 for a real junker) and is the Speed you start a Chase with. A ride has <b>3 Armor</b> shields (6 if armored). Fill one whenever it loses Armor, from the left. With all shields full it starts to smoke; the next time it would lose Armor it <b>explodes</b>, and everyone still on board loses <b>6 Grit</b>.</p><p>To repair it you need peace and quiet, for example a Focus + Fix roll at Camp: a Critical Success recovers 1 Armor, an Extreme 2, an Impossible all of it. Common rides (bikes, cars, Speed 1 boats) cost 3$; faster or rarer ones you have to steal or earn.</p>${bookRef('Core book, pp. 104\u2013107')}`;
-    const body = `${can ? `<input class="tb-in" data-a="rd-name" maxlength="30" placeholder="Name your ride" value="${esc(r.n)}" aria-label="Ride name">` : `<div class="tb-gn"><b>${esc(name || 'No ride')}</b></div>`}
+    const ri = window.rideByName(r.n);
+    const body = `${can ? ridePickHtml(r) : ''}${can ? `<input class="tb-in" data-a="rd-name" maxlength="30" placeholder="Name your ride" value="${esc(r.n)}" aria-label="Ride name">` : `<div class="tb-gn"><b>${esc(name || 'No ride')}</b></div>`}
       <div class="tb-chips">${RIDET.map(([k, l]) => can ? `<button type="button" class="tb-chip ${r.t.includes(k) ? 'on' : ''}" data-a="rd-t" data-k="${k}" aria-pressed="${r.t.includes(k)}">${l}</button>` : (r.t.includes(k) ? `<span class="tb-chip on">${l}</span>` : '')).join('')}</div>
       ${lab('Speed', can ? `<span class="tb-stepper"><button type="button" class="tb-step" data-a="rd-sp" data-d="-1" aria-label="Speed down">\u2212</button><b>${r.sp}</b><button type="button" class="tb-step" data-a="rd-sp" data-d="1" aria-label="Speed up">+</button></span>` : String(r.sp))}
+      ${ri ? `<div class="tb-note">Top Speed in a chase: ${ri[3]}.${ri[4] ? ' ' + esc(ri[4]) + '.' : ''}</div>` : ''}${gunsHtml(r.n)}
       ${lab('Armor', `${max - r.fl} of ${max} left`)}<div class="tb-shields">${sh6}</div>${state2}
       ${can ? `<div class="tb-gbtns"><button type="button" class="tb-mini" data-a="rd-hit" ${r.ex ? 'disabled' : ''}>Ride loses 1 Armor</button><button type="button" class="tb-mini" data-a="rd-fix" data-n="1" ${r.ex || !r.fl ? 'disabled' : ''}>Repaired: Critical (+1)</button><button type="button" class="tb-mini" data-a="rd-fix" data-n="2" ${r.ex || !r.fl ? 'disabled' : ''}>Extreme (+2)</button><button type="button" class="tb-mini" data-a="rd-fix" data-n="9" ${r.ex || !r.fl ? 'disabled' : ''}>Impossible (all)</button>${r.ex || r.fl ? '<button type="button" class="tb-mini" data-a="rd-new">A new ride</button>' : ''}</div>` : ''}
-      ${uncommon}${tipRow('ride', 'How rides work', tip)}`;
+      ${uncommon}${tipRow('ride', 'How rides work', tip)}${tipRow('rideglos', 'What the Armor and gun words mean', window.rideGlossHtml(esc))}`;
     return fold('ride', 'Ride', hasRide ? `${esc(name || 'ride')} \u00b7 Speed ${r.sp}${r.ex ? ' \u00b7 wrecked' : ''}` : 'none', body, false);
   }
 
@@ -1227,7 +1314,7 @@
       ${spotBlock(m, mine)}${coinBlock(isMe)}
       ${lab('Conditions', '')}<div class="tb-chips">${chips}</div>${saveMsg ? `<div class="tb-note tb-err">${esc(saveMsg)}</div>` : ''}
       ${keyBlock(m, isMe, mine)}${sheet}</div>`;
-    return `${vitals}${rollerBlock(m, mine)}${gearBlock(m, isMe)}${statsBlock(m, isMe)}${customBlock(m, isMe)}${featsBlock(m)}${expBlock(m)}${isMe ? campBlock(m) : ''}${advBlock(m)}${rideBlock(m)}${roulette}${isMe ? noticeBlock(s, true) : ''}${isMe ? recBlock() : ''}${telegramBlock(m, ch, isMe)}`;
+    return `${vitals}${rollerBlock(m, mine)}${gearBlock(m, isMe)}${statsBlock(m, isMe)}${customBlock(m, isMe)}${featsBlock(m)}${expBlock(m)}${isMe ? campBlock(m) : ''}${advBlock(m)}${rideBlock(m)}${seatBlock(m)}${roulette}${isMe ? noticeBlock(s, true) : ''}${isMe ? recBlock() : ''}${telegramBlock(m, ch, isMe)}`;
   }
   function cylinderBlock(m, mine, bul) {
     return `<div class="tb-cylwrap">${cylinder(bul, m.dr)}</div>${rouletteNote(m)}${mine ? `<div class="tb-rollrow"><button type="button" class="tb-dirbtn" data-a="roll">Roll the Death Roulette</button><span class="tb-note">or tap the number you rolled on your own die:</span>${m.dr && m.dr.f && !m.dr.s ? '<button type="button" class="tb-dirbtn" data-a="spot">A friend spends a Spotlight to save me</button>' : ''}<span class="tb-nums">${[1,2,3,4,5,6].map((n) => `<button type="button" class="tb-step" data-a="rolled" data-n="${n}" aria-label="I rolled a ${n}">${n}</button>`).join('')}</span></div>` : ''}`;
@@ -1332,8 +1419,8 @@
     for (const slug of Object.keys(jobs)) {
       const m = partyOf(state).find((x) => x.slug === slug); if (!m) continue;
       try {
-        const pk = pendKey[slug]; delete pendKey[slug];
-        const r = await fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: cfg.tableWord || '', player: { slug, grit: m.grit, luck: m.luck, bul: num(m.bul, 1, 6, 1), dr: m.dr ? { r: m.dr.r, f: m.dr.f, s: m.dr.s ? 1 : 0, q: m.dr.q } : undefined, cond: m.cond || [], spot: spotOf(m), keyTo: pk } }) });
+        const pk = pendKey[slug], px = pendX[slug] || {}; delete pendKey[slug]; delete pendX[slug];
+        const r = await fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: cfg.tableWord || '', player: { slug, grit: m.grit, luck: m.luck, bul: num(m.bul, 1, 6, 1), dr: m.dr ? { r: m.dr.r, f: m.dr.f, s: m.dr.s ? 1 : 0, q: m.dr.q } : undefined, cond: m.cond || [], spot: spotOf(m), keyTo: pk, rn: px.rn, rt: px.rt, st: px.st } }) });
         const j = await r.json();
         if (!j || !j.ok) throw new Error((j && j.error) || 'refused');
         saveMsg = ''; m.mr = j.mr; seenRev = j.rev; if (j.spot != null) serverSpot = true;
@@ -1345,6 +1432,8 @@
   function editChar(slug, patch) {
     const m = partyOf(state).find((x) => x.slug === slug); if (!m || !state.playerEdit) return;
     if (Object.prototype.hasOwnProperty.call(patch, 'keyTo')) { patch = Object.assign({}, patch); state.key = String(patch.keyTo || ''); state.kv = (Number(state.kv) || 0) + 1; pendKey[slug] = state.key; delete patch.keyTo; }
+    ['rn', 'rt', 'st'].forEach((k) => { if (Object.prototype.hasOwnProperty.call(patch, k)) { pendX[slug] = pendX[slug] || {}; pendX[slug][k] = patch[k] === undefined ? null : patch[k]; } });
+    if (Object.prototype.hasOwnProperty.call(patch, 'st') && !patch.st) { patch = Object.assign({}, patch); delete patch.st; delete m.st; }
     Object.assign(m, patch); if (patch.spot != null) keepLocalSpot(slug, patch.spot);
     pend[slug] = true; lastSave = Date.now(); saveMsg = '';
     render(); clearTimeout(sendT); sendT = setTimeout(flushEdits, 450);
@@ -1369,7 +1458,7 @@
     if (mem && mem.slug === me && panelOpen) markRead();
     syncMark();
     const strip = (!mem && unread()) ? `<div class="tb-sec tb-msgstrip"><button type="button" class="tb-dirbtn" data-tab="${esc(me)}" data-a="gomsg">\u2709 A message from the Director</button></div>` : '';
-    const content = phaseBanner(state) + (mem ? characterBlock(state, mem) : `${strip}${noticeBlock(state)}${whereBlock(state)}${heatBlock(state)}${chaseBlock(state.chase)}${journalBlock(state)}${partyBlock(state)}`);
+    const content = phaseBanner(state) + (mem ? characterBlock(state, mem) : `${strip}${noticeBlock(state)}${whereBlock(state)}${heatBlock(state)}${chaseBlock(state.chase)}${chaseBlock(state.chase2)}${journalBlock(state)}${partyBlock(state)}`);
     panel.innerHTML = `<div class="tb-head"><span>The table board</span><button class="tb-x" type="button" aria-label="Close the board">\u00d7</button></div>
       <div class="tb-split">${tabsBar(state)}<div class="tb-main">${content}</div></div>
       <div class="tb-foot"><span class="${failed ? 'tb-err' : ''}">${failed ? 'Connection lost. Showing the last news.' : esc(when(state))}</span><button type="button" data-a="refresh">refresh</button></div>
@@ -1390,7 +1479,7 @@
 
   function summary() {
     const n = num(state && state.heat && state.heat.n, 0, 30, 4);
-    const chase = state && state.chase && state.chase.kind && !state.chase.outcome;
+    const chase = state && [state.chase, state.chase2].some((x) => x && x.kind && !x.outcome);
     label.textContent = 'heat ' + n + (chase ? ' \u00b7 chase' : '');
     btn.classList.toggle('hot', !!chase);
   }
