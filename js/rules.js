@@ -512,9 +512,21 @@ window.crewHtml = function (party, rideOf, esc) {
     h += '</ul></details><p class="vp-fn">Any Attribute can be paired with any Skill. These are the usual mixes; the Director has the last word.</p>' + (window.ruleRef ? window.ruleRef(['chase', 'help', 'skills']) : '') + '</div>';
     return h;
   };
+  /* Seat circles are drawn 50% bigger than the base size so portraits can be recognised, but never so big that two seats touch */
+  window.seatSize = function (f, pts) {
+    var min = 1e9, i, j, W = 100, H = 100 * f.h / f.w;
+    for (i = 0; i < pts.length; i++) for (j = i + 1; j < pts.length; j++) {
+      var d = Math.sqrt(Math.pow((pts[i][0] - pts[j][0]) * W / 100, 2) + Math.pow((pts[i][1] - pts[j][1]) * H / 100, 2));
+      if (d > 0.5 && d < min) min = d;
+    }
+    return Math.max(f.sz, Math.min(f.sz * 1.5, min * 1.0));
+  };
   window.vehPic = function (o) {
     var rf = window.rideFamily(o.name, o.types), f = F[rf.fam], seats = rf.seats, nb = seats.nb == null ? seats.length : seats.nb, art = '', extra = '', key = '', panel = '';
-    var Wp = 400, Hp = Wp * f.h / f.w, rad = Math.max(12, f.sz / 100 * Wp / 2), boxes = [], lpos = {};
+    var usedPts = [];
+    seats.forEach(function (lb, i) { var q = i < nb ? f.slots[rf.map ? rf.map[i] : i] : f.gun[i - nb]; if (q) usedPts.push(q); });
+    var szE = window.seatSize(f, usedPts);
+    var Wp = 400, Hp = Wp * f.h / f.w, rad = Math.max(12, szE / 100 * Wp / 2), boxes = [], lpos = {};
     var slotOf = function (i) { return i < nb ? f.slots[rf.map ? rf.map[i] : i] : f.gun[i - nb]; };
     seats.forEach(function (lb, i) { var q = slotOf(i); if (q) boxes.push({ x0: q[0] / 100 * Wp - rad, x1: q[0] / 100 * Wp + rad, y0: q[1] / 100 * Hp - rad, y1: q[1] / 100 * Hp + rad }); });
     var hit = function (a, b) { var w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), h = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0); return w > 0 && h > 0 ? w * h : 0; };
