@@ -130,7 +130,7 @@
       const j = await (await fetch(u)).json();
       if (!j || !j.ok || !j.sheets) { sheetsNote = 'The board\u2019s server has not been updated to keep character sheets yet.'; return; }
       sheetsNote = '';
-      if (JSON.stringify(j.sheets) !== JSON.stringify(SHEETS)) { SHEETS = j.sheets; const ae = document.activeElement; if (tab === 'table' && !(ae && ae.tagName === 'INPUT' && ae.type === 'text')) render(true); }
+      if (JSON.stringify(j.sheets) !== JSON.stringify(SHEETS)) { SHEETS = j.sheets; const ae = document.activeElement; if ((tab === 'table' || tab === 'chase') && !(ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName))) render(true); }
     } catch {}
   }
   setInterval(takeSheets, 12000); setTimeout(takeSheets, 2500);
@@ -495,7 +495,6 @@
       <div class="chips">${S.party.map((p) => `<button type="button" class="chip ${S.key === p.slug ? 'on' : ''}" data-a="key-set" data-s="${esc(p.slug)}">${esc(p.name)}</button>`).join('') || '<span class="note">Set the party first.</span>'}<button type="button" class="chip ${!S.key ? 'on' : ''}" data-a="key-set" data-s="">Nobody</button></div>
       <p class="note">${S.key ? esc((S.party.find((p) => p.slug === S.key) || {}).name || S.key) + ' holds the Key. Players see it on the table page and on their own tab.' : 'Nobody holds the Key yet. Pick who does, or a player can take it on their own tab.'} A player may hand it on (costing them 1 Grit outside Camp). You can take it from anyone for the four reasons in the book: captured or Left for Dead, the Rival or their right hand takes it, you spend a Heat Point, or at the Point of No Return or Moment of Truth.</p></div>
       ${sheetsCard()}
-      ${seatsCard()}
       <h2>Notices to the table</h2><div class="card">
       <div class="row"><input type="text" id="ntText" class="grow" maxlength="${NOTICE_LEN}" placeholder="A short note for the players\u2026" aria-label="New notice"><button type="button" class="go" data-a="nt-send">Send</button></div>
       <div class="chips">${QUICK.map((q, i) => `<button type="button" class="chip" data-a="nt-quick" data-i="${i}">${esc(q.length > 34 ? q.slice(0, 32) + '\u2026' : q)}</button>`).join('')}</div>
@@ -718,7 +717,7 @@
     const slots = `<div class="chips">${[S.chase, S.chase2].map((x, i) => `<button type="button" class="chip ${(DIR.slot === 1 ? 1 : 0) === i ? 'on' : ''}" data-a="c-slot" data-i="${i}">${i ? 'Parallel chase' : 'Chase'}: ${x ? esc(x.name || 'running') : 'empty'}</button>`).join('')}</div>`;
     const pick = `<div class="card"><div class="lab">Start a chase</div><div class="row"><input type="text" id="chName" class="grow" maxlength="40" placeholder="Name (e.g. The river chase)">
       <select id="chKind">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><button type="button" class="go" data-a="chase-start">Start</button></div></div>`;
-    if (!c) return '<h2>Chase</h2>' + slots + pick + '<p class="note">A chase appears on the players\u2019 board as soon as you start it, and disappears when you end it. Two groups of Heroes on separate rides with different objectives run as <b>parallel chases</b>: start the second in the Parallel slot, each with its own Need and Speed.' + RR(['chasestart']) + '</p><p class="note"><b>Carmageddon:</b> if the chase is mostly about wrecking each other\u2019s rides, ignore Need and Speed and run it as a fight, with the enemy rides as full Enemies (use the Story tab\u2019s enemy tracker).' + RR(['chasefoot']) + '</p>';
+    if (!c) return '<h2>Chase</h2>' + slots + pick + '<p class="note">A chase appears on the players\u2019 board as soon as you start it, and disappears when you end it. Two groups of Heroes on separate rides with different objectives run as <b>parallel chases</b>: start the second in the Parallel slot, each with its own Need and Speed.' + RR(['chasestart']) + '</p><p class="note"><b>Carmageddon:</b> if the chase is mostly about wrecking each other\u2019s rides, ignore Need and Speed and run it as a fight, with the enemy rides as full Enemies (use the Story tab\u2019s enemy tracker).' + RR(['chasefoot']) + '</p>' + seatsCard();
     let ctl = '';
     if (c.kind === 'run') {
       const sp = DIR.specials, spUsed = DIR.spTurn === c.turn;
@@ -804,7 +803,7 @@
     const out = c.outcome ? `<div class="out ${c.outcome}">${c.outcome === 'clear' ? 'Clear' : 'Caught'}${c.outcome === 'caught' ? (WHY[c.why] || '') : ''}</div>` : '';
     return slots + `<h2>${esc(c.noride ? KINDS.foot : KINDS[c.kind])}: ${esc(c.name)}</h2><div class="card">${ctl}${out}
       <div class="row"><button type="button" data-a="c-out" data-o="clear">They get clear</button><button type="button" data-a="c-out" data-o="caught">They are caught</button><button type="button" data-a="c-out" data-o="">Clear the result</button></div>
-      <div class="row"><button type="button" class="warn" data-a="chase-end">End the chase (hide it)</button></div></div>`;
+      <div class="row"><button type="button" class="warn" data-a="chase-end">End the chase (hide it)</button></div></div>` + seatsCard();
   }
   function viewParty() {
     const inP = (slug) => S.party.some((p) => p.slug === slug);
