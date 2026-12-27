@@ -92,7 +92,7 @@
       const j = await (await fetch(u)).json();
       if (j && j.ok && j.state) {
         const s = j.state;
-        if ((s.rev || 0) > 0) { S = { heat: s.heat || S.heat, party: s.party || [], chase: s.chase || null, chase2: s.chase2 || null, scene: s.scene || null, notices: Array.isArray(s.notices) ? s.notices : [], playerEdit: !!s.playerEdit, msgOn: !!s.msgOn, key: String(s.key || ''), kv: Number(s.kv) || 0, ph: s.ph === 'pnr' || s.ph === 'mot' ? s.ph : '', jr: Array.isArray(s.jr) ? s.jr : [], rv: s.rv && typeof s.rv === 'object' ? s.rv : null, rev: s.rev }; persist(); say('Connected. Board loaded.', 'good'); }
+        if ((s.rev || 0) > 0) { S = { heat: s.heat || S.heat, party: s.party || [], chase: s.chase || null, chase2: s.chase2 || null, scene: s.scene || null, notices: Array.isArray(s.notices) ? s.notices : [], playerEdit: !!s.playerEdit, msgOn: !!s.msgOn, key: String(s.key || ''), kv: Number(s.kv) || 0, ph: s.ph === 'pnr' || s.ph === 'mot' ? s.ph : '', jr: Array.isArray(s.jr) ? s.jr : [], vehicles: Array.isArray(s.vehicles) ? s.vehicles : [], rv: s.rv && typeof s.rv === 'object' ? s.rv : null, rev: s.rev }; persist(); say('Connected. Board loaded.', 'good'); }
         else { say('Connected. The board was empty, so yours is being sent.', ''); push(); }
       } else say('The board did not answer properly. Check the set-up.', 'bad');
     } catch { say('The board could not be reached. Working locally.', 'bad'); }
@@ -135,28 +135,43 @@
   }
   setInterval(takeSheets, 12000); setTimeout(takeSheets, 2500);
   /* Crew positions: who sits where in each ride. A player picks their seat on their own tab; here you see everyone and can move anyone. */
-  const dirRide = (slug) => { const sh = SHEETS[slug], r = sh && sh.rd, m = S.party.find((x) => x.slug === slug) || {}; return r && (r.n || r.t) ? { n: r.n, t: r.t } : (m.rn || m.rt ? { n: m.rn || '', t: m.rt || '' } : null); };
+  const dirRide = (slug) => { const vv = (S.vehicles || []).find((x) => x && x.id === slug); if (vv) return { n: vv.r || '', t: vv.t || '' }; const sh = SHEETS[slug], r = sh && sh.rd, m = S.party.find((x) => x.slug === slug) || {}; return r && (r.n || r.t) ? { n: r.n, t: r.t } : (m.rn || m.rt ? { n: m.rn || '', t: m.rt || '' } : null); };
   const hasRide = (p) => { const r = dirRide(p.slug); return !!(r && (r.n || r.t)); };
   function seatDrivers() {
     const d = S.party.filter((p) => { if (!p.st) return false; const r = dirRide(p.st.o) || {}; return window.rideSeats(r.n, r.t)[0] === p.st.s; });
     return d.length ? `<p class="note">In a steering seat: ${d.map((p) => esc(p.name) + ' (' + esc((dirRide(p.st.o) || {}).n || 'a ride') + ')').join(', ')}.</p>` : '';
   }
+  const VEH_MAX = 8;
+  const seatPick = { v: '', s: '' };
+  let STATS = {};
+  const dirPool = (slug, a, k) => { const st = STATS[slug]; return st ? Math.max(2, Math.min(9, (st.a[a] || 0) + (st.s[k] || 0))) : null; };
+  const vehs = () => window.vehList(S.party, S.vehicles, dirRide);
+  const dirWho = (id, lb) => S.party.filter((x) => x.st && x.st.o === id && x.st.s === lb).map((x) => { const c = chars.find((y) => y.slug === x.slug) || {}; return { name: x.name || x.slug, first: String(x.name || x.slug).split(' ')[0], img: c.portrait || '', slug: x.slug }; });
+  function vehPicker() {
+    const rc = clamp(DIR.rc, 0, window.RIDES.length - 1), cat = window.RIDES[rc], n = (S.vehicles || []).length;
+    return `<div class="lab">Add a vehicle (for a party that needs more than one)</div><div class="row"><select data-a="s-rcat" aria-label="Kind of ride">${window.RIDES.map((x, i) => `<option value="${i}" ${i === rc ? 'selected' : ''}>${esc(x[0])}</option>`).join('')}</select>
+      <select id="vehPick" aria-label="Make and model">${cat[1].map((x, i) => `<option value="${i}">${esc(x[0])}</option>`).join('')}</select><button type="button" class="go" data-a="veh-add" ${n >= VEH_MAX ? 'disabled' : ''}>Add</button></div>`;
+  }
   function seatsCard() {
     if (!S.party.length) return '';
-    const owners = S.party.filter(hasRide);
+    const list = vehs();
     const rows = S.party.map((p, i) => {
-      const cur = p.st && S.party.some((x) => x.slug === p.st.o) ? p.st.o + '|' + p.st.s : '';
+      const cur = p.st && list.some((x) => x.id === p.st.o) ? p.st.o + '|' + p.st.s : '';
       let known = false;
-      const groups = owners.map((o) => {
-        const r = dirRide(o.slug), seats = window.rideSeats(r.n, r.t);
-        return `<optgroup label="${esc((r.n || 'A ride') + ' (' + o.name + '\u2019s)')}">${seats.map((lb) => { const v = o.slug + '|' + lb; if (v === cur) known = true; return `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(lb)}</option>`; }).join('')}</optgroup>`;
+      const groups = list.map((o) => {
+        const seats = window.rideSeats(o.n, o.t);
+        return `<optgroup label="${esc(o.label)}">${seats.map((lb) => { const v = o.id + '|' + lb; if (v === cur) known = true; return `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(lb)}</option>`; }).join('')}</optgroup>`;
       }).join('');
       const odd = cur && !known ? `<option value="${esc(cur)}" selected>${esc(p.st.s)}</option>` : '';
       return `<div class="row"><span class="lab">${esc(p.name)}</span><select class="grow" data-a="seat-set" data-i="${i}" aria-label="Seat for ${esc(p.name)}"><option value="">Not in a ride</option>${odd}${groups}</select></div>`;
     }).join('');
-    const rideOf = (slug) => dirRide(slug) || {};
-    return `<h2>Who is in which ride</h2><div class="card">${window.crewHtml(S.party, rideOf, esc)}${owners.length ? rows : '<p class="note">Nobody has named a ride yet. Players name theirs in the Ride section of their tab, and it shows up here.</p>'}
-      <p class="note">Players pick their own seat on their tab. Use the lists above to move anyone yourself. The first seat of each ride is the one that steers; gunner seats come with the ride\u2019s guns.</p></div>`;
+    const pics = list.map((v) => {
+      const full = S.party.filter((x) => x.st && x.st.o === v.id).length;
+      return `<div class="vrow"><div class="row"><b class="grow">${esc(v.label)}</b><span class="note">${full} aboard</span>${v.own ? '' : `<button type="button" data-a="veh-del" data-id="${esc(v.id)}" aria-label="Remove ${esc(v.label)}">Remove</button>`}</div>${window.vehPic({ vid: v.id, name: v.n, types: v.t, who: (lb) => dirWho(v.id, lb), info: 'seat-info', sel: seatPick.v === v.id ? seatPick.s : '', panel: (lb, i, who) => window.seatPanel({ vid: v.id, label: lb, i, types: v.t, who, pool: (a, k) => dirPool(who[0].slug, a, k), close: 'seat-info' }) })}</div>`;
+    }).join('');
+    const tray = window.vehTray(S.party.map((p) => ({ id: p.slug, name: p.name || p.slug, img: (chars.find((y) => y.slug === p.slug) || {}).portrait || '', on: !!p.st })));
+    return `<h2>Who is in which ride</h2><div class="card">${list.length ? tray : ''}${list.length ? pics : '<p class="note">Nobody has named a ride yet. Players name theirs in the Ride section of their tab, and it shows up here.</p>'}${vehPicker()}${list.length ? rows : ''}
+      <p class="note">Players pick their own seat on their tab by tapping the picture. Use the lists above to move anyone yourself. Each player\u2019s own ride appears here by itself; add more vehicles when the party outgrows its rides (four Heroes on bicycles need two tandems, say). Seat 1 of each ride steers; gunner seats come with the ride\u2019s guns.</p></div>`;
   }
   const EXPN = { a: 'Achievement', s: 'Scar', b: 'Bond', r: 'Reputation' };
   function sheetsCard() {
@@ -917,6 +932,13 @@
         const ri = window.rideByName(rd.n); c.smax = ri ? ri[3] : 6; c.ride = String(rd.n || '').slice(0, 30); c.speed = Math.min(c.speed, c.smax);
         toast('Loaded ' + (rd.n || 'the ride') + ': Speed ' + c.speed + ', Armor ' + c.armor + ' of ' + c.amax + '.'); break;
       }
+      case 'veh-add': {
+        const pk = $('#vehPick'), ri = pk && window.RIDES[clamp(DIR.rc, 0, window.RIDES.length - 1)][1][Number(pk.value)];
+        if (!ri) return; if (!Array.isArray(S.vehicles)) S.vehicles = []; if (S.vehicles.length >= VEH_MAX) { toast('That is plenty of vehicles. Remove one first.'); return; }
+        let n = 1; while (S.vehicles.some((x) => x.id === 'v' + n)) n++;
+        S.vehicles.push({ id: 'v' + n, r: ri[0].slice(0, 30), t: ri[1] }); toast(ri[0] + ' added.'); break;
+      }
+      case 'veh-del': { const id = btn.dataset.id; S.vehicles = (S.vehicles || []).filter((x) => x.id !== id); S.party.forEach((p) => { if (p.st && p.st.o === id) delete p.st; }); break; }
       case 's-rcat': DIR.rc = clamp(btn.value, 0, window.RIDES.length - 1); break;
       case 's-rpick': {
         const ri = window.RIDES[clamp(DIR.rc, 0, window.RIDES.length - 1)][1][Number(btn.value)]; if (!ri) return;
@@ -1078,6 +1100,7 @@
   async function enter(o) {
     KEY = o.key; M = o.manifest;
     try { chars = (await (await fetch('data/characters.json')).json()).characters || []; } catch { chars = []; }
+    try { STATS = await (await fetch('data/stats.json')).json(); } catch { STATS = {}; }
     try { const cj = await (await fetch('data/config.json', { cache: 'no-cache' })).json(); cfg = cj.table || {}; dcfg = cj.discord || {}; } catch { cfg = {}; }
     cfg.url = String(cfg.url || '').trim();
     S.party.forEach((p) => { if (!p.name) p.name = nameOf(p.slug); });
@@ -1090,7 +1113,7 @@
     if (t) { tab = t.dataset.tab; document.querySelectorAll('[role=tab]').forEach((x) => x.setAttribute('aria-selected', String(x === t))); render(); if (tab === 'ready') { takeReady(); takeDiscord(true); } return; }
     if (e.target.closest('#alert')) { $('#alert').hidden = true; return; }
     if (e.target.closest('#lockBtn')) { store.del(SS, sessionStorage); players.forEach((p) => p.audio.pause()); if (EMBED && window.parent !== window) { window.parent.postMessage('director-lock', location.origin); return; } location.reload(); return; }
-    const b = e.target.closest('[data-a]'); if (b && b.type !== 'checkbox' && b.tagName !== 'SELECT') { if (/^ms-/.test(b.dataset.a)) msAction(b); else if (/^rd-/.test(b.dataset.a)) rdAction(b); else if (/^st-/.test(b.dataset.a)) storyAction(b); else onAction(b); }
+    const b = e.target.closest('[data-a]'); if (b && b.dataset.a === 'seat-info') { const v = b.dataset.v || '', sd = b.dataset.s || ''; if (!sd || (seatPick.v === v && seatPick.s === sd)) { seatPick.v = ''; seatPick.s = ''; } else { seatPick.v = v; seatPick.s = sd; } render(true); } else if (b && b.type !== 'checkbox' && b.tagName !== 'SELECT') { if (/^ms-/.test(b.dataset.a)) msAction(b); else if (/^rd-/.test(b.dataset.a)) rdAction(b); else if (/^st-/.test(b.dataset.a)) storyAction(b); else onAction(b); }
   });
   $('#app').addEventListener('change', storyChange);
   $('#app').addEventListener('toggle', (e) => { const d = e.target; if (d && d.tagName === 'DETAILS' && d.dataset.k && (d.classList.contains('fold') || d.classList.contains('tip'))) { sd(); const v = d.open ? 1 : 0; if (DIR.sf[d.dataset.k] !== v) { DIR.sf[d.dataset.k] = v; persist(); } } }, true);
@@ -1113,4 +1136,8 @@
     try { await enter(await openManifest(b64(raw))); } catch { store.del(SS, sessionStorage); }
   })();
   window.addEventListener('online', () => { if (dirty || cfg.url) push(); });
+  window.vehDrag($('#view'), (who, vid, lb) => {
+    const p = S.party.find((x) => x.slug === who); if (!p || (p.st && p.st.o === vid && p.st.s === lb)) return;
+    p.st = { o: vid, s: String(lb).slice(0, 24) }; changed();
+  });
 })();

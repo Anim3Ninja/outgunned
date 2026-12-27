@@ -1142,6 +1142,9 @@
     else if (a === 'rd-fix') editSheet(me, (sh) => { sh.rd.fl = n >= 9 ? 0 : Math.max(0, sh.rd.fl - n); });
     else if (a === 'rd-new') { editSheet(me, (sh) => { sh.rd = { n: '', t: '', sp: 1, am: 0, fl: 0, ex: 0 }; }); pubRide(); }
     else if (a === 'seat-take') { const mm = meChar(); if (mm && seatUi.o) editMine({ st: mm.st && mm.st.o === seatUi.o && mm.st.s === b.dataset.s ? null : { o: seatUi.o, s: b.dataset.s } }); }
+    else if (a === 'seat-info') { const v = b.dataset.v || '', sd = b.dataset.s || ''; if (!sd || (seatPick.v === v && seatPick.s === sd)) { seatPick.v = ''; seatPick.s = ''; } else { seatPick.v = v; seatPick.s = sd; } render(); }
+    else if (a === 'seat-roll') { const mm = meChar(); if (mm) openRoll({ att: b.dataset.at, sk: b.dataset.k, label: b.dataset.l || '' }); }
+    else if (a === 'seat-mine') { const mm = meChar(); if (mm) { seatPick.v = b.dataset.v || ''; seatPick.s = b.dataset.s || ''; seatUi.o = seatPick.v; tabSel = mm.slug; foldState.seat = true; try { localStorage.setItem('tbFold', JSON.stringify(foldState)); } catch (x) {} render(); } }
     else if (a === 'seat-out') { seatUi.o = ''; editMine({ st: null }); }
   });
   panel.addEventListener('change', (e) => {
@@ -1223,12 +1226,33 @@
       <select class="tb-in" data-a="rd-pick" aria-label="Make and model"><option value="">Make and model\u2026</option>${cat[1].map((x, i) => `<option value="${i}">${esc(x[0])} (Speed ${x[2]}, top ${x[3]})</option>`).join('')}</select></div>`;
   }
   /* Crew positions: which ride you are in and the seat you hold. The ride's name and type are shared on the board (m.rn, m.rt), and your seat is m.st = {o: whose ride, s: seat}. */
-  const seatUi = { o: '' };
+  const seatUi = { o: '' }, seatPick = { v: '', s: '' };
   const firstName = (m) => String((m && m.name) || '').split(' ')[0] || 'someone';
   function rideOfSlug(slug) {
+    const v = (Array.isArray(state && state.vehicles) ? state.vehicles : []).find((x) => x && x.id === slug); if (v) return { n: v.r || '', t: v.t || '' };
     const m = partyOf(state).find((x) => x.slug === slug); if (!m) return null;
     if (slug === me && sheets[slug]) { const r = sheetOf(slug).rd; if (r.n || r.t) return { n: r.n, t: r.t }; }
     return m.rn || m.rt ? { n: m.rn || '', t: m.rt || '' } : null;
+  }
+  const vehicles = () => window.vehList(partyOf(state), state && state.vehicles, rideOfSlug);
+  const vehWho = (id, lb) => partyOf(state).filter((x) => x.st && x.st.o === id && x.st.s === lb).map((x) => { const c = chars.find((y) => y.slug === x.slug) || {}; return { name: x.name || x.slug, first: firstName(x), img: c.portrait || '', slug: x.slug }; });
+  /* The dice an occupant would roll for Attribute + Skill (with their Conditions), or null when their sheet is not known */
+  function seatPool(slug, att, sk) {
+    const st = stats[slug], m = partyOf(state).find((x) => x.slug === slug); if (!st || !m) return null;
+    return clampN((st.a[att] || 0) + (st.s[sk] || 0) - condPenalty(m, att).n, 2, 9);
+  }
+  function vehPicFor(id, mineSeat, tap) {
+    const r = rideOfSlug(id) || {};
+    const picked = seatPick.v === id ? seatPick.s : '';
+    const sel = picked || (tap ? mineSeat : '');
+    const seats = window.rideSeats(r.n, r.t);
+    return window.vehPic({
+      vid: id, name: r.n, types: r.t, who: (lb) => vehWho(id, lb), mine: mineSeat, tap: tap ? 'seat-take' : '', info: 'seat-info', sel,
+      panel: (lb, i, who) => {
+        const mineHere = !!who.length && who[0].slug === me && tabSel === me && tap;
+        return window.seatPanel({ vid: id, label: lb, i, types: r.t, who, pool: (a, k) => seatPool(who[0].slug, a, k), roll: mineHere ? 'seat-roll' : '', mine: who.length && who[0].slug === me && !mineHere ? 'seat-mine' : '', close: picked ? 'seat-info' : '' });
+      }
+    });
   }
   function pubRide() {
     const m = meChar(); if (!m || !state || !state.playerEdit || !sheets[me]) return;
@@ -1237,35 +1261,34 @@
   }
   function seatBlock(m) {
     const mine = canSheet(m.slug), party = partyOf(state);
-    const own = rideOfSlug(m.slug);
     if (mine) setTimeout(pubRide, 0);
-    const st = m.st && party.some((x) => x.slug === m.st.o) ? m.st : null;
+    const list = vehicles(), byId = (id) => list.find((x) => x.id === id);
+    const st = m.st && byId(m.st.o) ? m.st : null;
     if (mine && st && !seatUi.o) seatUi.o = st.o;
-    const rides = party.filter((x) => rideOfSlug(x.slug) && (rideOfSlug(x.slug).n || rideOfSlug(x.slug).t));
-    const where = (o) => { const r = rideOfSlug(o) || {}, ow = party.find((x) => x.slug === o); return (r.n || 'a ride') + (ow && o !== m.slug ? ` (${esc(firstName(ow))}’s)` : ''); };
+    const where = (o) => (byId(o) || { label: 'a ride' }).label;
     const sum = st ? `${esc(st.s)}, ${esc(where(st.o))}` : 'not in a ride';
     let body = '';
-    const sel = mine ? seatUi.o : (st ? st.o : '');
+    const sel = mine ? (byId(seatUi.o) ? seatUi.o : '') : (st ? st.o : '');
     if (mine) {
-      body += `<div class="tb-lab"><span>Which ride are you in?</span></div><select class="tb-in" data-a="seat-ride" aria-label="Which ride are you in?"><option value="">Not in a ride</option>${rides.map((x) => `<option value="${esc(x.slug)}" ${x.slug === sel ? 'selected' : ''}>${esc((rideOfSlug(x.slug).n || 'A ride') + (x.slug === me ? ' (yours)' : ' (' + firstName(x) + '\u2019s)'))}</option>`).join('')}</select>`;
-      if (!rides.length) body += '<div class="tb-note">Nobody has named a ride yet. Name yours in the Ride section above and it shows up here for everyone.</div>';
+      body += `<div class="tb-lab"><span>Which ride are you in?</span></div><select class="tb-in" data-a="seat-ride" aria-label="Which ride are you in?"><option value="">Not in a ride</option>${list.map((x) => `<option value="${esc(x.id)}" ${x.id === sel ? 'selected' : ''}>${esc(x.id === me ? (x.n || 'A ride') + ' (yours)' : x.label)}</option>`).join('')}</select>`;
+      if (!list.length) body += '<div class="tb-note">Nobody has named a ride yet. Name yours in the Ride section above and it shows up here for everyone.</div>';
     }
     if (sel) {
       const r = rideOfSlug(sel) || {}, seats = window.rideSeats(r.n, r.t);
-      const crew = (label) => party.filter((x) => x.st && x.st.o === sel && x.st.s === label);
       const mineHere = st && st.o === sel ? st.s : '';
-      body += `<div class="tb-lab"><span>${esc(where(sel))}: seats</span><span>${seats.length} seat${seats.length === 1 ? '' : 's'}</span></div><div class="tb-chips">${seats.map((lb) => {
-        const who = crew(lb), taken = who.filter((x) => x.slug !== m.slug);
-        const txt = esc(lb) + (taken.length ? ` \u00b7 ${esc(taken.map(firstName).join(', '))}` : '');
-        if (!mine) return `<span class="tb-chip ${who.length ? 'on' : ''}">${txt}</span>`;
-        return `<button type="button" class="tb-chip ${lb === mineHere ? 'on' : ''}" data-a="seat-take" data-s="${esc(lb)}" aria-pressed="${lb === mineHere}" ${taken.length ? 'disabled' : ''}>${txt}</button>`;
-      }).join('')}</div>`;
-      if (mineHere) { const ix = seats.indexOf(mineHere); body += `<div class="tb-note"><b>${esc(mineHere)}.</b> ${esc(window.seatHint(mineHere, ix))}</div>`; }
-      else if (mine) body += '<div class="tb-note">Tap a seat to take it. Tap it again to leave it. The Director sees where everyone is.</div>';
+      const myCh = chars.find((y) => y.slug === m.slug) || {};
+      body += `<div class="tb-lab"><span>${esc(where(sel))}</span><span>${seats.length} seat${seats.length === 1 ? '' : 's'}</span></div>${mine ? window.vehTray([{ id: m.slug, name: m.name || m.slug, img: myCh.portrait || '', on: !!mineHere }]) : ''}${vehPicFor(sel, mineHere, mine)}`;
+      if (mineHere) body += '<div class="tb-note">Tap any seat or its name to see what that seat can do.</div>';
+      else if (mine) body += '<div class="tb-note">Drag your portrait onto a free seat, or tap the seat. Tap your own portrait on the picture to leave it. The Director sees where everyone is.</div>';
       if (mine && mineHere) body += '<div class="tb-gbtns"><button type="button" class="tb-mini" data-a="seat-out">I have got out of the ride</button></div>';
     } else if (!mine) body += '<div class="tb-note">Not in a ride at the moment.</div>';
-    body += tipRow('seats', 'Who sits where?', `<p>Each ride has seats, and the first one is the seat that steers. Say where you want to be before the chase starts, then tap your seat here so the Director sees it. Gunner seats come with the ride\u2019s guns. Every other seat is a passenger who can still Help the driver, Navigate, Fix or Stunt, as the Help card says.</p><p>This is a planning aid. The books have no seating rules, so the Director may ask you to swap seats mid-chase.</p>`);
+    body += tipRow('seats', 'Who sits where?', `<p>Each ride has seats, and seat 1 is the seat that steers. Say where you want to be before the chase starts, then tap a seat on the picture so everyone sees your portrait there. A ride with more people than seats needs a second ride: ask the Director to add one. Gunner seats come with the ride\u2019s guns. Every other seat is a passenger who can still Help the driver, Navigate, Fix or Stunt, as the Help card says.</p><p>This is a planning aid. The books have no seating rules, so the Director may ask you to swap seats mid-chase.</p>`);
     return fold('seat', 'Seat in a ride', sum, body, false);
+  }
+  function vehiclesBlock(s) {
+    const list = vehicles().filter((v) => partyOf(s).some((x) => x.st && x.st.o === v.id) || !v.own);
+    if (!list.length) return '';
+    return `<div class="tb-sec">${lab('Who is riding in what', list.length + (list.length === 1 ? ' ride' : ' rides'))}${list.map((v) => `<div class="tb-lab"><span>${esc(v.label)}</span></div>${vehPicFor(v.id, '', false)}`).join('')}</div>`;
   }
   function rideBlock(m) {
     const sh = sheetOf(m.slug), can = canSheet(m.slug), r = sh.rd, armored = r.t.includes('a'), max = armored ? 6 : 3;
@@ -1458,7 +1481,7 @@
     if (mem && mem.slug === me && panelOpen) markRead();
     syncMark();
     const strip = (!mem && unread()) ? `<div class="tb-sec tb-msgstrip"><button type="button" class="tb-dirbtn" data-tab="${esc(me)}" data-a="gomsg">\u2709 A message from the Director</button></div>` : '';
-    const content = phaseBanner(state) + (mem ? characterBlock(state, mem) : `${strip}${noticeBlock(state)}${whereBlock(state)}${heatBlock(state)}${chaseBlock(state.chase)}${chaseBlock(state.chase2)}${journalBlock(state)}${partyBlock(state)}`);
+    const content = phaseBanner(state) + (mem ? characterBlock(state, mem) : `${strip}${noticeBlock(state)}${whereBlock(state)}${heatBlock(state)}${chaseBlock(state.chase)}${chaseBlock(state.chase2)}${journalBlock(state)}${partyBlock(state)}${vehiclesBlock(state)}`);
     panel.innerHTML = `<div class="tb-head"><span>The table board</span><button class="tb-x" type="button" aria-label="Close the board">\u00d7</button></div>
       <div class="tb-split">${tabsBar(state)}<div class="tb-main">${content}</div></div>
       <div class="tb-foot"><span class="${failed ? 'tb-err' : ''}">${failed ? 'Connection lost. Showing the last news.' : esc(when(state))}</span><button type="button" data-a="refresh">refresh</button></div>
@@ -1558,7 +1581,7 @@
     else if (e.target.closest('[data-a="director"]')) { mode = 'code'; codeMsg = ''; renderCode(); }
     else if (e.target.closest('[data-a="back"]')) { mode = 'board'; codeMsg = ''; wantDir = false; render(); }
     else if (e.target.closest('[data-a="notdir"]')) { wantDir = false; setMe(''); renderCode(); }
-    else if (e.target.closest('[role=tab]')) { tabSel = e.target.closest('[role=tab]').dataset.tab; render(); poll(); }
+    else if (e.target.closest('[role=tab]')) { tabSel = e.target.closest('[role=tab]').dataset.tab; seatPick.v = ''; seatPick.s = ''; render(); poll(); }
     else if (e.target.closest('[data-a="me"]')) { setMe(e.target.closest('[data-a="me"]').dataset.s); loadThread().then(() => render()); render(); }
     else if (e.target.closest('[data-a="notme"]')) { me = ''; try { localStorage.removeItem('tbMe'); } catch (x) {} thread = { msgs: [], msgOn: false }; threadFor = ''; announceMe(); render(); }
     else if (e.target.closest('[data-a="tg-send"]')) sendTelegram();
@@ -1631,6 +1654,11 @@
 
   fetch('data/gear.json').then((r) => (r.ok ? r.json() : {})).then((c) => { gearSeed = c || {}; if (state && panelOpen) render(); }).catch(() => {});
   fetch('data/stats.json').then((r) => (r.ok ? r.json() : {})).then((c) => { stats = c || {}; if (state && panelOpen) render(); }).catch(() => {});
+  window.vehDrag(panel, (who, vid, lb) => {
+    if (who !== me) return; const mm = meChar(); if (!mm) return;
+    if (mm.st && mm.st.o === vid && mm.st.s === lb) return;
+    seatUi.o = vid; editMine({ st: { o: vid, s: lb } });
+  });
   fetch('data/characters.json').then((r) => (r.ok ? r.json() : {})).then((c) => { chars = (c && c.characters) || []; if (state && panelOpen) render(); }).catch(() => {});
   fetch('data/config.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((c) => {
     const t = (c && c.table) || {};

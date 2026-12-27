@@ -333,8 +333,10 @@ window.rideSeats = function (name, types) {
   var e = window.rideByName(name), out = null, i, k, g;
   if (e) { for (i = 0; i < window.SEAT_DEF.length && !out; i++) if (window.SEAT_DEF[i][1].indexOf(e[0]) >= 0) out = window.SEAT_DEF[i][0].split('|'); }
   if (!out) { var t = String(types || (e && e[1]) || ''); k = t.indexOf('f') >= 0 ? 'f' : t.indexOf('n') >= 0 ? 'n' : t.indexOf('b') >= 0 ? 'b' : 'c'; out = window.SEAT_BY_TYPE[k].slice(); }
+  var nb = out.length;
   g = e && window.RIDE_GUNS[e[0]];
   (g || []).forEach(function (x) { if (window.SEAT_GUN[x]) out.push(window.SEAT_GUN[x]); });
+  out.nb = nb;
   return out;
 };
 /* What a seat does: [what it is, what the player can do from it]. i is the seat's place in the list (0 steers). */
@@ -367,3 +369,223 @@ window.crewHtml = function (party, rideOf, esc) {
   if (!g.length) h = '<div class="note">Nobody has taken a seat yet.</div>';
   return h + (loose.length && g.length ? '<div class="note">Not in a ride: ' + loose.map(esc).join(', ') + '.</div>' : '');
 };
+
+/* ---- Vehicle pictures: 1930s top-down illustrations (assets/vehicles/<family>.jpg), front to the right.
+   slots: where each of the ride's own seats sits on the picture, as [x, y] in per cent of the picture.
+   gun: where its gun seats sit, in order. A seat with no place on the picture goes in a row underneath. ---- */
+(function () {
+  var F = {};
+  function fam(k, w, h, sz, slots, gun) { F[k] = { w: w, h: h, sz: sz, slots: slots, gun: gun || [] }; }
+  fam('cart', 410, 159, 7.5, [[36, 36], [36, 64], [14, 36], [14, 64], [25, 50], [14, 50]]);
+  fam('horse', 410, 159, 7.5, [[48, 48], [31, 48]]);
+  fam('bike', 410, 168, 7.5, [[33, 46], [62, 50]]);
+  fam('moto', 410, 121, 7.5, [[41, 52], [26, 52]], [[58, 52]]);
+  fam('side', 410, 168, 7.5, [[41, 24], [27, 24], [43, 72]], [[56, 72]]);
+  fam('car2', 410, 170, 7.5, [[45, 36], [45, 64], [32, 36], [32, 64]], [[32, 50]]);
+  fam('racer', 410, 170, 7.5, [[37, 50]]);
+  fam('car4', 410, 172, 7.5, [[46, 36], [46, 64], [25, 36], [25, 64], [47, 11]], [[36, 50], [47, 89]]);
+  fam('tractor', 410, 172, 7.5, [[30, 48], [32, 22]]);
+  fam('truck', 410, 169, 7.5, [[61, 34], [61, 66], [30, 35], [30, 65], [63, 14], [49, 50]], [[30, 50], [63, 87]]);
+  fam('bus', 410, 169, 7.5, [[75, 34], [75, 66], [52, 50], [30, 50], [45, 11], [19, 50], [64, 50], [41, 50]], [[64, 50]]);
+  fam('armcar', 410, 164, 7.5, [[72, 36], [41, 44], [22, 50], [72, 64]], [[52, 58], [86, 50]]);
+  fam('tank', 410, 164, 7.5, [[74, 62], [49, 36]], [[58, 54], [76, 38]]);
+  fam('rail', 450, 112, 6, [[38, 30], [38, 62], [22, 50], [60, 50]], [[72, 50], [48, 28]]);
+  fam('trolley', 310, 119, 8.5, [[66, 30], [34, 62], [74, 56]]);
+  fam('boatS', 410, 131, 7.5, [[53, 50], [28, 50], [69, 50]]);
+  fam('boatSail', 460, 100, 6.5, [[13, 42], [56, 26], [84, 42], [31, 42], [68, 42], [22, 38], [44, 44]], [[78, 42]]);
+  fam('boatFast', 410, 117, 7.5, [[50, 33], [50, 65], [33, 33], [33, 65]], [[78, 50], [20, 50]]);
+  fam('boatBig', 410, 117, 7.5, [[60, 60], [46, 60], [86, 50], [20, 50], [32, 50], [69, 41], [80, 36]], [[78, 64], [90, 36]]);
+  fam('balloon', 410, 125, 6.5, [[62, 50], [73, 43], [79, 57]]);
+  fam('plane', 410, 125, 7.5, [[52, 49], [39, 50], [27, 52]], [[39, 50], [66, 50]]);
+  fam('planeBig', 410, 116, 7.5, [[76, 38], [86, 44], [66, 45], [54, 45], [42, 45], [30, 45]], [[58, 18], [58, 80]]);
+  fam('airship', 410, 116, 7, [[62, 88], [52, 88], [38, 62], [50, 62], [62, 62], [74, 62]], [[30, 70], [86, 45]]);
+  window.VEH_FAMS = F;
+  /* Which picture each of the 59 seat layouts uses: 'family', or ['family', [slot each seat takes]] */
+  window.SEAT_FAM = [['cart', [0, 1, 5]], ['cart', [0, 5]], 'bike', ['bike', [1, 0]], 'horse', ['cart', [0, 1, 5]], ['cart', [0, 1, 5]], ['cart', [0, 1, 5]], ['cart', [0, 1, 5]], 'cart', 'moto', ['side', [0, 2, 1]], 'car2', 'car4', ['car4', [0, 1, 2, 4]], 'racer', 'car2', 'truck', ['truck', [0, 5, 1, 2]], 'tractor', ['car4', [0, 1, 2]], 'truck', 'truck', 'truck', 'bus', ['bus', [0, 5, 2, 6, 7]], ['armcar', [0, 3, 2]], 'armcar', 'tank', 'tank', ['rail', [0, 1, 3, 2]], 'trolley', 'trolley', 'rail', 'boatS', ['boatS', [1, 2]], 'boatS', ['boatSail', [0, 1, 3, 4]], ['boatSail', [0, 1, 2, 3]], 'boatSail', 'boatBig', 'boatFast', ['boatBig', [0, 1, 3, 4]], ['boatBig', [0, 5, 1, 3, 4]], 'boatFast', ['boatSail', [0, 5, 1, 6, 4]], 'boatFast', ['boatBig', [0, 5, 1]], 'balloon', 'plane', 'airship', 'plane', 'plane', ['planeBig', [0, 1, 3, 4, 5]], ['planeBig', [0, 1, 3, 4, 5]], 'planeBig', ['planeBig', [0, 1, 2, 3, 4]], 'plane', 'plane'];
+  /* The picture for a ride: { fam, map, seats } (seats come from rideSeats). Animals get the horse and bikes with engines the motorbike; a ride not in the list gets one by its type letters. */
+  window.rideFamily = function (name, types) {
+    var e = window.rideByName(name), i, f = null, map = null, t = String(types || (e && e[1]) || '');
+    if (e) for (i = 0; i < window.SEAT_DEF.length && !f; i++) if (window.SEAT_DEF[i][1].indexOf(e[0]) >= 0) {
+      f = window.SEAT_FAM[i]; if (typeof f !== 'string') { map = f[1]; f = f[0]; }
+      if (i === 2 && /donkey|mule|charger|thoroughbred/i.test(e[0])) f = 'horse';
+      else if (i === 2 && /autocycle|velocette|guzzi|manx/i.test(e[0])) f = 'moto';
+    }
+    if (!f) f = t.indexOf('f') >= 0 ? 'plane' : t.indexOf('n') >= 0 ? 'boatBig' : t.indexOf('b') >= 0 ? 'moto' : 'car4';
+    return { fam: f, map: map, seats: window.rideSeats(name, types) };
+  };
+  /* A short caption for a seat, to write beside it on the picture */
+  var PQ = [[/up front/i, 'front'], [/in the middle/i, 'middle'], [/at the back/i, 'rear'], [/in the back/i, 'back'], [/beside/i, 'beside'], [/upstairs front/i, 'up front'], [/upstairs back/i, 'up back'], [/downstairs/i, 'down'], [/on the roof/i, 'roof'], [/on the (cart|bench|load)/i, '$1'], [/inside ?(\d)?/i, 'inside $1'], [/on footplate/i, 'footplate'], [/\baft\b/i, 'aft'], [/forward/i, 'fwd'], [/in the cabin/i, 'cabin'], [/on deck/i, 'deck']];
+  window.seatShort = function (lb) {
+    var t = String(lb || '').replace(/\s*\([^)]*\)/g, '').trim(), m, i;
+    if (/gunner/i.test(t)) return /rear/i.test(t) ? 'Rear gunner' : 'Gunner';
+    if (/running board/i.test(t)) return 'Running board';
+    if (/mudguard/i.test(t)) return 'Mudguard';
+    if (/second rider/i.test(t)) return 'Rider 2';
+    t = t.replace(/^Passenger seat /i, 'Passenger ');
+    m = /^Passenger (\D.*)$/i.exec(t);
+    if (m) for (i = 0; i < PQ.length; i++) if (PQ[i][0].test(m[1])) return ('Pass. ' + m[1].replace(PQ[i][0], PQ[i][1])).replace(/\s+$/, '');
+    if (t.length > 15) t = t.replace(/ (on|in|at) the /i, ' ').replace(/^In the /i, '');
+    if (t.length > 15) t = t.replace(/passenger/i, 'pass.');
+    return t.length > 17 ? t.slice(0, 16) + '\u2026' : t;
+  };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  /* Draw a vehicle. o = { name, types, who(seatLabel) -> [ { name, first, img } ], mine (seat label the viewer sits in), tap (action name: seats become buttons) } */
+
+  /* What a seat can do. Each action is [title, attribute, skill, what it is, kind]: kind 'r' is in the chase rules or the books, 'g' is a table suggestion (the Director has the last word). No attribute means no roll. */
+  var SEAT_ROLES = {
+    driver: { blurb: 'You steer. Only the driver pushes the ride. The Director names the driver of each chase.', acts: [
+      ['Push the ride', 'nerves', 'drive', 'Your Action Roll each Action Turn. A Basic holds the Speed, a Critical adds 1, an Extreme 2, an Impossible 3. A failure takes 1 away.', 'r'],
+      ['Find another way', 'focus', 'streetwise', 'Jammed streets or a blocked road in town: dive down the back alleys. In open country try Nerves + Survival.', 'r'],
+      ['Ram or sideswipe', 'brawn', 'drive', 'Shove another ride off the road or into a wall. The bigger and faster you are, the better it goes.', 'g'],
+      ['Stunt manoeuvre', 'nerves', 'stunt', 'A jump, a skid round a corner, a dash through a market. The Director names the price of failing.', 'g']
+    ] },
+    gunner: { blurb: 'You work the ride\u2019s gun. Its stats are in the Ride section.', acts: [
+      ['Fire the gun', 'nerves', 'shoot', 'Pick a target: another ride, its driver, or people on foot.', 'r'],
+      ['Lay down Covering Fire', 'nerves', 'shoot', 'A suppressing burst so the enemy cannot aim at your friends (see the Combat rules).', 'r'],
+      ['Shoot out a tyre or the engine', 'nerves', 'shoot', 'A called shot at the other ride. Expect a harder roll.', 'g'],
+      ['Help the driver', '', '', 'Say who you are helping and how. Help gives a friend +1 die, an automatic success, or the right to try at all.', 'r']
+    ] },
+    lookout: { blurb: 'You watch the road and help whoever needs it.', acts: [
+      ['Help the driver', '', '', 'Say how you are helping, for example calling out the next turn. Help gives +1 die, an automatic success, or the right to try at all.', 'r'],
+      ['Spot trouble ahead', 'focus', 'detect', 'A roadblock, an ambush, a bridge that is out.', 'g'],
+      ['Read the map or the stars', 'focus', 'know', 'Find the way, work out where the road goes. In the wild try Nerves + Survival.', 'g'],
+      ['Find another way', 'focus', 'streetwise', 'Jammed streets: the Rush Hour roll, if the Director calls it.', 'r']
+    ] },
+    crew: { blurb: 'You keep the ride going.', acts: [
+      ['Fix the ride', 'focus', 'fix', 'A Critical Success repairs 1 Armor. Tell the Director, then tick it on the Ride section.', 'r'],
+      ['Sudden Malfunction', 'nerves', 'fix', 'When the Director calls it: one Hero tries to put it right. Fail and the ride loses 1 Speed and 1 Armor.', 'r'],
+      ['Haul, row, pump or shovel', 'brawn', 'endure', 'Muscle for the ride: rowing, pumping, stoking, hauling. Brawn + Force for one big heave.', 'g'],
+      ['Help the driver', '', '', 'Help gives a friend +1 die, an automatic success, or the right to try at all.', 'r']
+    ] },
+    exposed: { blurb: 'You are outside the ride. It is exciting, and the road does its best to throw you off.', acts: [
+      ['Hold on', 'brawn', 'endure', 'When the ride slams or lurches. For a sudden turn use Brawn + Force.', 'r'],
+      ['Climb or leap to another ride', 'brawn', 'stunt', 'Climb to another seat, or jump across to the ride alongside.', 'g'],
+      ['Fight someone alongside', 'brawn', 'fight', 'Punch, kick or grapple whoever is next to you on the other ride.', 'g'],
+      ['Shoot from outside', 'nerves', 'shoot', 'Fire your own weapon. Expect a harder roll when the ride is moving fast.', 'g'],
+      ['Help the driver', '', '', 'Shout the turns. Help gives +1 die, an automatic success, or the right to try at all.', 'r']
+    ] },
+    passenger: { blurb: 'You ride along, and you can still do plenty.', acts: [
+      ['Help the driver', '', '', 'Say how you are helping. Help gives a friend +1 die, an automatic success, or the right to try at all.', 'r'],
+      ['Shoot from the ride', 'nerves', 'shoot', 'Fire your own weapon over the side. Expect a harder roll when the ride is moving fast.', 'g'],
+      ['Stay aboard', 'nerves', 'endure', 'When the ride spins or rolls (the Scramble roll). In a slam use Brawn + Endure.', 'r'],
+      ['Climb about', 'brawn', 'stunt', 'Move to another seat, or onto the roof or the running board.', 'g'],
+      ['Patch up a friend', 'focus', 'heal', 'First aid in the bumps. It is not easy while moving.', 'g'],
+      ['Keep your head down', 'nerves', 'cool', 'Stay calm when the ride stops hard or the road is blocked.', 'r']
+    ] }
+  };
+  window.seatRole = function (label, i) {
+    var l = String(label || '').toLowerCase();
+    if (i === 0) return 'driver';
+    if (/gunner/.test(l)) return 'gunner';
+    if (/navigator|co-pilot|lookout|commander|officer|guard|tactician|conductor/.test(l)) return 'lookout';
+    if (/engineer|stoker|fireman|mechanic|sail hand|pumper|pusher|deckhand|paddler|rower|crew hand|radio|aeronaut|attendant/.test(l)) return 'crew';
+    if (/running board|mudguard|roof|up behind/.test(l)) return 'exposed';
+    return 'passenger';
+  };
+  /* The panel under a ride's picture for one seat.
+     o = { label, i, types, who: [{name, slug}], pool(att, sk) -> dice or null, roll: 'action' (a die button on each roll), mine: action for "roll from my own tab", close: action name or '' } */
+  window.seatPanel = function (o) {
+    var role = window.seatRole(o.label, o.i), R = SEAT_ROLES[role], who = o.who || [];
+    var title = o.label + (who.length ? ' \u00b7 ' + who.map(function (x) { return x.name; }).join(', ') : ' \u00b7 free seat');
+    var uncommon = /[nfa]/.test(String(o.types || '')) || /pilot|aeronaut|helmsman/i.test(o.label);
+    var AN = { brawn: 'Brawn', nerves: 'Nerves', smooth: 'Smooth', focus: 'Focus', crime: 'Crime' };
+    var cap = function (t) { return t.charAt(0).toUpperCase() + t.slice(1); };
+    var mix = function (a, k, lab) {
+      if (!a) return '<span class="vp-mix">no roll</span>';
+      var n = o.pool && who.length ? o.pool(a, k) : null;
+      return '<span class="vp-mix">' + AN[a] + ' + ' + cap(k) + '</span>' + (n != null ? '<b class="vp-pool" title="Their dice: Attribute + Skill">' + n + '</b>' : '') +
+        (o.roll && who.length && n != null ? '<button type="button" class="tb-dicebtn vp-roll" data-a="' + esc(o.roll) + '" data-at="' + a + '" data-k="' + k + '" data-l="' + esc(lab) + '" aria-label="Roll ' + esc(AN[a] + ' + ' + cap(k) + ': ' + n + ' dice') + '">\u2684</button>' : '');
+    };
+    var h = '<div class="vp-act" role="region" aria-label="' + esc(title) + '"><div class="vp-ah"><b>' + esc(title) + '</b>' + (o.close ? '<button type="button" class="vp-x" data-a="' + esc(o.close) + '" data-v="' + esc(o.vid || '') + '" data-s="" aria-label="Close">\u2715</button>' : '') + '</div>';
+    h += '<p class="vp-bl">' + esc(R.blurb) + (uncommon && role === 'driver' ? ' Nautical, flying and armored rides are uncommon: driving one is at \u22121 unless you have the right Feat (Proven Driver, or Military Background for armored).' : '') + '</p><ul class="vp-al">';
+    R.acts.forEach(function (a) {
+      h += '<li><div class="vp-an"><b>' + esc(a[0]) + '</b>' + mix(a[1], a[2], a[0]) + (a[4] === 'g' ? '<em class="vp-g" title="Not a printed rule: a suggestion for the table">suggestion</em>' : '') + '</div><p>' + esc(a[3]) + '</p></li>';
+    });
+    h += '</ul>';
+    if (o.mine && who.length && o.pool) h += '<button type="button" class="tb-mini vp-go" data-a="' + esc(o.mine) + '" data-v="' + esc(o.vid || '') + '" data-s="' + esc(o.label) + '">Open my tab to roll</button>';
+    var rx = window.CHASE_RX || [];
+    h += '<details class="vp-rxd"><summary>When the road hits back (Reaction Turn)</summary><p class="vp-fn">The Director calls a Dangerous Reaction. ' + (role === 'driver' ? 'The driver rolls the first mix, everyone else the second.' : 'You roll the second mix; the driver rolls the first.') + '</p><ul class="vp-al">';
+    rx.forEach(function (x) {
+      var m = String(x[role === 'driver' ? 1 : 2]).split(' + '), a = m[0].toLowerCase(), k = (m[1] || '').toLowerCase();
+      h += '<li><div class="vp-an"><b>' + esc(x[0]) + '</b>' + mix(a, k, x[0]) + '</div></li>';
+    });
+    h += '</ul></details><p class="vp-fn">Any Attribute can be paired with any Skill. These are the usual mixes; the Director has the last word.</p>' + (window.ruleRef ? window.ruleRef(['chase', 'help', 'skills']) : '') + '</div>';
+    return h;
+  };
+  window.vehPic = function (o) {
+    var rf = window.rideFamily(o.name, o.types), f = F[rf.fam], seats = rf.seats, nb = seats.nb == null ? seats.length : seats.nb, art = '', extra = '', key = '', panel = '';
+    var Wp = 400, Hp = Wp * f.h / f.w, rad = Math.max(12, f.sz / 100 * Wp / 2), boxes = [], lpos = {};
+    var slotOf = function (i) { return i < nb ? f.slots[rf.map ? rf.map[i] : i] : f.gun[i - nb]; };
+    seats.forEach(function (lb, i) { var q = slotOf(i); if (q) boxes.push({ x0: q[0] / 100 * Wp - rad, x1: q[0] / 100 * Wp + rad, y0: q[1] / 100 * Hp - rad, y1: q[1] / 100 * Hp + rad }); });
+    var hit = function (a, b) { var w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), h = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0); return w > 0 && h > 0 ? w * h : 0; };
+    seats.forEach(function (lb, i) {
+      var q = slotOf(i); if (!q) return;
+      var cx = q[0] / 100 * Wp, cy = q[1] / 100 * Hp, lw = 5.4 * window.seatShort(lb).length + 8, lh = 13, best = null;
+      [['b', cx - lw / 2, cy + rad + 2], ['t', cx - lw / 2, cy - rad - 2 - lh], ['r', cx + rad + 3, cy - lh / 2], ['l', cx - rad - 3 - lw, cy - lh / 2]].forEach(function (c) {
+        var r = { x0: c[1], x1: c[1] + lw, y0: c[2], y1: c[2] + lh }, pen = 0;
+        boxes.forEach(function (b) { pen += hit(r, b) * 3; });
+        Object.keys(lpos).forEach(function (k) { pen += hit(r, lpos[k].r) * 6; });
+        if (r.x0 < 0) pen += -r.x0 * 40; if (r.x1 > Wp) pen += (r.x1 - Wp) * 40; if (r.y0 < -4) pen += (-4 - r.y0) * 30; if (r.y1 > Hp + 6) pen += (r.y1 - Hp - 6) * 30;
+        if (!best || pen < best.pen - 0.001) best = { pen: pen, d: c[0], r: r };
+      });
+      lpos[i] = best;
+    });
+    seats.forEach(function (lb, i) {
+      var p = slotOf(i);
+      var who = o.who ? o.who(lb) : [], w = who[0], tappable = o.tap && (!w || o.mine === lb), info = !tappable && o.info;
+      var face = w ? (w.img ? '<img src="' + esc(w.img) + '" alt="">' : '<span>' + esc(String(w.name || '?').slice(0, 1)) + '</span>') : '';
+      var cls = 'vp-s' + (w ? ' on' : '') + (o.mine === lb ? ' me' : '') + (who.length > 1 ? ' two' : '') + (o.sel === lb ? ' sel' : '') + (info ? ' inf' : '');
+      var tip = lb + (who.length ? ': ' + who.map(function (x) { return x.name; }).join(', ') : ': free');
+      var pos = p ? ' style="left:' + p[0] + '%;top:' + p[1] + '%;width:' + f.sz + '%"' : '';
+      var el = (tappable ? '<button type="button" data-a="' + esc(o.tap) + '" aria-pressed="' + (o.mine === lb) + '"' : info ? '<button type="button" data-a="' + esc(o.info) + '" data-v="' + esc(o.vid || '') + '" aria-pressed="' + (o.sel === lb) + '"' : '<span') + ' data-s="' + esc(lb) + '" class="' + cls + '"' + pos + ' title="' + esc(tip) + '" aria-label="' + esc(tip) + '">' + face + (who.length > 1 ? '<i>' + who.length + '</i>' : '') + '<em class="vp-l ' + (lpos[i] ? lpos[i].d : 'b') + '">' + esc(window.seatShort(lb)) + '</em>' + (tappable || info ? '</button>' : '</span>');
+      if (p) art += el; else extra += el;
+      var kt = esc(lb) + (who.length ? ' \u00b7 ' + esc(who.map(function (x) { return x.first || x.name; }).join(', ')) : '');
+      key += '<li class="' + (w ? 'on' : '') + (o.sel === lb ? ' sel' : '') + '">' + (o.info ? '<button type="button" class="vp-kb" data-a="' + esc(o.info) + '" data-v="' + esc(o.vid || '') + '" data-s="' + esc(lb) + '" aria-pressed="' + (o.sel === lb) + '">' + kt + '</button>' : kt) + '</li>';
+      if (o.sel === lb && o.panel) panel = o.panel(lb, i, who);
+    });
+    return '<div class="vp" data-v="' + esc(o.vid || '') + '"><div class="vp-art" style="aspect-ratio:' + f.w + ' / ' + f.h + '"><img src="assets/vehicles/' + rf.fam + '.jpg" alt="" draggable="false">' + art + '</div>' + (extra ? '<div class="vp-ex">' + extra + '</div>' : '') + '<ol class="vp-key">' + key + '</ol>' + panel + '</div>';
+  };
+  /* Portraits to drag onto a seat. toks = [ { id, name, img, on } ] */
+  window.vehTray = function (toks) {
+    if (!toks || !toks.length) return '';
+    return '<div class="vp-tray" aria-label="Drag a portrait onto a seat">' + toks.map(function (t) {
+      return '<span class="vp-tok' + (t.on ? ' on' : '') + '" data-who="' + esc(t.id) + '" title="' + esc(t.name) + ': drag onto a seat">' + (t.img ? '<img src="' + esc(t.img) + '" alt="" draggable="false">' : '<span>' + esc(String(t.name || '?').slice(0, 1)) + '</span>') + '</span>';
+    }).join('') + '<span class="vp-hint">Drag a portrait onto a seat, or tap a seat.</span></div>';
+  };
+  /* Pointer drag (mouse and touch) from a .vp-tok onto a seat of a .vp picture. drop(who, vehicleId, seatLabel) */
+  window.vehDrag = function (root, drop) {
+    var ghost = null, who = '', src = null;
+    function at(x, y) { var el = document.elementFromPoint(x, y); return el && el.closest ? el.closest('.vp-s[data-s]') : null; }
+    function clear() { var o = root.querySelectorAll ? root.querySelectorAll('.vp-s.hot') : []; for (var i = 0; i < o.length; i++) o[i].classList.remove('hot'); }
+    function move(e) {
+      if (!ghost) return; ghost.style.left = e.clientX + 'px'; ghost.style.top = e.clientY + 'px'; clear();
+      var s = at(e.clientX, e.clientY); if (s && (!s.classList.contains('on') || s.classList.contains('me'))) s.classList.add('hot');
+    }
+    function end(e, ok) {
+      if (!ghost) return; var s = ok ? at(e.clientX, e.clientY) : null;
+      document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', cancel);
+      ghost.remove(); ghost = null; clear(); if (src) src.classList.remove('lift'); src = null;
+      if (s && (!s.classList.contains('on') || s.classList.contains('me'))) { var v = s.closest('.vp'); if (v) drop(who, v.dataset.v, s.dataset.s); }
+      who = '';
+    }
+    function up(e) { end(e, true); }
+    function cancel(e) { end(e, false); }
+    root.addEventListener('pointerdown', function (e) {
+      var t = e.target.closest ? e.target.closest('.vp-tok') : null; if (!t || (e.button != null && e.button > 0) || ghost) return;
+      who = t.dataset.who; src = t; e.preventDefault();
+      ghost = t.cloneNode(true); ghost.className = 'vp-tok vp-ghost'; ghost.style.left = e.clientX + 'px'; ghost.style.top = e.clientY + 'px'; document.body.appendChild(ghost);
+      src.classList.add('lift');
+      document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', cancel);
+    });
+  };
+  /* Everything that carries people: each member's own ride, plus the Director's extra vehicles. rideOf(slug) -> {n,t}|null */
+  window.vehList = function (party, vehicles, rideOf) {
+    var out = [], cnt = {};
+    (party || []).forEach(function (m) { var r = rideOf(m.slug); if (r && (r.n || r.t)) out.push({ id: m.slug, n: r.n || '', t: r.t || '', own: m.slug, nm: m.name }); });
+    (vehicles || []).forEach(function (v) { if (v && v.id) out.push({ id: v.id, n: v.r || '', t: v.t || '', own: '' }); });
+    out.forEach(function (v) { var k = v.n || 'A ride'; cnt[k] = (cnt[k] || 0) + 1; });
+    var seen = {};
+    out.forEach(function (v) { var k = v.n || 'A ride'; seen[k] = (seen[k] || 0) + 1; v.label = k + (v.own ? ' (' + String(v.nm || '').split(' ')[0] + '\u2019s)' : (cnt[k] > 1 ? ' #' + seen[k] : '')); });
+    return out;
+  };
+})();
