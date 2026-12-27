@@ -31,6 +31,9 @@
   if (shelf) panel.classList.add('tb-center');
   if (PAGE) panel.classList.add('tb-page');
   document.body.appendChild(panel);
+  /* What counts as news for the bookshelf glow: a new notice, a chase starting or ending, the Key moving. Ticking Grit or taking a seat does not. */
+  let lastNews = null;
+  const newsSig = (s) => JSON.stringify([(Array.isArray(s.notices) ? s.notices : []).filter((x) => x && x.text).map((x) => x.id || x.t || x.text).slice(-4), !!s.chase, s.chase && s.chase.name, !!s.chase2, s.chase2 && s.chase2.name, s.key || '', s.ph || '']);
   const mark = (on) => { btn.classList.toggle('fresh', on); if (shelf) shelf.classList.toggle('fresh', on); };
 
   const pips = (n, total, extra) => {
@@ -1529,15 +1532,16 @@
           if (sendT || Date.now() - lastSave < 3500) { /* the player is ticking their own sheet: do not overwrite it with an older picture */ }
           else {
             const s = j.state, heat = num(s.heat && s.heat.n, 0, 30, 4);
-            const changed = s.rev !== seenRev;
+            const changed = s.rev !== seenRev, sig = newsSig(s), news = sig !== lastNews;
             state = s; summary();
-            if (changed && seenRev !== -1 && !panelOpen) mark(true);
-            if (lastHeat != null && heat > lastHeat && !panelOpen) mark(true);
+            if (news && lastNews !== null && !panelOpen && me !== DIRME) mark(true);
+            lastNews = sig;
+            if (lastHeat != null && heat > lastHeat && !panelOpen && me !== DIRME) mark(true);
             lastHeat = heat; seenRev = s.rev;
             if ((changed || panelOpen) && !typing()) render();
           }
           const tc = await loadThread();
-          if (tc && !panelOpen && unread()) mark(true);
+          if (tc && !panelOpen && me !== DIRME && unread()) mark(true);
           if (tc && !typing()) render();
         } finally { clearTimeout(t); }
       }
@@ -1614,7 +1618,7 @@
     if (!dirWrap) {
       dirWrap = document.createElement('div'); dirWrap.className = 'tb-dir';
       dirWrap.innerHTML = '<button type="button" class="tb-dir-x" aria-label="Hide the Director\u2019s screen">\u00d7</button><iframe title="The Director\u2019s screen" src="director.html?embed=1"></iframe>';
-      dirWrap.querySelector('.tb-dir-x').addEventListener('click', () => { dirWrap.hidden = true; });
+      dirWrap.querySelector('.tb-dir-x').addEventListener('click', () => { dirWrap.hidden = true; if (PAGE) setOpen(true); });
       document.body.appendChild(dirWrap);
     }
     dirWrap.hidden = false; setOpen(false);
@@ -1640,7 +1644,7 @@
     }
   });
   window.addEventListener('message', (e) => {
-    if (e.origin === location.origin && e.data === 'director-lock' && dirWrap) { dirWrap.remove(); dirWrap = null; }
+    if (e.origin === location.origin && e.data === 'director-lock' && dirWrap) { dirWrap.remove(); dirWrap = null; if (PAGE) setOpen(true); }
     else if (e.origin === location.origin && dirWrap && e.source === dirWrap.querySelector('iframe').contentWindow && e.data && e.data.type === 'tb-dirme') {
       if (e.data.on && me !== DIRME) setMe(DIRME); else if (!e.data.on && me === DIRME) setMe('');
       render();
@@ -1648,7 +1652,7 @@
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    if (dirVisible()) dirWrap.hidden = true; else if (panelOpen) setOpen(false);
+    if (dirVisible()) { dirWrap.hidden = true; if (PAGE) setOpen(true); } else if (panelOpen && !PAGE) setOpen(false);
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && cfg) poll(); });
 

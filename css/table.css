@@ -414,7 +414,7 @@ button.vp-s.on:hover { background: #2b1a0e; border-color: #ffb199; }
 .vp-an { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .vp-an b { color: #f4e7bf; }
 .vp-mix { padding: 1px 6px; border: 1px solid #8a6b3a; border-radius: 9px; color: #e6c46a; font-size: 11.5px; white-space: nowrap; }
-.vp-pool { min-width: 20px; text-align: center; padding: 0 5px; background: #e6c46a; color: #2a170a; border-radius: 3px; }
+.vp-an b.vp-pool { min-width: 20px; text-align: center; padding: 0 5px; background: #e6c46a; color: #2a170a; border-radius: 3px; font-weight: bold; }
 .vp-roll { margin-left: auto; }
 .vp-g { margin-left: auto; font-size: 10.5px; color: #9d8a60; }
 .vp-roll + .vp-g { margin-left: 4px; }
