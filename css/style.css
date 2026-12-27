@@ -303,7 +303,7 @@ body.viewing .stage { filter: blur(3px) brightness(.55); }
 .stage[data-scene="photo"] .procedural { display: none; }
 .stage[data-scene="photo"] .photo-scene {
   display: block; position: absolute; left: 0; top: 0; width: 1600px; height: 900px; z-index: 0;
-  background: #14100c url('../assets/scene/desk.jpg') center / 100% 100% no-repeat;
+  background: #14100c url('../assets/scene/desk.jpg?v=2') center / 100% 100% no-repeat;
 }
 .stage[data-scene="photo"] .photo-scene::after { /* warm lamp pool + corner shading to seat the props */
   content: ''; position: absolute; inset: 0;

@@ -623,7 +623,7 @@
 
   // bottles, paintings
   sayAt($('#nvBottles'), ['Empty. It has been for some time.', 'A cork, a label and a lingering regret.', 'Not that one. The other one. Also empty.', 'Two fingers’ worth of something. Not for you.'], 3400);
-  sayAt($('#nvArtS'), ['“The Grand Canal”, after Canaletto. A copy, and not a good one.', '“A View of Venice”. The frame is worth more than the canvas.'], 4200);
+  sayAt($('#nvArtS'), ['“The Director”, oil on canvas. He swears it was painted from life. The cigar was not in the commission.', '“Portrait of a Gentleman at Leisure”. The eyes follow you round the room, and that is no accident.'], 4200);
   sayAt($('#nvArtL'), ['“Parkland with a Distant Hall”, oil on canvas, unsigned. It came with the lease.', '“A Country Seat”. Nobody in the office has ever been there.'], 4200);
 
   // telephone: rings now and then; click to answer
