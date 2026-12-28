@@ -525,10 +525,49 @@
   const DEFENSES = ['Basic', 'Critical', 'Extreme'];
   const HEATFX = [['Unrelenting', 'Every Adventurer adds a Lethal Bullet to their Death Roulette.'], ['Tripping Hazard', 'An obstacle or Hindrance, a trap goes off, or a success turns into a failure.'], ['I\u2019ll Take That', 'The Rival steals the Key (in a Scene against them or at Camp), another key item, or removes a Spotlight.'], ['Ambush', 'Taken by surprise: no Feats for the whole combat.']];
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  const OG = window.OG;
+  /* Supernatural Enemies (Adventure book pp. 174-179). An Enemy has 6 Feat Points (a Minion 2), up to 3 Bad Boxes and up to 4 Special Actions. */
+  const SN_FEATS = [['Beast', 1, '-1 to strike it bare-handed.'], ['Blind Devotion', 2, 'Cannot be scared, persuaded or bribed; -1 to deceive it.'], ['Cursed Touch', 2, 'No Basic Success on a Reaction Turn: Weak (already Weak: lose 1 more Grit).'], ['Dark Senses', 2, 'It cannot be hidden from; -1 to surprise it; Partial Cover is no help.'], ['Deadly Poison', 2, 'No Basic Success on a Reaction Turn: Poisoned (already Poisoned: lose 1 more Grit).'], ['Elemental Fury', 1, 'Controls an element and attacks at range without weapons.'], ['Force of Nature', 3, '-1 to Brawn rolls against it and to Opposed Rolls of brute strength.'], ['Immortal', 3, 'Immune to bullets, explosions and fire; needs no air.'], ['Surge', 2, 'Uses a Special Action as soon as combat begins.'], ['Swarm', 1, 'Fits through bars. Once per Turn, when it loses Grit the next attacker has -1.'], ['Tail', 2, '+1 Basic to its Attack. A blade can cut the tail off (roll against its Defense).'], ['Walking Corpse', 1, '-1 to hit it with guns. Not dismembered within 3 Turns of defeat, it rises with half its Grit.']];
+  const SN_ACTS = [['Bitter End', 'One Adventurer spins the Death Roulette.'], ['Burst of Magic', '2 Critical Reaction Roll, Crime+Awareness, or Weak (already Weak: Broken).'], ['Frenzy', 'Nothing makes it lose Grit until the end of the Turn.'], ['Furious Charge', '2 Critical Reaction Roll, Brawn+Endure, or Hurt (already Hurt: Broken).'], ['Mind Control', 'Opposed Roll, Focus+Endure, the Director rolls 6 dice. If they lose, you play their Sheet until they are brought round or run out of Grit.'], ['Monstrous Cry', 'Basic Reaction Roll, Nerves+Endure, or Stunned.'], ['Power Unleashed', 'It gains a new Supernatural Feat of your choice.'], ['Preempt', 'The next Assist or Luck spend costs that Adventurer 1 Grit.'], ['Restrain', 'Basic Reaction Roll, Brawn+Force, or restrained (a Hindrance). A Critical Action Roll, or a friend\u2019s Turn, frees them.'], ['Shatter', 'An Adventurer\u2019s weapon is destroyed.'], ['To Me!', 'It calls its Minions, then flees. The Adventurers fight the Minions.'], ['You Dare?!', 'The Adventurer it struck can only use their free Quick Action in the next Action Turn.']];
+  /* Traps (Adventure book pp. 148-163): [name, kind, who rolls, the roll, what a failure costs, a Run or timed Extended Roll to start, if they lose] */
+  const TRAPS = [
+    ['Wall Darts', 'Trigger', 'everyone in the room or hallway', 'Critical Reaction Roll, Crime+Awareness', 'They lose Grit. If the darts are poisoned, no Basic Success means Poisoned.', null, ''],
+    ['Cleaver', 'Trigger', 'whoever set it off, and everyone close', 'Critical Reaction Roll, Nerves+Stealth', 'They lose Grit, and the worst roll loses their Bag or Backpack.', null, ''],
+    ['Trapdoor', 'Trigger', 'everyone standing on it', '2 Critical Reaction Roll, Brawn+Stunt', 'They lose Grit. No Critical Success: they lose one item from their hands.', null, ''],
+    ['Mechanical Statue', 'Trigger', 'everyone within range', 'Critical Reaction Roll, Brawn+Fight', 'They lose Grit. No Basic Success: they drop their weapon.', null, ''],
+    ['Snakes', 'Trigger', 'whoever set it off', 'Critical Reaction Roll, Nerves+Cool', 'They lose Grit. No Basic Success: Scared.', null, ''],
+    ['Shock!', 'Trigger', 'everyone touching it', '2 Basic Reaction Roll, Brawn+Endure', 'They lose Grit, and anyone who lost any is also Stunned.', null, ''],
+    ['Blade Tunnel', 'Deterrent', 'whoever crosses', '1 to 3 Critical Dangerous Rolls, by the length of the tunnel', 'They lose Grit. Two failures in a row: Scared, Nervous or Hurt. The first one across can switch it off for the rest.', null, ''],
+    ['Closing Door', 'Deterrent', 'everyone', 'Critical Action Roll to reach the door in time', 'Too late: a Critical Reaction Roll, Crime+Stunt, to squeeze through at the last second.', null, ''],
+    ['Slipway', 'Deterrent', 'everyone', 'no roll: they slide a hundred feet or more from the goal', 'They lose Grit and may be Scared, Distracted or Stunned. You can add Reaction Rolls on the way down.', null, ''],
+    ['Rotating Bridge', 'Deterrent', 'whoever crosses', 'Basic Action Roll (e.g. Brawn+Stunt) to jump on, then a Critical Reaction Roll, Nerves+Endure', 'Fail the jump: Weak. Fail the second: they grab on at the last second and lose Grit.', null, ''],
+    ['Scorpions', 'Deterrent', 'everyone in the room', 'every Action Roll in the room is Dangerous', 'They lose Grit. No Basic Success: Scared or Poisoned.', null, ''],
+    ['Revolving Walls', 'Deterrent', 'those dragged away', 'Critical Action Roll (e.g. Focus+Detect) at -1 to find the mechanism', 'They get back, but set off a second trap that drags the others away.', null, ''],
+    ['Flooded Room', 'Deadly', 'everyone', 'each Turn a Critical Reaction Roll: Brawn+Endure, Brawn+Survival or Nerves+Detect (from Turn 3 it is full, with a Hindrance). Action Rolls need 5 Critical Successes in 4 Turns', 'They lose Grit and may be Frozen, Stunned or Hurt.', { kind: 'timed', need: 5, turns: 4 }, 'At the start of Turn 5 they have no air: Broken or captured, and Heat +1.'],
+    ['Rolling Boulder', 'Deadly', 'everyone', 'a Run of 3 Turns, a Critical Reaction Roll each Turn (Brawn+Stunt, Brawn+Survival, Nerves+Awareness, Brawn+Fight, Brawn+Endure, Nerves+Dexterity). Special Actions: By Surprise, Stuck, Trap', 'They lose Grit and may be Distracted, Hurt or Tired.', { kind: 'run', total: 3 }, 'The boulder leaps over them, lands, and seals them in the tunnel.'],
+    ['Sea of Fire', 'Deadly', 'everyone', 'a Run of 5 Turns, a Critical Reaction Roll each Turn (Brawn+Force, Nerves+Cool, Crime+Stealth, Brawn+Endure, Focus+Cool, Nerves+Detect). Special Actions: That Hurts!, Fire and Brimstone, Chain Reaction', 'They lose Grit, and may lose their bag, backpack or Gear.', { kind: 'run', total: 5 }, 'They huddle on the last rock; the Rival or other unfriendly people capture them.'],
+    ['Collapsing Floor', 'Deadly', 'everyone', 'a Run of 3 Turns: Reaction Rolls at Critical, then 2 Critical, then Extreme (Brawn+Stunt, Crime+Stealth, Brawn+Endure, Nerves+Awareness, Crime+Dexterity, Focus+Detect). Special Actions: Bad Call, Detour, Dead End', 'They lose Grit and may be Nervous, Scared or Tired.', { kind: 'run', total: 3 }, 'They fall into an underground lake: lose their bag or backpack, look Frozen, and Heat +1.']
+  ];
+  const TRAPN = ['Wall Darts! Everyone in the room: Critical Reaction Roll, Crime+Awareness.', 'Cleaver! Whoever set it off and everyone close: Critical Reaction Roll, Nerves+Stealth.', 'Trapdoor! Anyone standing on it: 2 Critical Reaction Roll, Brawn+Stunt.', 'The statues attack! Everyone in range: Critical Reaction Roll, Brawn+Fight.', 'Snakes! Whoever set it off: Critical Reaction Roll, Nerves+Cool.', 'Shock! Everyone touching it: 2 Basic Reaction Roll, Brawn+Endure.', 'Blades swing across the tunnel! Each crossing is a Critical Dangerous Roll.', 'The door is closing! Everyone: Critical Action Roll to reach it in time.', 'The floor tilts into a slipway! You are sliding away from your goal.', 'The bridge spins! Basic Action Roll to jump on (e.g. Brawn+Stunt).', 'Scorpions! Every Action Roll in this room is now Dangerous.', 'The wall spins and drags someone away!', 'The room is flooding! Critical Reaction Roll each Turn: Brawn+Endure, Brawn+Survival or Nerves+Detect.', 'A boulder is rolling after you! RUN! A Critical Reaction Roll each Turn.', 'The floor is lava! RUN! A Critical Reaction Roll each Turn.', 'The floor collapses! RUN! A Reaction Roll each Turn: Critical, then 2 Critical, then Extreme.'];
+  const rsCounts = () => { const r = DIR.rs || { b: 1, c: 0, e: 0 }; return [0, r.b | 0, r.c | 0, r.e | 0, 0, 0]; };
+  function postNotice(text) {
+    text = String(text || '').trim().slice(0, NOTICE_LEN); if (!text) return;
+    const list = Array.isArray(S.notices) ? S.notices : [];
+    S.notices = [{ id: Date.now().toString(36), t: new Date().toISOString(), text }].concat(list).slice(0, MAX_NOTICES);
+  }
+  /* take Grit off an Enemy, and say when it fills a Bad Box */
+  function gritOff(e, d) {
+    const before = e.f; e.f = clamp(e.f + d, 0, e.g);
+    const hit = e.sn ? (e.bb || []).filter((x) => x > before && x <= e.f) : [];
+    if (!hit.length) return '';
+    const sa = e.sa || [], s = ` ${e.nm} fills ${hit.length > 1 ? hit.length + ' Bad Boxes' : 'a Bad Box'}: ${sa.length ? 'use ' + (hit.length > 1 ? hit.length + ' Special Actions' : 'one Special Action') + ' (' + sa.join(', ') + ').' : 'choose a Special Action.'}`;
+    toast(s.trim()); return s;
+  }
   function sd() {   // make sure the Director's own story records exist
     DIR.ap = Array.isArray(DIR.ap) ? DIR.ap : []; DIR.hp = Array.isArray(DIR.hp) ? DIR.hp : [];
     DIR.en = Array.isArray(DIR.en) ? DIR.en : []; DIR.ct = Array.isArray(DIR.ct) ? DIR.ct : []; DIR.jr = Array.isArray(DIR.jr) ? DIR.jr : [];
     DIR.sf = DIR.sf && typeof DIR.sf === 'object' ? DIR.sf : {};
+    const wr = DIR.wr = DIR.wr && typeof DIR.wr === 'object' ? DIR.wr : {}; wr.notes = wr.notes || ''; wr.stop = wr.stop || ''; wr.recap = wr.recap || '';
     const r = DIR.rv = DIR.rv && typeof DIR.rv === 'object' ? DIR.rv : {};
     r.n = r.n || ''; r.d = r.d || ''; r.ss = Array.isArray(r.ss) ? r.ss : []; r.sh = r.sh && typeof r.sh === 'object' ? r.sh : {};
     r.ws = Array.isArray(r.ws) && r.ws.length === 2 ? r.ws : [{ t: '', f: 0 }, { t: '', f: 0 }];
@@ -549,7 +588,7 @@
   const sig = () => JSON.stringify([S.ph || '', S.rv || null, S.jr || []]);
   const tipS = (k, html) => `<details class="tip" data-k="i_${k}" ${DIR.sf['i_' + k] ? 'open' : ''}><summary aria-label="What is this?">?</summary><div class="tipb">${html}</div></details>`;
   const foldS = (k, title, right, body, def) => `<details class="fold" data-k="${k}" ${DIR.sf[k] == null ? (def ? 'open' : '') : (DIR.sf[k] ? 'open' : '')}><summary><span>${title}</span><span class="fr">${right || ''}</span></summary><div class="fb">${body}</div></details>`;
-  const pipsS = (k, id, g, f, lab) => { let h = ''; for (let i = 1; i <= g; i++) h += `<button type="button" class="pip ${i <= f ? 'on' : ''}" data-a="st-pip" data-k="${k}" data-id="${id}" data-n="${i}" aria-label="${lab} ${i}">${i <= f ? '\u00d7' : ''}</button>`; return `<div class="pips">${h}</div>`; };
+  const pipsS = (k, id, g, f, lab, bad) => { let h = ''; for (let i = 1; i <= g; i++) h += `<button type="button" class="pip ${i <= f ? 'on' : ''} ${bad && bad.includes(i) ? 'bad' : ''}" data-a="st-pip" data-k="${k}" data-id="${id}" data-n="${i}" aria-label="${lab} ${i}">${i <= f ? '\u00d7' : ''}</button>`; return `<div class="pips">${h}</div>`; };
 
   function storyPhase() {
     const ph = S.ph || '';
@@ -591,6 +630,60 @@
       <div class="heat-line">${mot ? 'The Moment of Truth is on: the Rival is <b>no longer a Hindrance</b>, and Spotlights may now be spent against them. A Supernatural Rival takes full power and may be immune to its weaknesses.' : 'Until the Moment of Truth the Rival is a <b>Hindrance</b> whenever they are dealt with (cunning, strength or goons), and nobody can spend a Spotlight to hurt, capture or swindle them.'}</div>
       ${tipS('rv', '<p>The Rival is cunning (always one step ahead, whatever the Adventurers destroy) but also stupid, so they make mistakes. Using a known Weak Spot against them in a fitting action gives a Help. Give the Rival their reckoning at the Moment of Truth: their Desire turns on them, with a touch of irony.</p><p>The Rival is also the one a Heat Point can send after the Key (\u201cI\u2019ll Take That\u201d).</p>')}${RR('rival')}`;
   }
+  function snBlock(e) {
+    const bb = Array.isArray(e.bb) ? e.bb : [0, 0, 0], fe = Array.isArray(e.fe) ? e.fe : [], sa = Array.isArray(e.sa) ? e.sa : [];
+    const max = e.mn ? 2 : 6, spent = fe.reduce((n, x) => n + ((SN_FEATS.find((f) => f[0] === x) || [0, 0])[1]), 0);
+    const bsel = [0, 1, 2].map((i) => `<label class="shr">Bad Box ${i + 1} <select data-st="en" data-id="${e.id}" data-f="bb${i}"><option value="0">none</option>${Array.from({ length: e.g }, (_, k) => `<option value="${k + 1}" ${bb[i] === k + 1 ? 'selected' : ''}>box ${k + 1}</option>`).join('')}</select></label>`).join('');
+    const chk = (f, nm, label, on, dis) => `<label class="shr chk"><input type="checkbox" data-st="en" data-id="${e.id}" data-f="${f}" data-nm="${esc(nm)}" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''}> ${esc(label)}</label>`;
+    return `<details class="snb" data-k="sn_${e.id}" ${DIR.sf['sn_' + e.id] ? 'open' : ''}><summary>Supernatural: ${fe.length} Feats, ${sa.length} Special Actions</summary>
+      <div class="row">${bsel}</div><p class="note">A Bad Box is one of its Grit boxes. When you fill it, the Enemy uses a Special Action at once. Up to 3 Bad Boxes.</p>${RR('supernatural')}
+      <div class="lab">Supernatural Feats <span class="${spent > max ? 'pill warn' : 'pill'}">${spent} of ${max} Feat Points</span></div>
+      <div class="chks">${SN_FEATS.map((f) => chk('fe', f[0], `${f[0]} (${f[1]})`, fe.includes(f[0]), false)).join('')}</div>
+      ${fe.length ? `<ul class="tipl">${fe.map((x) => { const f = SN_FEATS.find((y) => y[0] === x); return f ? `<li><b>${esc(f[0])}.</b> ${esc(f[2])}</li>` : ''; }).join('')}</ul>` : ''}
+      <div class="lab">Special Actions (it knows up to 4)</div>
+      <div class="chks">${SN_ACTS.map((a) => chk('sa', a[0], a[0], sa.includes(a[0]), !sa.includes(a[0]) && sa.length >= 4)).join('')}</div>
+      ${sa.length ? `<ul class="tipl">${sa.map((x) => { const a = SN_ACTS.find((y) => y[0] === x); return a ? `<li><b>${esc(a[0])}.</b> ${esc(a[1])}</li>` : ''; }).join('')}</ul>` : ''}</details>`;
+  }
+  function storyTraps() {
+    const KIND = { Trigger: 'one Reaction Roll settles it', Deterrent: 'a complication they can face, bypass or disarm', Deadly: 'a chain reaction: an Extended Roll or a Run, until they stop or outrun it' };
+    return `<p class="note">If they spot the mechanism they can try to disarm it, usually with Crime+Fix. A trap should go off once it is set, but reward a clever ploy.</p>${RR('traps')}` + TRAPS.map((x, i) => `<details class="snb" data-k="tp_${i}" ${DIR.sf['tp_' + i] ? 'open' : ''}><summary>${esc(x[0])} <span class="pill">${esc(x[1])}</span></summary>
+      <p class="note">${esc(x[1])} trap: ${esc(KIND[x[1]])}.</p>
+      <p class="note"><b>Who rolls:</b> ${esc(x[2])}.</p><p class="note"><b>The roll:</b> ${esc(x[3])}.</p><p class="note"><b>Failure:</b> ${esc(x[4])}</p>${x[6] ? `<p class="note"><b>If they lose:</b> ${esc(x[6])}</p>` : ''}
+      <div class="row"><button type="button" data-a="st-trap-tell" data-i="${i}">Tell the board</button>${x[5] ? `<button type="button" class="go" data-a="st-trap-run" data-i="${i}">Start the ${x[5].kind === 'run' ? 'Run' : 'Extended Roll'}</button>` : ''}</div></details>`).join('');
+  }
+  /* ---- the end-of-session wrap-up: gathers the table's state into a recap you can copy, and prompts for the next opening diary entry. Director-only. ---- */
+  const wrTier = (n) => (n < 6 ? 'Building' : n === 6 ? 'first Heat Point' : n < 9 ? 'Climbing' : n === 9 ? 'second Heat Point' : n < 12 ? 'Boiling' : 'third Heat Point');
+  function wrBuild() {
+    sd(); const w = DIR.wr, L = [], n = S.heat.n;
+    L.push('SESSION RECAP, ' + new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
+    L.push(`Heat ${n} (${wrTier(n)}). Heat Points held: ${S.heat.points}.` + (S.ph === 'pnr' ? ' A Point of No Return is on.' : S.ph === 'mot' ? ' The Moment of Truth is on.' : ''));
+    const hs = DIR.hp.slice(0, 3); if (hs.length) L.push('Recent Heat Points spent: ' + hs.map((x) => `${x.t} (at Heat ${x.h})`).join('; ') + '.');
+    L.push('', 'THE PARTY');
+    if (!S.party.length) L.push('Nobody is on the board yet.');
+    S.party.forEach((p) => { const k = S.key === p.slug ? ', holds the Key' : ''; L.push(`${p.name || p.slug}: Grit ${p.grit || 0} of 12, Luck ${p.luck || 0}, Spotlights ${p.spot == null ? '?' : p.spot}, Lethal Bullets ${p.bul || 1}, Conditions: ${(p.cond || []).length ? p.cond.join(', ') : 'none'}${k}.`); });
+    const ch = [S.chase, S.chase2].filter((c) => c && c.kind);
+    if (ch.length) { L.push('', 'CHASES'); ch.forEach((c) => L.push(`${c.name || c.kind}: ${c.outcome ? 'ended, ' + c.outcome : 'still running'}.`)); }
+    const en = DIR.en.filter((e) => e.f < e.g);
+    if (en.length) { L.push('', 'ENEMIES STILL STANDING'); en.forEach((e) => L.push(`${e.nm}: ${e.g - e.f} of ${e.g} Grit left.`)); }
+    const ap = DIR.ap.filter((a) => !a.s);
+    if (ap.length) { L.push('', 'APPOINTMENTS STILL WAITING'); ap.slice().sort((a, b) => a.h - b.h).forEach((a) => L.push(`Heat ${a.h}: ${a.t}${n >= a.h ? ' (the Heat has reached it)' : ''}`)); }
+    const nt = (Array.isArray(S.notices) ? S.notices : []).slice(0, 5);
+    if (nt.length) { L.push('', 'LAST NOTICES SENT'); nt.forEach((x) => L.push('- ' + x.text)); }
+    if (w.notes.trim()) L.push('', 'WHAT HAPPENED', w.notes.trim());
+    if (w.stop.trim()) L.push('', 'WHERE WE STOPPED', w.stop.trim());
+    w.recap = L.join('\n');
+  }
+  function storyWrap() {
+    sd(); const w = DIR.wr;
+    return `<p class="note">At the end of a night: jot down what happened, press Build, and copy the recap into your notes. It gathers the Heat, the party, chases, enemies and appointments from this screen. It stays on your device and never goes to the board.</p>
+      <div class="lab">What happened tonight</div><div class="row"><textarea class="grow" rows="4" maxlength="1200" data-st="wr" data-f="notes" placeholder="The big moments, who did what, what was said\u2026" aria-label="What happened tonight">${esc(w.notes)}</textarea></div>
+      <div class="lab">Where we stopped</div><div class="row"><textarea class="grow" rows="2" maxlength="600" data-st="wr" data-f="stop" placeholder="The scene, and the cliffhanger\u2026" aria-label="Where we stopped">${esc(w.stop)}</textarea></div>
+      <div class="row"><button type="button" class="go" data-a="st-wr-build">Build the recap</button>${w.recap ? '<button type="button" data-a="st-wr-copy">Copy it</button><button type="button" data-a="st-wr-clear">Clear for next time</button>' : ''}<button type="button" data-a="bk-export">Back up this device</button></div>
+      ${w.recap ? `<div class="row"><textarea id="wrRecap" class="grow wrrecap" rows="14" maxlength="4000" data-st="wr" data-f="recap" aria-label="The recap">${esc(w.recap)}</textarea></div>` : ''}
+      <div class="lab">Dr Vogel\u2019s next opening entry</div>
+      <ul class="tipl"><li>Written the same night, leading with the most important point. Short.</li><li>Private writing: he does not explain his situation to a reader.</li><li>No lists and no counting. \u201cBerlin\u201d, never \u201cthe Party\u201d.</li><li>Read to the party in English, in a very German accent.</li></ul>
+      <p class="note">Questions to ask: what did Vogel notice tonight (noise, tracks, something missing)? How alarmed would he be at Heat ${S.heat.n}? What does he want to do about it by morning?</p>`;
+  }
   function storyEnemies() {
     const sel = `<select id="enP" aria-label="Enemy to add">${ENEMIES.map((e, i) => `<option value="${i}">${esc(e[0])} (${esc(e[1])} / ${esc(e[2])})</option>`).join('')}<option value="-1">My own\u2026</option></select>`;
     const list = DIR.en.map((e) => {
@@ -599,12 +692,18 @@
       return `<div class="card inner ${out ? 'out-card' : ''}"><div class="row"><input type="text" class="grow" data-st="en" data-id="${e.id}" data-f="nm" maxlength="40" value="${esc(e.nm)}" aria-label="Enemy name"><button type="button" class="warn" data-a="st-en-del" data-id="${e.id}" aria-label="Remove enemy">\u00d7</button></div>
         <div class="row"><label class="shr">Attack <select data-st="en" data-id="${e.id}" data-f="a">${opt(ATTACKS, e.a)}</select></label><label class="shr">Defense <select data-st="en" data-id="${e.id}" data-f="df">${opt(DEFENSES, e.df)}</select></label>
         <span class="step"><button type="button" data-a="st-en-g" data-id="${e.id}" data-d="-1" aria-label="Fewer Grit boxes">\u2212</button><output>${e.g}</output><button type="button" data-a="st-en-g" data-id="${e.id}" data-d="1" aria-label="More Grit boxes">+</button></span><span class="note">Grit boxes</span></div>
-        ${pipsS('en', e.id, e.g, e.f, 'Grit box')}
+        ${pipsS('en', e.id, e.g, e.f, 'Grit box', e.sn ? (e.bb || []).filter(Boolean) : null)}
         <div class="row"><button type="button" data-a="st-en-hit" data-id="${e.id}" data-d="1">Hit: \u22121 Grit</button><button type="button" data-a="st-en-hit" data-id="${e.id}" data-d="3">Higher success: \u22123</button><button type="button" data-a="st-en-hit" data-id="${e.id}" data-d="-1">Undo</button>${out ? '<span class="pill ok">Beaten or fled</span>' : `<span class="note">${e.g - e.f} left. Hits on ${esc(e.df)} need a success of ${esc(e.df)}.</span>`}</div>
-        <div class="row"><input type="text" class="grow" data-st="en" data-id="${e.id}" data-f="wk" maxlength="70" value="${esc(e.wk || '')}" placeholder="Weakness (supernatural enemies)" aria-label="Weakness"><label class="shr"><input type="checkbox" data-st="en" data-id="${e.id}" data-f="wf" ${e.wf ? 'checked' : ''}> found</label></div></div>`;
+        ${OG ? `<div class="row"><button type="button" data-a="st-en-act" data-id="${e.id}">Hero hits (Action Turn)</button><button type="button" data-a="st-en-ctr" data-id="${e.id}">Hero reacts (counter)</button><button type="button" data-a="st-en-brawl" data-id="${e.id}">Brawl</button><button type="button" data-a="st-en-react" data-id="${e.id}">Tell the players to react</button></div>` : ''}
+        ${(DIR.rm || {})[e.id] ? `<p class="note rsmsg"><b>${esc(DIR.rm[e.id])}</b></p>` : ''}
+        <div class="row"><input type="text" class="grow" data-st="en" data-id="${e.id}" data-f="wk" maxlength="70" value="${esc(e.wk || '')}" placeholder="Weakness (supernatural enemies)" aria-label="Weakness"><label class="shr"><input type="checkbox" data-st="en" data-id="${e.id}" data-f="wf" ${e.wf ? 'checked' : ''}> found</label></div>
+        <div class="row"><label class="shr"><input type="checkbox" data-st="en" data-id="${e.id}" data-f="sn" ${e.sn ? 'checked' : ''}> Supernatural</label>${e.sn ? `<label class="shr"><input type="checkbox" data-st="en" data-id="${e.id}" data-f="mn" ${e.mn ? 'checked' : ''}> Minion (2 Feat Points)</label>` : ''}</div>
+        ${e.sn ? snBlock(e) : ''}</div>`;
     }).join('');
-    return `<div class="row">${sel}<button type="button" class="go" data-a="st-en-add">Add</button></div>${list || '<p class="note">No enemy on the table. An Enemy is one abstract opponent: a giant or twenty soldiers are each a single Enemy, and a group fighting together is one stronger Enemy.</p>'}
-      ${tipS('en', '<p>An Enemy has three stats: Grit, Attack and Defense. Grit is 3 to 12 boxes: usually 3 to 6 with Basic or Critical Defense, more when they are especially strong or many; Extreme Defense usually 3 and never above 6.</p><p>An attack whose success equals the Defense takes 1 Grit; a higher success takes 3. Basic Defense: very easy to hit. Critical: a tough nut, the usual. Extreme: almost perfect. For a Basic Defense Enemy, each Basic Success is 1 Grit.</p><p>For a group, each lost Grit can be one soldier knocked out. Supernatural enemies can have a Weakness the Adventurers learn through clues.</p>')}${RR('enemygrit')}`;
+    const rs = DIR.rs || { b: 1, c: 0, e: 0 }, rsStep = (k, nm) => `<span class="step"><button type="button" data-a="st-rs" data-k="${k}" data-d="-1" aria-label="Fewer ${nm}">&minus;</button><output aria-label="${nm}">${rs[k]} ${nm}</output><button type="button" data-a="st-rs" data-k="${k}" data-d="1" aria-label="More ${nm}">+</button></span>`;
+    const roll = OG && DIR.en.length ? `<div class="lab">The hero\u2019s roll</div><div class="row">${rsStep('b', 'Basic')}${rsStep('c', 'Critical')}${rsStep('e', 'Extreme')}</div><p class="note">Enter the successes the player rolled, then use the buttons on an Enemy. Hits take Grit by the Enemy\u2019s Defense (Core book p. 115); a counter is an extra success on a Reaction Roll (p. 117); a Brawl is one roll against its Attack (pp. 120-121).</p>${RR('brawl')}` : '';
+    return `<div class="row">${sel}<button type="button" class="go" data-a="st-en-add">Add</button></div>${roll}${list || '<p class="note">No enemy on the table. An Enemy is one abstract opponent: a giant or twenty soldiers are each a single Enemy, and a group fighting together is one stronger Enemy.</p>'}
+      ${tipS('en', '<p>An Enemy has three stats: Grit, Attack and Defense. Grit is 3 to 12 boxes: usually 3 to 6 with Basic or Critical Defense, more when they are especially strong or many; Extreme Defense usually 3 and never above 6.</p><p>An attack whose success equals the Defense takes 1 Grit; a higher success takes 3. Basic Defense: very easy to hit. Critical: a tough nut, the usual. Extreme: almost perfect. For a Basic Defense Enemy, each Basic Success is 1 Grit.</p><p>For a group, each lost Grit can be one soldier knocked out. Supernatural enemies can have a Weakness the Adventurers learn through clues.</p><p>With 6 or more Adventurers, split them into two teams for a fight or chase, each with its own Enemy or Need (Core book p. 196).</p>')}${RR('enemygrit')}`;
   }
   function storyContacts() {
     const list = DIR.ct.map((c) => {
@@ -632,8 +731,10 @@
       ${foldS('hp', 'Heat Points: what you spend', `${S.heat.points} held`, storyHeatPoints(), false)}
       ${foldS('rv', 'The Rival', esc(DIR.rv.n || 'not set'), storyRival(), false)}
       ${foldS('en', 'Enemies', DIR.en.length ? `${DIR.en.filter((e) => e.f < e.g).length} standing` : 'none', storyEnemies(), false)}
+      ${foldS('tp', 'Traps', '16 ready-made', storyTraps(), false)}
       ${foldS('ct', 'Contacts (Supporting Characters)', `${DIR.ct.length}`, storyContacts(), false)}
-      ${foldS('jr', 'Travel Journal', `${(S.jr || []).length} shown`, storyJournal(), false)}`;
+      ${foldS('jr', 'Travel Journal', `${(S.jr || []).length} shown`, storyJournal(), false)}
+      ${foldS('wr', 'End of session wrap-up', DIR.wr && DIR.wr.recap ? 'recap ready' : '', storyWrap(), false)}`;
   }
 
   function stDone(shared) { if (shared) { syncShared(); changed(); } else { persist(); render(true); } }
@@ -658,14 +759,59 @@
       case 'st-en-add': {
         const i = Number($('#enP').value), p = ENEMIES[i];
         const df = p ? p[2] : 'Critical', g = df === 'Extreme' ? 3 : 4;
-        DIR.en.push({ id: uid(), nm: p ? p[0] : 'New enemy', a: p ? p[1] : 'Critical', df, g, f: 0, wk: '', wf: 0 }); stDone(false); return;
+        DIR.en.push({ id: uid(), nm: p ? p[0] : 'New enemy', a: p ? p[1] : 'Critical', df, g, f: 0, wk: '', wf: 0, sn: 0, mn: 0, bb: [0, 0, 0], fe: [], sa: [] }); stDone(false); return;
       }
       case 'st-en-del': DIR.en = DIR.en.filter((x) => x.id !== id); stDone(false); return;
-      case 'st-en-g': { const e = find(DIR.en); if (!e) return; const cap = e.df === 'Extreme' ? 6 : 12; e.g = clamp(e.g + Number(b.dataset.d), 3, cap); e.f = Math.min(e.f, e.g); stDone(false); return; }
-      case 'st-en-hit': { const e = find(DIR.en); if (!e) return; e.f = clamp(e.f + Number(b.dataset.d), 0, e.g); stDone(false); return; }
+      case 'st-en-g': { const e = find(DIR.en); if (!e) return; const cap = e.df === 'Extreme' ? 6 : 12; e.g = clamp(e.g + Number(b.dataset.d), 3, cap); e.f = Math.min(e.f, e.g); if (e.bb) e.bb = e.bb.map((x) => (x > e.g ? 0 : x)); stDone(false); return; }
+      case 'st-en-hit': { const e = find(DIR.en); if (!e) return; const m = gritOff(e, Number(b.dataset.d)); DIR.rm = DIR.rm || {}; if (m) DIR.rm[e.id] = m.trim(); else if (DIR.rm[e.id]) delete DIR.rm[e.id]; stDone(false); return; }
       case 'st-pip': {
         const k = b.dataset.k, n = Number(b.dataset.n), o = find(k === 'en' ? DIR.en : DIR.ct); if (!o) return;
-        o.f = (o.f || 0) === n ? n - 1 : n; stDone(false); return;
+        const was = o.f || 0; o.f = was === n ? n - 1 : n;
+        if (k === 'en' && o.f > was) { const q = { ...o, f: was }; const m = gritOff(q, o.f - was); if (m) { DIR.rm = DIR.rm || {}; DIR.rm[o.id] = m.trim(); } }
+        stDone(false); return;
+      }
+      case 'st-wr-build': { wrBuild(); toast('Recap built. Copy it into your notes.'); stDone(false); return; }
+      case 'st-wr-copy': {
+        const ta = $('#wrRecap'), txt = (DIR.wr && DIR.wr.recap) || '';
+        const done = () => toast('Recap copied.'), fail = () => { if (ta) { ta.focus(); ta.select(); } toast('Press Ctrl+C to copy the selected text.'); };
+        try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, fail); else fail(); } catch (x) { fail(); }
+        return;
+      }
+      case 'st-wr-clear': { if (!confirm('Clear the notes and the recap for the next session?')) return; DIR.wr = { notes: '', stop: '', recap: '' }; stDone(false); return; }
+      case 'st-rs': { DIR.rs = DIR.rs || { b: 1, c: 0, e: 0 }; const k = b.dataset.k; if (k in DIR.rs) DIR.rs[k] = clamp(DIR.rs[k] + Number(b.dataset.d), 0, 6); stDone(false); return; }
+      case 'st-en-act': case 'st-en-ctr': case 'st-en-brawl': {
+        const e = find(DIR.en); if (!e || !OG) return; DIR.rm = DIR.rm || {}; const c = rsCounts();
+        if (!c.some((x) => x)) { DIR.rm[e.id] = 'Enter the hero\u2019s successes first.'; stDone(false); return; }
+        if (a === 'st-en-act') {
+          const g = OG.attackGrit(c, e.df);
+          DIR.rm[e.id] = g ? `The hero takes ${g} Grit off ${e.nm}.` + gritOff(e, g) : `No hit: against ${e.df} Defense they need a ${e.df} success.`;
+        } else if (a === 'st-en-ctr') {
+          const A = OG.parseKey(e.a), left = OG.pay(c, A.L, A.need);
+          if (!left) DIR.rm[e.id] = `The Reaction Roll fails: the hero takes the attack (${e.a}). Ask for the Grit loss as a Dangerous Roll.`;
+          else { const g = OG.counters(c, e.a, e.df); DIR.rm[e.id] = g ? `The hero avoids the attack and counters for ${g} Grit.` + gritOff(e, g) : 'The hero avoids the attack, with no spare success to counter.'; }
+        } else {
+          const r = OG.brawl(c, e.a);
+          DIR.rm[e.id] = `${e.nm} loses ${r.enemyLoses} Grit` + gritOff(e, r.enemyLoses) + `. The hero loses ${r.youLose} Grit` + (r.dc ? ` (Damage Control saved ${r.dc})` : '') + (r.missing ? `, ${r.missing} short of the Attack` : '') + '.';
+        }
+        stDone(false); return;
+      }
+      case 'st-en-react': {
+        const e = find(DIR.en); if (!e) return;
+        postNotice(`${e.nm} attacks! Make a Dangerous Reaction Roll against ${e.a}: Brawn+Fight, Stunt or Endure, or Nerves+Stealth or Awareness.`);
+        toast('Reaction Roll sent to the board.'); changed(); return;
+      }
+      case 'st-trap-tell': {
+        const x = TRAPS[Number(b.dataset.i)]; if (!x) return;
+        postNotice(TRAPN[Number(b.dataset.i)]);
+        toast('Notice sent to the board.'); changed(); return;
+      }
+      case 'st-trap-run': {
+        const x = TRAPS[Number(b.dataset.i)]; if (!x || !x[5]) return;
+        const cur = curChase(); if (cur && !cur.outcome && !confirm('A chase is already running. Replace it with ' + x[0] + '?')) return;
+        const nc = newChase(x[5].kind, x[0]);
+        if (x[5].kind === 'run') nc.total = x[5].total; else { nc.need = x[5].need; nc.turns = x[5].turns; }
+        if (DIR.slot === 1) S.chase2 = nc; else S.chase = nc;
+        toast(x[0] + ' started on the Chase tab.'); changed(); return;
       }
       case 'st-ct-add': DIR.ct.push({ id: uid(), nm: '', h: '', fl: '', sh: 0, f: 0, gone: 0 }); stDone(false); return;
       case 'st-ct-del': DIR.ct = DIR.ct.filter((x) => x.id !== id); stDone(false); return;
@@ -694,12 +840,19 @@
       else if (f === 'a') o.a = val;
       else if (f === 'df') { o.df = val; if (val === 'Extreme' && o.g > 6) { o.g = 6; o.f = Math.min(o.f, 6); } stDone(false); return; }
       else if (f === 'wf') o.wf = val;
+      else if (f === 'sn' || f === 'mn') { o[f] = val; stDone(false); return; }
+      else if (/^bb[012]$/.test(f)) { o.bb = Array.isArray(o.bb) ? o.bb : [0, 0, 0]; o.bb[Number(f[2])] = clamp(val, 0, o.g); stDone(false); return; }
+      else if (f === 'fe' || f === 'sa') {
+        const nm = t.dataset.nm, arr = Array.isArray(o[f]) ? o[f] : (o[f] = []), at = arr.indexOf(nm);
+        if (at >= 0) arr.splice(at, 1); else if (f === 'sa' && arr.length >= 4) { toast('It knows up to 4 Special Actions.'); } else arr.push(nm);
+        stDone(false); return;
+      }
     } else if (st === 'ct') {
       const o = DIR.ct.find((x) => x.id === id); if (!o) return;
       if (f === 'sh') o.sh = val; else o[f] = String(val).slice(0, 70);
     } else if (st === 'jr') {
       const o = DIR.jr.find((x) => x.id === id); if (o && f === 'sh') o.sh = val;
-    }
+    } else if (st === 'wr') { if (f in DIR.wr) DIR.wr[f] = String(val).slice(0, f === 'recap' ? 4000 : 1200); persist(); return; }
     syncShared();
     if (sig() !== before) { persist(); if (cfg.url) { dirty = true; say('Saving\u2026', ''); clearTimeout(pushT); pushT = setTimeout(push, 500); } if (t.type === 'checkbox') render(true); }
     else persist();
@@ -805,6 +958,62 @@
       <div class="row"><button type="button" data-a="c-out" data-o="clear">They get clear</button><button type="button" data-a="c-out" data-o="caught">They are caught</button><button type="button" data-a="c-out" data-o="">Clear the result</button></div>
       <div class="row"><button type="button" class="warn" data-a="chase-end">End the chase (hide it)</button></div></div>` + seatsCard();
   }
+  /* ---------- backup: the Director's own records live only in this browser, so they can be saved to a file and put back ---------- */
+  const BK_AT = 'dirBackupAt', BK_PREV = 'directorBoardBefore';
+  function bkAgo() {
+    const t = Number(store.get(BK_AT, 0)) || 0; if (!t) return 'never backed up from this browser';
+    const d = Math.floor((Date.now() - t) / 86400000);
+    return 'last backed up ' + (d < 1 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago');
+  }
+  function bkCard() {
+    sd();
+    const n = DIR.en.length, a = DIR.ap.length, c = DIR.ct.length, j = DIR.jr.length;
+    return `<div class="card"><div class="row"><b class="grow">Back up this device</b><span class="note">${bkAgo()}</span></div>
+      <p class="note">Your enemies, contacts, appointments, notes, recap and journal drafts live only in this browser (now ${n} enem${n === 1 ? 'y' : 'ies'}, ${c} contact${c === 1 ? '' : 's'}, ${a} appointment${a === 1 ? '' : 's'}, ${j} journal entr${j === 1 ? 'y' : 'ies'}). Clearing the browser data or changing computer would lose them. Save a copy to a file now and then, and keep it somewhere private, not in the website folder.</p>
+      <div class="row"><button type="button" class="go" data-a="bk-export">Save a backup file</button>
+      <label class="bkpick"><span class="btnlike">Restore from a file</span><input type="file" id="bkFile" accept=".json,application/json" data-a="bk-import" hidden></label></div>
+      ${store.get(BK_PREV, null) ? '<div class="row"><button type="button" data-a="bk-undo">Undo the last restore</button><span class="note">Brings back what was here before you restored.</span></div>' : ''}
+      <label class="chk"><input type="checkbox" id="bkShared"> Also put back the shared board (Heat, party, chase, notices). Leave this off unless the board itself was lost.</label></div>`;
+  }
+  function bkExport() {
+    sd();
+    const o = { app: 'outgunned-director', v: 1, saved: new Date().toISOString(), dir: DIR, state: S };
+    const blob = new Blob([JSON.stringify(o)], { type: 'application/json' });
+    const d = new Date(), pad = (x) => String(x).padStart(2, '0');
+    const name = 'outgunned-director-backup-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.json';
+    const u = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+    store.set(BK_AT, Date.now()); toast('Backup saved as ' + name + '. Keep it somewhere private.'); render(true);
+  }
+  function bkUndo() {
+    const p = store.get(BK_PREV, null); if (!p || !p.dir) { toast('There is nothing to undo.'); return; }
+    if (!confirm('Put back what was on this device before the last restore?' + (p.sh ? ' The shared board goes back too.' : ''))) return;
+    DIR = p.dir; sd(); store.del(BK_PREV);
+    if (p.sh && p.state && p.state.heat) { S = p.state; S.party = Array.isArray(S.party) ? S.party : []; S.notices = Array.isArray(S.notices) ? S.notices : []; syncShared(); toast('Undone, including the shared board.'); changed(); return; }
+    persist(); toast('Undone.'); render(true);
+  }
+  function bkImport(file, withShared) {
+    if (!file) return;
+    if (file.size > 2500000) { toast('That file is too big to be a backup of this board.'); return; }
+    const r = new FileReader();
+    r.onerror = () => toast('Could not read that file.');
+    r.onload = () => {
+      let o; try { o = JSON.parse(String(r.result)); } catch { toast('That file is not a backup: it could not be read.'); return; }
+      if (!o || o.app !== 'outgunned-director' || !o.dir || typeof o.dir !== 'object' || Array.isArray(o.dir)) { toast('That file is not a Director backup.'); return; }
+      const dd = o.dir, cnt = (x) => (Array.isArray(x) ? x.length : 0);
+      const when = o.saved ? new Date(o.saved).toLocaleString('en-GB') : 'an unknown time';
+      const shared = withShared && o.state && typeof o.state === 'object' && o.state.heat && typeof o.state.heat === 'object';
+      if (withShared && !shared) { toast('That backup has no shared board in it. Nothing was changed.'); return; }
+      const msg = 'Put back the backup saved ' + when + '?\n\nIt holds ' + cnt(dd.en) + ' enemies, ' + cnt(dd.ct) + ' contacts, ' + cnt(dd.ap) + ' appointments and ' + cnt(dd.jr) + ' journal entries.\n\nThis replaces what is on this device now' + (shared ? ', and also replaces the shared board that the players see' : '') + '. A copy of what is here now is kept in case you want it back.';
+      if (!confirm(msg)) return;
+      try { localStorage.setItem(BK_PREV, JSON.stringify({ saved: new Date().toISOString(), sh: !!shared, state: S, dir: DIR })); } catch {}
+      DIR = dd; sd();
+      if (shared) { S = o.state; S.party = Array.isArray(S.party) ? S.party : []; S.notices = Array.isArray(S.notices) ? S.notices : []; syncShared(); toast('Backup restored, including the shared board.'); changed(); return; }
+      persist(); toast('Backup restored on this device.'); render(true);
+    };
+    r.readAsText(file);
+  }
+
   function viewParty() {
     const inP = (slug) => S.party.some((p) => p.slug === slug);
     let h = `<h2>Who is at the table</h2><div class="chips">${chars.map((c) => `<button type="button" class="chip ${inP(c.slug) ? 'on' : ''}" data-a="p-toggle" data-s="${esc(c.slug)}">${esc(c.short || c.name)}</button>`).join('')}</div>`;
@@ -819,6 +1028,7 @@
         ${p.dr ? `<p class="note">Last Death Roulette: chamber ${p.dr.r}, ${p.dr.f ? (p.dr.s ? 'loaded, saved by a friend\u2019s Spotlight.' : 'loaded. Left for Dead unless a friend spends a Spotlight.') : 'empty. Survived.'}</p>` : ''}${RR('roulette')}
         <div class="lab">Conditions</div><div class="chips">${CONDITIONS.map((x) => `<button type="button" class="chip ${p.cond.includes(x) ? 'on' : ''}" data-a="p-cond" data-i="${i}" data-c="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>`;
     }).join('');
+    h += '<h2>Back up</h2>' + bkCard();
     return h;
   }
 
@@ -858,6 +1068,8 @@
   function onAction(btn) {
     const a = btn.dataset.a, d = Number(btn.dataset.d || 0), c = curChase();
     switch (a) {
+      case 'bk-export': bkExport(); return;
+      case 'bk-undo': bkUndo(); return;
       case 'heat-': bumpHeat(-1); break;
       case 'heat+': bumpHeat(1); break;
       case 'heat': bumpHeat(d); break;
@@ -1023,7 +1235,7 @@
       case 'p-cond': { const p = S.party[Number(btn.dataset.i)], x = btn.dataset.c; p.cond = p.cond.includes(x) ? p.cond.filter((y) => y !== x) : p.cond.concat(x); break; }
       default:
         if (a && a.startsWith('b-fg:')) { const i = Number(a.split(':')[1]); c.fg[i] = clamp(c.fg[i] + d, 0, c.fmax); c.outcome = outcomeOf(c); }
-        else if (a && a.startsWith('p-luck:')) { const p = S.party[Number(a.split(':')[1])]; p.luck = clamp(p.luck + d, 0, 9); }
+        else if (a && a.startsWith('p-luck:')) { const p = S.party[Number(a.split(':')[1])]; p.luck = clamp(p.luck + d, 0, 6); }
         else if (a && a.startsWith('p-spot:')) { const p = S.party[Number(a.split(':')[1])]; p.spot = clamp((p.spot == null ? 1 : Number(p.spot) || 0) + d, 0, 3); }
         else if (a && a.startsWith('p-bul:')) { const p = S.party[Number(a.split(':')[1])]; p.bul = clamp((Number(p.bul) || 1) + d, 1, 6); }
         else return;
@@ -1112,14 +1324,15 @@
     if (t) { tab = t.dataset.tab; document.querySelectorAll('[role=tab]').forEach((x) => x.setAttribute('aria-selected', String(x === t))); render(); if (tab === 'ready') { takeReady(); takeDiscord(true); } return; }
     if (e.target.closest('#alert')) { $('#alert').hidden = true; return; }
     if (e.target.closest('#lockBtn')) { store.del(SS, sessionStorage); players.forEach((p) => p.audio.pause()); if (EMBED && window.parent !== window) { window.parent.postMessage('director-lock', location.origin); return; } location.reload(); return; }
-    const b = e.target.closest('[data-a]'); if (b && b.dataset.a === 'seat-info') { const v = b.dataset.v || '', sd = b.dataset.s || ''; if (!sd || (seatPick.v === v && seatPick.s === sd)) { seatPick.v = ''; seatPick.s = ''; } else { seatPick.v = v; seatPick.s = sd; } render(true); } else if (b && b.type !== 'checkbox' && b.tagName !== 'SELECT') { if (/^ms-/.test(b.dataset.a)) msAction(b); else if (/^rd-/.test(b.dataset.a)) rdAction(b); else if (/^st-/.test(b.dataset.a)) storyAction(b); else onAction(b); }
+    const b = e.target.closest('[data-a]'); if (b && b.dataset.a === 'seat-info') { const v = b.dataset.v || '', sd = b.dataset.s || ''; if (!sd || (seatPick.v === v && seatPick.s === sd)) { seatPick.v = ''; seatPick.s = ''; } else { seatPick.v = v; seatPick.s = sd; } render(true); } else if (b && b.type !== 'checkbox' && b.type !== 'file' && b.tagName !== 'SELECT') { if (/^ms-/.test(b.dataset.a)) msAction(b); else if (/^rd-/.test(b.dataset.a)) rdAction(b); else if (/^st-/.test(b.dataset.a)) storyAction(b); else onAction(b); }
   });
   $('#app').addEventListener('change', storyChange);
-  $('#app').addEventListener('toggle', (e) => { const d = e.target; if (d && d.tagName === 'DETAILS' && d.dataset.k && (d.classList.contains('fold') || d.classList.contains('tip'))) { sd(); const v = d.open ? 1 : 0; if (DIR.sf[d.dataset.k] !== v) { DIR.sf[d.dataset.k] = v; persist(); } } }, true);
+  $('#app').addEventListener('toggle', (e) => { const d = e.target; if (d && d.tagName === 'DETAILS' && d.dataset.k && (d.classList.contains('fold') || d.classList.contains('tip') || d.classList.contains('snb'))) { sd(); const v = d.open ? 1 : 0; if (DIR.sf[d.dataset.k] !== v) { DIR.sf[d.dataset.k] = v; persist(); } } }, true);
   $('#app').addEventListener('change', (e) => {
     const a = e.target.dataset && e.target.dataset.a;
     if (a === 'c-show') { curChase().showTotal = e.target.checked; changed(); }
     else if (a === 'ms-to') { DIR.mto = e.target.value; persist(); }
+    else if (a === 'bk-import') { const f = e.target.files && e.target.files[0]; const sh = !!($('#bkShared') && $('#bkShared').checked); e.target.value = ''; bkImport(f, sh); }
     else if (a === 'rd-chk' || a === 'rd-dirme') rdAction(e.target);
     else if (a === 'seat-set') { const p = S.party[Number(e.target.dataset.i)]; if (!p) return; const v = String(e.target.value || ''), k = v.indexOf('|'); if (k > 0) p.st = { o: v.slice(0, k), s: v.slice(k + 1).slice(0, 24) }; else delete p.st; changed(); }
     else if (a === 'sc-on' || a === 's-secret' || a === 's-mins' || a === 's-ft' || a === 's-rcat' || a === 's-rpick' || a === 'pe-on' || a === 'ms-on' || a === 'b-guns' || a === 'b-fight') onAction(e.target);

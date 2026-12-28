@@ -423,3 +423,41 @@ button.vp-s.on:hover { background: #2b1a0e; border-color: #ffb199; }
 .vp-rxd summary { cursor: pointer; color: #e6c46a; }
 .vp-fn { margin: 5px 0 0; color: #a99869; font-size: 11.5px; }
 .vp-go { margin: 6px 0 2px; }
+
+/* spare successes, cover and shooting, and the Opposed Roll */
+.tb-spare { margin: 8px 0; padding: 6px 8px; border: 1px solid rgba(201,163,74,.35); border-radius: 4px; background: rgba(201,163,74,.07); }
+.tb-spare .tb-rrrow span { flex: 1 1 60%; }
+.tb-rrrow.wrap label { display: inline-flex; align-items: center; gap: 6px; }
+.tb-die.dead { opacity: .35; }
+
+/* narrow screens and touch: selects fill the row instead of running off the edge */
+.tb-rrrow.sel > label { display: flex; align-items: center; gap: 8px; flex: 1 1 100%; min-width: 0; }
+.tb-rrrow.sel > label select { flex: 1 1 0; min-width: 0; max-width: 100%; text-overflow: ellipsis; }
+.tb-rrrow.sel > label select + label, .tb-rrrow.sel > label + label { margin-left: 0; }
+.tb-rrrow { min-width: 0; }
+.tb-panel select, .tb-panel textarea { max-width: 100%; }
+
+/* walkthrough */
+.tb-tourinv { background: rgba(201,163,74,.1); border: 1px solid rgba(230,196,106,.5); border-radius: 3px; padding: 8px 10px; margin: 8px 0; }
+.tb-tour { background: rgba(201,163,74,.08); border: 1px solid rgba(230,196,106,.5); border-radius: 3px; padding: 8px 10px 10px; margin: 8px 0; }
+.tb-tour h3 { margin: 8px 0 4px; font-size: 17px; color: #f0d487; font-weight: normal; letter-spacing: .03em; }
+.tb-tour p { margin: 6px 0; font-size: 14px; line-height: 1.45; }
+.tb-tourhd { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #c9a34a; }
+.tb-tourprog { height: 4px; background: rgba(255,240,200,.14); border-radius: 2px; margin: 6px 0 4px; overflow: hidden; }
+.tb-tourprog i { display: block; height: 100%; background: #c9a34a; }
+.tb-tourtray { margin: 6px 0; }
+.tb-tourbtns, .tb-tournav { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 2px; }
+.tb-tournav { justify-content: space-between; margin-top: 10px; }
+.tb-tourl { margin: 6px 0; padding-left: 18px; font-size: 14px; line-height: 1.45; }
+.tb-tourl li { margin: 4px 0; }
+.tb-tour button:disabled { opacity: .45; }
+
+@media (pointer: coarse), (max-width: 600px) {
+  .tb-rrrow select, .tb-panel select { min-height: 40px; font-size: 16px; }
+  .tb-rrrow input[type=checkbox] { width: 22px; height: 22px; }
+  .tb-tournav button, .tb-tourbtns button, .tb-tourinv button, .tb-spare button { min-height: 42px; padding-left: 14px; padding-right: 14px; }
+  .tb-step { min-width: 40px; min-height: 40px; }
+}
+@media (pointer: coarse), (max-width: 600px) { .tb-rrrow.sel.stack > label { flex-direction: column; align-items: stretch; gap: 3px; } }
+.tb-tour button:not(.tb-dirbtn):not(.tb-link), .tb-tourinv button:not(.tb-dirbtn):not(.tb-link) { font: inherit; font-size: 13px; background: #1a0f07; color: #f4e6bf; border: 1px solid #6b4a2a; border-radius: 3px; padding: 7px 12px; cursor: pointer; }
+.tb-tour button:disabled { cursor: default; }

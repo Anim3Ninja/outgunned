@@ -211,3 +211,20 @@ button.vp-s.on:hover { background: #2b1a0e; border-color: #ffb199; }
 .vp-rxd summary { cursor: pointer; color: #e6c46a; }
 .vp-fn { margin: 5px 0 0; color: #a99869; font-size: 11.5px; }
 .vp-go { margin: 6px 0 2px; }
+
+/* Enemy resolution, Supernatural Enemies and Traps */
+.rsmsg { color: #f4e6bf; background: rgba(230,196,106,.1); border-left: 3px solid #c9a34a; padding: 5px 8px; margin: 6px 0; }
+details.snb { margin: 6px 0; border: 1px solid rgba(255,240,200,.14); border-radius: 4px; padding: 4px 8px; background: rgba(0,0,0,.16); }
+details.snb > summary { cursor: pointer; font-size: 14px; color: #f4e6bf; min-height: 34px; display: flex; align-items: center; gap: 8px; }
+.chks { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0; }
+.chk { min-height: 32px; }
+.chk input { width: 18px; height: 18px; accent-color: #c9a34a; }
+.pip.bad { border-color: #d8a23a; border-width: 2px; box-shadow: 0 0 0 1px rgba(216,162,58,.45); }
+.row textarea.grow { font: inherit; font-size: 14px; line-height: 1.4; background: #0d0603; color: #f4e6bf; border: 1px solid #6b4a2a; border-radius: 3px; padding: 6px 8px; min-width: 0; resize: vertical; }
+.row textarea.grow::placeholder { color: #8a7650; }
+.wrrecap { font-family: 'Courier New', monospace; font-size: 13px; }
+
+/* back up / restore */
+.bkpick { display: inline-block; cursor: pointer; }
+.bkpick .btnlike { display: inline-flex; align-items: center; min-height: 40px; padding: 7px 12px; background: rgba(20,10,4,.75); border: 1px solid var(--line); border-radius: 3px; }
+.bkpick:hover .btnlike, .bkpick:focus-within .btnlike { border-color: var(--brass); }
