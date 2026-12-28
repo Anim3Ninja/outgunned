@@ -1089,6 +1089,7 @@
   }
 
   function render(keep) {
+    if (!M || !KEY) return;   // nothing is drawn until the Director code has opened the manifest
     $('#hN').textContent = S.heat.n;
     const v = $('#view');
     if (tab === 'sounds') { v.hidden = true; $('#soundsHost').hidden = false; return; }
@@ -1122,6 +1123,7 @@
   const coin = () => (crypto.getRandomValues(new Uint8Array(1))[0] & 1 ? 'heads' : 'tails');
   const d6 = () => 1 + (crypto.getRandomValues(new Uint8Array(1))[0] % 6 + 6) % 6;
   function onAction(btn) {
+    if (!M || !KEY) return;
     const a = btn.dataset.a, d = Number(btn.dataset.d || 0), c = curChase();
     switch (a) {
       case 'bk-export': bkExport(); return;

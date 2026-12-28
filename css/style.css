@@ -512,3 +512,7 @@ body:has(.stage[data-scene="photo"]) .vignette { background: radial-gradient(ell
 .gallery .pic.hascover { position: relative; }
 .gallery .pic.hascover img { display: block; width: 100%; height: auto; }
 .gallery .pic.hascover .ptag { position: absolute; right: 10px; bottom: 10px; font-family: var(--type); font-size: 12px; letter-spacing: .14em; color: #8a2d22; background: rgba(251,245,227,.92); border: 1.5px solid #8a2d22; padding: 1px 6px 0; transform: rotate(-4deg); box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+
+.kp-form { display: flex; gap: 8px; justify-content: center; margin: 4px 0 6px; }
+.kp-pass { flex: 1; min-width: 0; padding: 10px; font-family: var(--type); font-size: 16px; letter-spacing: .08em; color: #f4e9c8; background: #17100a; border: 2px solid #3a2410; border-radius: 4px; }
+.kp-go { padding: 0 14px; font-family: var(--type); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #ead9a8; background: radial-gradient(circle at 35% 30%, #5a3a1c, #2a170c); border: 2px solid #3a2410; border-radius: 4px; cursor: pointer; }

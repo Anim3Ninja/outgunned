@@ -763,17 +763,18 @@
     return true;
   }
   function openKeypad(from, idx) {
-    let code = '', busy = false, fails = 0;
-    const keys = ['1','2','3','4','5','6','7','8','9','CLEAR','0','ENTER'].map((k) => `<button type="button" data-k="${k}" class="${k.length > 1 ? 'fn' : ''}" aria-label="${k.length > 1 ? k.toLowerCase() : 'digit ' + k}">${k}</button>`).join('');
-    const card = el('div', 'card keypad-card', `<button class="x" aria-label="Close the keypad">×</button><span class="kp-stamp">RESTRICTED</span><h2>Director’s Files</h2><p class="kp-sub">Enter the three-figure code</p><div class="kp-window" aria-live="polite"><span></span><span></span><span></span></div><p class="kp-msg" role="status">&nbsp;</p><div class="kp-keys">${keys}</div>`);
-    const win = $$('.kp-window span', card), msg = $('.kp-msg', card);
-    const paint = () => win.forEach((w, i) => { w.textContent = code[i] || ''; });
+    let busy = false, fails = 0;
+    const card = el('div', 'card keypad-card', `<button class="x" aria-label="Close">×</button><span class="kp-stamp">RESTRICTED</span><h2>Director’s Files</h2><p class="kp-sub">Enter the Director passphrase</p><form class="kp-form"><input class="kp-pass" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Director passphrase"><button type="submit" class="kp-go">Open</button></form><p class="kp-msg" role="status">&nbsp;</p>`);
+    const msg = $('.kp-msg', card), inp = $('.kp-pass', card);
     const say = (t, cls) => { msg.textContent = t || '\u00a0'; msg.className = 'kp-msg' + (cls ? ' ' + cls : ''); };
-    async function submit() {
-      if (busy || code.length < 3) return;
-      busy = true; say('CHECKING…');
+    $('.kp-form', card).addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const code = inp.value;
+      if (busy || !code) return;
+      busy = true; inp.disabled = true; say('CHECKING…');
       let ok = false;
       try { ok = await unlockDirector(code); } catch { ok = 'error'; }
+      inp.value = '';
       if (ok === true) {
         say('ACCESS GRANTED', 'good');
         setTimeout(() => { closeTop(); setTimeout(() => openDrawer(idx, from, dirData.drawers), reduced ? 0 : 520); }, reduced ? 200 : 650);
@@ -785,23 +786,10 @@
         fails++; say(fails >= 3 ? 'LOCKED OUT — WAIT A MOMENT' : 'ACCESS DENIED', 'bad');
         card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
       }
-      code = ''; paint();
-      setTimeout(() => { busy = false; if (ok !== true) say(''); }, fails >= 3 ? 3000 : 900);
-    }
-    const press = (k) => {
-      if (busy) return; tick(true);
-      if (k === 'CLEAR') code = '';
-      else if (k === 'ENTER') return submit();
-      else if (code.length < 3) code += k;
-      paint(); say('');
-      if (code.length === 3) setTimeout(submit, 220);
-    };
-    $$('.kp-keys button', card).forEach((b) => b.addEventListener('click', () => press(b.dataset.k)));
-    card.addEventListener('keydown', (e) => {
-      if (/^[0-9]$/.test(e.key)) { e.preventDefault(); press(e.key); }
-      else if (e.key === 'Backspace') { e.preventDefault(); if (!busy) { code = code.slice(0, -1); paint(); } }
+      setTimeout(() => { busy = false; inp.disabled = false; inp.focus(); if (ok !== true) say(''); }, fails >= 3 ? Math.min(8000, 2000 * (fails - 2)) : 900);
     });
     openView({ from, card, rot: -3 });
+    setTimeout(() => { try { inp.focus(); } catch {} }, 50);
   }
   $$('.o-cab2 .drawer').forEach((b) => b.addEventListener('click', () => { const i = +b.dataset.i; return dirData ? openDrawer(i, b, dirData.drawers) : openKeypad(b, i); }));
   $$('.o-cab .drawer').forEach((b) => b.addEventListener('click', () => openDrawer(+b.dataset.i, b)));
