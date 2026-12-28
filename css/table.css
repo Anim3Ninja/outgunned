@@ -461,3 +461,12 @@ button.vp-s.on:hover { background: #2b1a0e; border-color: #ffb199; }
 @media (pointer: coarse), (max-width: 600px) { .tb-rrrow.sel.stack > label { flex-direction: column; align-items: stretch; gap: 3px; } }
 .tb-tour button:not(.tb-dirbtn):not(.tb-link), .tb-tourinv button:not(.tb-dirbtn):not(.tb-link) { font: inherit; font-size: 13px; background: #1a0f07; color: #f4e6bf; border: 1px solid #6b4a2a; border-radius: 3px; padding: 7px 12px; cursor: pointer; }
 .tb-tour button:disabled { cursor: default; }
+
+/* Pause: ask the Director to stop the scene */
+.tb-headr { display: inline-flex; align-items: center; gap: 8px; }
+.tb-pause { background: rgba(120,28,18,.55); border: 1px solid #d66a52; color: #f3dcc8; border-radius: 3px; padding: 6px 12px; min-height: 36px; font: inherit; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
+.tb-pause:hover, .tb-pause:focus-visible { background: rgba(160,40,26,.75); }
+.tb-pausenote { border-color: #d66a52; background: rgba(120,28,18,.25); }
+.tb-pausebtns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.tb-pausebtns button { background: rgba(20,10,4,.75); border: 1px solid #6b4a2a; color: #e9d9ae; border-radius: 3px; padding: 6px 12px; min-height: 40px; font: inherit; cursor: pointer; }
+.tb-pausebtns button:hover { border-color: #c9a34a; }

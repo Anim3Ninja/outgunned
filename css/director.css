@@ -228,3 +228,10 @@ details.snb > summary { cursor: pointer; font-size: 14px; color: #f4e6bf; min-he
 .bkpick { display: inline-block; cursor: pointer; }
 .bkpick .btnlike { display: inline-flex; align-items: center; min-height: 40px; padding: 7px 12px; background: rgba(20,10,4,.75); border: 1px solid var(--line); border-radius: 3px; }
 .bkpick:hover .btnlike, .bkpick:focus-within .btnlike { border-color: var(--brass); }
+
+/* a player has asked to stop the scene */
+.stoppop { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(10,4,2,.82); }
+.stopbox { width: min(480px, 100%); max-height: 92vh; overflow: auto; background: #2a110b; border: 2px solid #d66a52; border-radius: 6px; padding: 20px; box-shadow: 0 0 0 4px rgba(214,106,82,.25), 0 12px 40px rgba(0,0,0,.6); display: grid; gap: 12px; }
+.stopbox h2 { margin: 0; font-size: 22px; color: #ffd9c9; letter-spacing: .06em; text-transform: uppercase; }
+.stopwho { margin: 0; font-size: 18px; line-height: 1.4; color: #fff1e6; }
+.stopbox .go { width: 100%; min-height: 48px; font-size: 16px; }

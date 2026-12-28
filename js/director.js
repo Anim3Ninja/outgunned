@@ -653,6 +653,61 @@
   }
   /* ---- the end-of-session wrap-up: gathers the table's state into a recap you can copy, and prompts for the next opening diary entry. Director-only. ---- */
   const wrTier = (n) => (n < 6 ? 'Building' : n === 6 ? 'first Heat Point' : n < 9 ? 'Climbing' : n === 9 ? 'second Heat Point' : n < 12 ? 'Boiling' : 'third Heat Point');
+  /* ---------- Pause: a player asks to stop the scene (Lines and Veils). The board's server keeps the time of each ask; the Director's screen polls for it and shows a popup that stays until it is acknowledged. ---------- */
+  const STOPSEEN = 'dirStopSeen';
+  let STOPS = {}, stopFirst = true, stopBeepT = 0, stopTitle = document.title;
+  const stopName = (slug) => { const m = (S.party || []).find((x) => x.slug === slug); const c = chars.find((x) => x.slug === slug); return (m && m.name) || (c && (c.short || c.name)) || slug; };
+  function stopActive() {
+    const seen = store.get(STOPSEEN, {}) || {};
+    return Object.keys(STOPS).map((k) => ({ slug: k, t: Number(STOPS[k].t) || 0, ok: Number(STOPS[k].ok) || 0 })).filter((x) => x.t && x.t > (Number(seen[x.slug]) || 0)).sort((a, b) => a.t - b.t);
+  }
+  function stopBeep() {
+    try {
+      if (Date.now() - stopBeepT < 3000) return; stopBeepT = Date.now();
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      const ac = new AC(), g = ac.createGain(); g.connect(ac.destination); g.gain.value = 0.0001;
+      [0, 0.28].forEach((d) => { const o = ac.createOscillator(); o.type = 'sine'; o.frequency.value = d ? 660 : 880; o.connect(g); g.gain.setValueAtTime(0.18, ac.currentTime + d); g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + d + 0.25); o.start(ac.currentTime + d); o.stop(ac.currentTime + d + 0.26); });
+      setTimeout(() => { try { ac.close(); } catch {} }, 1200);
+    } catch {}
+    try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch {}
+  }
+  function stopShow() {
+    const act = stopActive(); let el = $('#stopPop');
+    if (!act.length) { if (el) el.remove(); document.title = stopTitle; return; }
+    if (!el) { el = document.createElement('div'); el.id = 'stopPop'; el.className = 'stoppop'; el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'stopHd'); document.body.appendChild(el); }
+    const when = (t) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    el.innerHTML = `<div class="stopbox"><h2 id="stopHd">\u23f8 Stop the scene</h2>
+      ${act.map((x) => `<p class="stopwho"><b>${esc(stopName(x.slug))}</b> wishes to stop the current scene.<span class="note"> Asked at ${when(x.t)}.</span>${x.ok > x.t ? `<br><span class="note">Since then they have said they are okay to carry on. Check in with them before you do.</span>` : ''}</p>`).join('')}
+      <p class="note">Stop now. They do not have to say why. When you are ready, check in with them privately if they would like that, then agree how to go on: skip it, fade to black, or take another route.</p>
+      <div class="row"><button type="button" class="go" data-a="stop-ack">Noted: the scene is paused</button></div></div>`;
+    document.title = '\u23f8 STOP: ' + act.map((x) => stopName(x.slug)).join(', ');
+    const b = el.querySelector('[data-a="stop-ack"]'); if (b && !el.contains(document.activeElement)) b.focus();
+  }
+  function stopAck() {
+    const seen = store.get(STOPSEEN, {}) || {}; sd(); DIR.sp = Array.isArray(DIR.sp) ? DIR.sp : [];
+    stopActive().forEach((x) => { seen[x.slug] = x.t; DIR.sp.unshift({ n: stopName(x.slug), t: x.t }); });
+    DIR.sp = DIR.sp.slice(0, 20); store.set(STOPSEEN, seen); persist(); stopShow();
+  }
+  async function takeStops() {
+    if (!cfg.url || !M) return;
+    try {
+      const u = cfg.url + (cfg.url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(cfg.tableWord || '') + '&token=' + encodeURIComponent(M.token) + '&stops=1&_=' + Date.now();
+      const j = await (await fetch(u)).json();
+      if (!j || !j.ok || !j.stops || typeof j.stops !== 'object') return;
+      if (stopFirst) {      // asks from before this screen opened (over half an hour old) are old news
+        stopFirst = false; const seen = store.get(STOPSEEN, {}) || {};
+        Object.keys(j.stops).forEach((k) => { const t = Number(j.stops[k] && j.stops[k].t) || 0; if (t && Date.now() - t > 1800000 && t > (Number(seen[k]) || 0)) seen[k] = t; });
+        store.set(STOPSEEN, seen);
+      }
+      const before = stopActive().map((x) => x.slug + x.t).join(',');
+      STOPS = j.stops; const now = stopActive();
+      if (now.map((x) => x.slug + x.t).join(',') !== before) { if (now.some((x) => !before.includes(x.slug + x.t))) stopBeep(); }
+      stopShow();
+    } catch {}
+  }
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-a="stop-ack"]')) stopAck(); });
+  setInterval(takeStops, 4000); setTimeout(takeStops, 1500);
+
   function wrBuild() {
     sd(); const w = DIR.wr, L = [], n = S.heat.n;
     L.push('SESSION RECAP, ' + new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
@@ -669,6 +724,7 @@
     if (ap.length) { L.push('', 'APPOINTMENTS STILL WAITING'); ap.slice().sort((a, b) => a.h - b.h).forEach((a) => L.push(`Heat ${a.h}: ${a.t}${n >= a.h ? ' (the Heat has reached it)' : ''}`)); }
     const nt = (Array.isArray(S.notices) ? S.notices : []).slice(0, 5);
     if (nt.length) { L.push('', 'LAST NOTICES SENT'); nt.forEach((x) => L.push('- ' + x.text)); }
+    const sp = (DIR.sp || []).filter((x) => x && Date.now() - x.t < 86400000); if (sp.length) { L.push('', 'SCENES PAUSED AT A PLAYER\u2019S REQUEST (last 24 hours)'); sp.slice().reverse().forEach((x) => L.push('- ' + x.n + ' at ' + new Date(x.t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }))); L.push('Remember to check how it was handled, and note any new Line or Veil.'); }
     if (w.notes.trim()) L.push('', 'WHAT HAPPENED', w.notes.trim());
     if (w.stop.trim()) L.push('', 'WHERE WE STOPPED', w.stop.trim());
     w.recap = L.join('\n');

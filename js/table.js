@@ -10,6 +10,7 @@
   if (!bar && !PAGE) return;
 
   const FAST = 6000, SLOW = 20000;
+  let pz = { st: '', t: 0, why: '' };   // the Pause button: '', sending, sent, okd, fail, who
   let tgDraft = '', tgMsg = '', tgBusy = false, thread = { msgs: [], msgOn: false }, threadFor = '';
   let tabSel = 'table', me = '', chars = [], lastSave = 0, sendT = 0, pend = {}, saveMsg = '';
   try { me = localStorage.getItem('tbMe') || ''; } catch (e) {}
@@ -1724,6 +1725,38 @@
   }
 
   let tabPosted = '';
+  /* ---------- Pause: any player can ask the Director to stop the scene (Lines and Veils). One tap; the Director's screen shows a popup. ---------- */
+  const pauseBtn = () => (!cfg || !cfg.url || me === DIRME ? '' : '<button type="button" class="tb-pause" data-a="pause" title="Ask the Director to stop the scene" aria-label="Stop the scene: tell the Director you would like to pause">\u23f8 Pause</button>');
+  function pauseBlock() {
+    const b = (a, t, c) => `<button type="button" data-a="${a}"${c ? ' class="' + c + '"' : ''}>${t}</button>`;
+    let h = '';
+    if (pz.st === 'sending') h = '<b>Telling the Director\u2026</b>';
+    else if (pz.st === 'sent') h = `<b>The Director has been told.</b> They will stop the scene. You do not have to explain why.<div class="tb-pausebtns">${b('pause-ok', 'I am okay to carry on')}${b('pause', 'Tell them again')}${b('pause-hide', 'Close')}</div>`;
+    else if (pz.st === 'okd') h = `<b>The Director knows you are okay to carry on.</b><div class="tb-pausebtns">${b('pause-hide', 'Close')}</div>`;
+    else if (pz.st === 'who') h = `<b>Choose your character first.</b> Open your character\u2019s tab and say who you are, so the Director knows who is asking. Until then, just say \u201cstop\u201d out loud or in the voice call.<div class="tb-pausebtns">${b('pause-hide', 'Close')}</div>`;
+    else if (pz.st === 'fail') h = `<b>That did not get through.</b> ${esc(pz.why || '')} Say \u201cstop\u201d out loud or in the voice call.<div class="tb-pausebtns">${b('pause', 'Try again')}${b('pause-hide', 'Close')}</div>`;
+    return h ? `<div class="tb-sec tb-pausenote" role="status">${h}</div>` : '';
+  }
+  async function sendPause(kind) {
+    if (!cfg || !cfg.url) return;
+    if (!me || me === DIRME) { pz = { st: 'who', t: Date.now(), why: '' }; render(); return; }
+    pz = { st: 'sending', t: Date.now(), why: '' }; render();
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 12000);
+    try {
+      const r = await fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: ctl.signal, body: JSON.stringify({ key: cfg.tableWord || '', mark: { slug: me, stop: kind === 'ok' ? 'ok' : 1 } }) });
+      const j = await r.json();
+      if (!j || !j.ok) throw new Error((j && j.error) || 'The board would not take it.');
+      if (!j.stopped) throw new Error('The board\u2019s server has not been updated for this yet.');
+      pz = { st: kind === 'ok' ? 'okd' : 'sent', t: Date.now(), why: '' };
+    } catch (e) { pz = { st: 'fail', t: Date.now(), why: e && e.name === 'AbortError' ? 'The board went quiet.' : ((e && e.message && e.message !== 'Failed to fetch') ? e.message : 'The board could not be reached.') }; }
+    finally { clearTimeout(tm); render(); }
+  }
+  panel.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-a^="pause"]'); if (!b) return;
+    const a = b.dataset.a;
+    if (a === 'pause') sendPause('stop'); else if (a === 'pause-ok') sendPause('ok'); else if (a === 'pause-hide') { pz = { st: '', t: 0, why: '' }; render(); }
+  });
+
   function render() {
     if (mode === 'code') return;
     if (rl.busy || rr.busy || flipping) { rl.dirty = true; return; }
@@ -1735,7 +1768,7 @@
     syncMark();
     const strip = (!mem && unread()) ? `<div class="tb-sec tb-msgstrip"><button type="button" class="tb-dirbtn" data-tab="${esc(me)}" data-a="gomsg">\u2709 A message from the Director</button></div>` : '';
     const content = phaseBanner(state) + (mem ? characterBlock(state, mem) : `${strip}${noticeBlock(state)}${whereBlock(state)}${heatBlock(state)}${chaseBlock(state.chase)}${chaseBlock(state.chase2)}${journalBlock(state)}${partyBlock(state)}${vehiclesBlock(state)}`);
-    panel.innerHTML = `<div class="tb-head"><span>The table board</span><button class="tb-x" type="button" aria-label="Close the board">\u00d7</button></div>
+    panel.innerHTML = `<div class="tb-head"><span>The table board</span><span class="tb-headr">${pauseBtn()}<button class="tb-x" type="button" aria-label="Close the board">\u00d7</button></span></div>${pauseBlock()}
       <div class="tb-split">${tabsBar(state)}<div class="tb-main">${content}</div></div>
       <div class="tb-foot"><span class="${failed ? 'tb-err' : ''}">${failed ? 'Connection lost. Showing the last news.' : esc(when(state))}</span><button type="button" data-a="refresh">refresh</button></div>
       <div class="tb-dirbar"><button type="button" class="tb-dirbtn" data-a="director">Director</button></div>`;
