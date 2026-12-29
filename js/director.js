@@ -92,7 +92,7 @@
       const j = await (await fetch(u)).json();
       if (j && j.ok && j.state) {
         const s = j.state;
-        if ((s.rev || 0) > 0) { S = { heat: s.heat || S.heat, party: s.party || [], chase: s.chase || null, chase2: s.chase2 || null, scene: s.scene || null, notices: Array.isArray(s.notices) ? s.notices : [], playerEdit: !!s.playerEdit, msgOn: !!s.msgOn, key: String(s.key || ''), kv: Number(s.kv) || 0, ph: s.ph === 'pnr' || s.ph === 'mot' ? s.ph : '', jr: Array.isArray(s.jr) ? s.jr : [], vehicles: Array.isArray(s.vehicles) ? s.vehicles : [], rv: s.rv && typeof s.rv === 'object' ? s.rv : null, rev: s.rev }; persist(); say('Connected. Board loaded.', 'good'); }
+        if ((s.rev || 0) > 0) { S = { heat: s.heat || S.heat, party: s.party || [], chase: s.chase || null, chase2: s.chase2 || null, scene: s.scene || null, notices: Array.isArray(s.notices) ? s.notices : [], playerEdit: !!s.playerEdit, msgOn: !!s.msgOn, key: String(s.key || ''), kv: Number(s.kv) || 0, ph: s.ph === 'pnr' || s.ph === 'mot' ? s.ph : '', jr: Array.isArray(s.jr) ? s.jr : [], vehicles: Array.isArray(s.vehicles) ? s.vehicles : [], npcs: Array.isArray(s.npcs) ? s.npcs : [], rv: s.rv && typeof s.rv === 'object' ? s.rv : null, rev: s.rev }; persist(); say('Connected. Board loaded.', 'good'); }
         else { say('Connected. The board was empty, so yours is being sent.', ''); push(); }
       } else say('The board did not answer properly. Check the set-up.', 'bad');
     } catch { say('The board could not be reached. Working locally.', 'bad'); }
@@ -139,14 +139,26 @@
   const hasRide = (p) => { const r = dirRide(p.slug); return !!(r && (r.n || r.t)); };
   function seatDrivers() {
     const d = S.party.filter((p) => { if (!p.st) return false; const r = dirRide(p.st.o) || {}; return window.rideSeats(r.n, r.t)[0] === p.st.s; });
-    return d.length ? `<p class="note">In a steering seat: ${d.map((p) => esc(p.name) + ' (' + esc((dirRide(p.st.o) || {}).n || 'a ride') + ')').join(', ')}.</p>` : '';
+    const dn = (S.npcs || []).filter((n) => n && n.st && (() => { const r = dirRide(n.st.o) || {}; return window.rideSeats(r.n, r.t)[0] === n.st.s; })());
+    const all = d.map((p) => esc(p.name) + ' (' + esc((dirRide(p.st.o) || {}).n || 'a ride') + ')').concat(dn.map((n) => esc(n.name) + ' (NPC, ' + esc((dirRide(n.st.o) || {}).n || 'a ride') + ')'));
+    return all.length ? `<p class="note">In a steering seat: ${all.join(', ')}.</p>` : '';
   }
   const VEH_MAX = 8;
   const seatPick = { v: '', s: '' };
   let STATS = {};
   const dirPool = (slug, a, k) => { const st = STATS[slug]; return st ? Math.max(2, Math.min(9, (st.a[a] || 0) + (st.s[k] || 0))) : null; };
   const vehs = () => window.vehList(S.party, S.vehicles, dirRide);
-  const dirWho = (id, lb) => S.party.filter((x) => x.st && x.st.o === id && x.st.s === lb).map((x) => { const c = chars.find((y) => y.slug === x.slug) || {}; return { name: x.name || x.slug, first: String(x.name || x.slug).split(' ')[0], img: c.portrait || '', slug: x.slug }; });
+  const NPC_MAX = 12;
+  const npcTxt = (nm) => { const t = String(nm || 'N').trim(), d = t.match(/\d+$/); return (t.charAt(0) || 'N').toUpperCase() + (d ? d[0] : ''); };
+  const npcsIn = (id, lb) => (S.npcs || []).filter((n) => n && n.st && n.st.o === id && n.st.s === lb);
+  const dirWho = (id, lb) => S.party.filter((x) => x.st && x.st.o === id && x.st.s === lb).map((x) => { const c = chars.find((y) => y.slug === x.slug) || {}; return { name: x.name || x.slug, first: String(x.name || x.slug).split(' ')[0], img: c.portrait || '', slug: x.slug }; })
+    .concat(npcsIn(id, lb).map((n) => ({ name: n.name, first: n.name, img: '', slug: '', txt: npcTxt(n.name) })));
+  /* NPCs: people the Director puts in a seat who are not at the table. S.npcs = [{id, name, st: {o: ride, s: seat}}]. The name bar sits under the ride's picture. */
+  const npcRows = (list) => {
+    const rows = (S.npcs || []).filter((n) => n && (list === null ? !(n.st && vehsOk(n.st.o)) : n.st && n.st.o === list)).map((n) => `<div class="row npcrow"><span class="vp-tok npc on" aria-hidden="true"><span>${esc(npcTxt(n.name))}</span></span><input class="grow" type="text" maxlength="24" value="${esc(n.name)}" data-n="npc-name" data-id="${esc(n.id)}" aria-label="Name of this NPC"><span class="note">${n.st && vehsOk(n.st.o) ? esc(n.st.s) : 'not in a seat'}</span>${n.st && vehsOk(n.st.o) ? `<button type="button" data-a="npc-out" data-id="${esc(n.id)}">Out of seat</button>` : ''}<button type="button" data-a="npc-del" data-id="${esc(n.id)}" aria-label="Remove ${esc(n.name)}">Remove</button></div>`).join('');
+    return rows;
+  };
+  const vehsOk = (id) => vehs().some((x) => x.id === id);
   function vehPicker() {
     const rc = clamp(DIR.rc, 0, window.RIDES.length - 1), cat = window.RIDES[rc], n = (S.vehicles || []).length;
     return `<div class="lab">Add a vehicle (for a party that needs more than one)</div><div class="row"><select data-a="s-rcat" aria-label="Kind of ride">${window.RIDES.map((x, i) => `<option value="${i}" ${i === rc ? 'selected' : ''}>${esc(x[0])}</option>`).join('')}</select>
@@ -167,10 +179,11 @@
     }).join('');
     const pics = list.map((v) => {
       const full = S.party.filter((x) => x.st && x.st.o === v.id).length;
-      return `<div class="vrow"><div class="row"><b class="grow">${esc(v.label)}</b><span class="note">${full} aboard</span>${v.own ? '' : `<button type="button" data-a="veh-del" data-id="${esc(v.id)}" aria-label="Remove ${esc(v.label)}">Remove</button>`}</div>${window.vehPic({ vid: v.id, name: v.n, types: v.t, who: (lb) => dirWho(v.id, lb), info: 'seat-info', sel: seatPick.v === v.id ? seatPick.s : '', panel: (lb, i, who) => window.seatPanel({ vid: v.id, label: lb, i, types: v.t, who, pool: (a, k) => dirPool(who[0].slug, a, k), close: 'seat-info' }) })}</div>`;
+      return `<div class="vrow"><div class="row"><b class="grow">${esc(v.label)}</b><span class="note">${full} aboard</span>${v.own ? '' : `<button type="button" data-a="veh-del" data-id="${esc(v.id)}" aria-label="Remove ${esc(v.label)}">Remove</button>`}</div>${window.vehPic({ vid: v.id, name: v.n, types: v.t, who: (lb) => dirWho(v.id, lb), info: 'seat-info', sel: seatPick.v === v.id ? seatPick.s : '', panel: (lb, i, who) => window.seatPanel({ vid: v.id, label: lb, i, types: v.t, who, pool: (a, k) => (who[0] && who[0].slug ? dirPool(who[0].slug, a, k) : null), close: 'seat-info' }) })}${npcRows(v.id)}</div>`;
     }).join('');
-    const tray = window.vehTray(S.party.map((p) => ({ id: p.slug, name: p.name || p.slug, img: (chars.find((y) => y.slug === p.slug) || {}).portrait || '', on: !!p.st })));
-    return `<h2>Who is in which ride</h2><div class="card">${list.length ? tray : ''}${list.length ? pics : '<p class="note">Nobody has named a ride yet. Players name theirs in the Ride section of their tab, and it shows up here.</p>'}${vehPicker()}${list.length ? rows : ''}
+    const tray = window.vehTray(S.party.map((p) => ({ id: p.slug, name: p.name || p.slug, img: (chars.find((y) => y.slug === p.slug) || {}).portrait || '', on: !!p.st })).concat((S.npcs || []).length >= NPC_MAX ? [] : [{ id: 'npc:new', name: 'NPC', txt: 'NPC', cls: 'npc new' }]).concat((S.npcs || []).filter((n) => n && !(n.st && vehsOk(n.st.o))).map((n) => ({ id: 'npc:' + n.id, name: n.name, txt: npcTxt(n.name), cls: 'npc' }))));
+    const spare = npcRows(null);
+    return `<h2>Who is in which ride</h2><div class="card">${list.length ? tray : ''}${list.length && spare ? `<div class="lab">NPCs not in a seat</div>${spare}` : ''}${list.length ? pics : '<p class="note">Nobody has named a ride yet. Players name theirs in the Ride section of their tab, and it shows up here.</p>'}${vehPicker()}${list.length ? rows : ''}
       <p class="note">Players pick their own seat on their tab by tapping the picture. Use the lists above to move anyone yourself. Each player\u2019s own ride appears here by itself; add more vehicles when the party outgrows its rides (four Heroes on bicycles need two tandems, say). Seat 1 of each ride steers; gunner seats come with the ride\u2019s guns.</p></div>`;
   }
   const EXPN = { a: 'Achievement', s: 'Scar', b: 'Bond', r: 'Reputation' };
@@ -1207,7 +1220,9 @@
         let n = 1; while (S.vehicles.some((x) => x.id === 'v' + n)) n++;
         S.vehicles.push({ id: 'v' + n, r: ri[0].slice(0, 30), t: ri[1] }); toast(ri[0] + ' added.'); break;
       }
-      case 'veh-del': { const id = btn.dataset.id; S.vehicles = (S.vehicles || []).filter((x) => x.id !== id); S.party.forEach((p) => { if (p.st && p.st.o === id) delete p.st; }); break; }
+      case 'veh-del': { const id = btn.dataset.id; S.vehicles = (S.vehicles || []).filter((x) => x.id !== id); S.party.forEach((p) => { if (p.st && p.st.o === id) delete p.st; }); (S.npcs || []).forEach((n) => { if (n.st && n.st.o === id) delete n.st; }); break; }
+      case 'npc-out': { const n = (S.npcs || []).find((x) => x.id === btn.dataset.id); if (n) delete n.st; break; }
+      case 'npc-del': { S.npcs = (S.npcs || []).filter((x) => x.id !== btn.dataset.id); break; }
       case 's-rcat': DIR.rc = clamp(btn.value, 0, window.RIDES.length - 1); break;
       case 's-rpick': {
         const ri = window.RIDES[clamp(DIR.rc, 0, window.RIDES.length - 1)][1][Number(btn.value)]; if (!ri) return;
@@ -1392,6 +1407,7 @@
     else if (a === 'ms-to') { DIR.mto = e.target.value; persist(); }
     else if (a === 'bk-import') { const f = e.target.files && e.target.files[0]; const sh = !!($('#bkShared') && $('#bkShared').checked); e.target.value = ''; bkImport(f, sh); }
     else if (a === 'rd-chk' || a === 'rd-dirme') rdAction(e.target);
+    else if (e.target.dataset && e.target.dataset.n === 'npc-name') { const n = (S.npcs || []).find((x) => x.id === e.target.dataset.id); if (!n) return; const v = String(e.target.value || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 24); if (v && v !== n.name) { n.name = v; changed(); } else { e.target.value = n.name; } }
     else if (a === 'seat-set') { const p = S.party[Number(e.target.dataset.i)]; if (!p) return; const v = String(e.target.value || ''), k = v.indexOf('|'); if (k > 0) p.st = { o: v.slice(0, k), s: v.slice(k + 1).slice(0, 24) }; else delete p.st; changed(); }
     else if (a === 'sc-on' || a === 's-secret' || a === 's-mins' || a === 's-ft' || a === 's-rcat' || a === 's-rpick' || a === 'pe-on' || a === 'ms-on' || a === 'b-guns' || a === 'b-fight') onAction(e.target);
   });
@@ -1407,7 +1423,16 @@
   })();
   window.addEventListener('online', () => { if (dirty || cfg.url) push(); });
   window.vehDrag($('#view'), (who, vid, lb) => {
+    const seat = { o: vid, s: String(lb).slice(0, 24) };
+    if (who === 'npc:new') {
+      if (!Array.isArray(S.npcs)) S.npcs = [];
+      if (S.npcs.length >= NPC_MAX) { toast('That is plenty of NPCs. Remove one first.'); return; }
+      let k = 1; while (S.npcs.some((n) => n.name === 'NPC' + k)) k++;
+      let j = 1; while (S.npcs.some((n) => n.id === 'n' + j)) j++;
+      S.npcs.push({ id: 'n' + j, name: 'NPC' + k, st: seat }); changed(); return;
+    }
+    if (/^npc:/.test(who)) { const n = (S.npcs || []).find((x) => x.id === who.slice(4)); if (!n || (n.st && n.st.o === vid && n.st.s === lb)) return; n.st = seat; changed(); return; }
     const p = S.party.find((x) => x.slug === who); if (!p || (p.st && p.st.o === vid && p.st.s === lb)) return;
-    p.st = { o: vid, s: String(lb).slice(0, 24) }; changed();
+    p.st = seat; changed();
   });
 })();

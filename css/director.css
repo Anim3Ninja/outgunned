@@ -235,3 +235,11 @@ details.snb > summary { cursor: pointer; font-size: 14px; color: #f4e6bf; min-he
 .stopbox h2 { margin: 0; font-size: 22px; color: #ffd9c9; letter-spacing: .06em; text-transform: uppercase; }
 .stopwho { margin: 0; font-size: 18px; line-height: 1.4; color: #fff1e6; }
 .stopbox .go { width: 100%; min-height: 48px; font-size: 16px; }
+
+/* NPC tokens and their name bars under a ride's picture */
+.vp-tok.npc { border-style: dashed; border-color: #8fb1c9; background: #1d2a33; font-size: 12px; }
+.vp-tok.npc.new { width: auto; min-width: 36px; padding: 0 8px; border-radius: 18px; }
+.vp-tok.npc.on { border-color: #8fb1c9; }
+.npcrow { align-items: center; gap: 6px; margin: 4px 0; }
+.npcrow .vp-tok { cursor: default; width: 28px; height: 28px; flex: 0 0 28px; font-size: 11px; }
+.npcrow input[type=text] { min-width: 0; }

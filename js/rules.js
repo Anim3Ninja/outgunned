@@ -545,7 +545,7 @@ window.crewHtml = function (party, rideOf, esc) {
     seats.forEach(function (lb, i) {
       var p = slotOf(i);
       var who = o.who ? o.who(lb) : [], w = who[0], tappable = o.tap && (!w || o.mine === lb), info = !tappable && o.info;
-      var face = w ? (w.img ? '<img src="' + esc(w.img) + '" alt="">' : '<span>' + esc(String(w.name || '?').slice(0, 1)) + '</span>') : '';
+      var face = w ? (w.img ? '<img src="' + esc(w.img) + '" alt="">' : '<span>' + esc(w.txt || String(w.name || '?').slice(0, 1)) + '</span>') : '';
       var cls = 'vp-s' + (w ? ' on' : '') + (o.mine === lb ? ' me' : '') + (who.length > 1 ? ' two' : '') + (o.sel === lb ? ' sel' : '') + (info ? ' inf' : '');
       var tip = lb + (who.length ? ': ' + who.map(function (x) { return x.name; }).join(', ') : ': free');
       var pos = p ? ' style="left:' + p[0] + '%;top:' + p[1] + '%;width:' + f.sz + '%"' : '';
@@ -561,8 +561,8 @@ window.crewHtml = function (party, rideOf, esc) {
   window.vehTray = function (toks) {
     if (!toks || !toks.length) return '';
     return '<div class="vp-tray" aria-label="Drag a portrait onto a seat">' + toks.map(function (t) {
-      return '<span class="vp-tok' + (t.on ? ' on' : '') + '" data-who="' + esc(t.id) + '" title="' + esc(t.name) + ': drag onto a seat">' + (t.img ? '<img src="' + esc(t.img) + '" alt="" draggable="false">' : '<span>' + esc(String(t.name || '?').slice(0, 1)) + '</span>') + '</span>';
-    }).join('') + '<span class="vp-hint">Drag a portrait onto a seat, or tap a seat.</span></div>';
+      return '<span class="vp-tok' + (t.on ? ' on' : '') + (t.cls ? ' ' + t.cls : '') + '" data-who="' + esc(t.id) + '" title="' + esc(t.name) + ': drag onto a seat">' + (t.img ? '<img src="' + esc(t.img) + '" alt="" draggable="false">' : '<span>' + esc(t.txt || String(t.name || '?').slice(0, 1)) + '</span>') + '</span>';
+    }).join('') + '<span class="vp-hint">' + (toks.some(function (t) { return t.cls && /npc/.test(t.cls); }) ? 'Drag a portrait onto a seat, or the NPC token to add someone who is not in the party.' : 'Drag a portrait onto a seat, or tap a seat.') + '</span></div>';
   };
   /* Pointer drag (mouse and touch) from a .vp-tok onto a seat of a .vp picture. drop(who, vehicleId, seatLabel) */
   window.vehDrag = function (root, drop) {

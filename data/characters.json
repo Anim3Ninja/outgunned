@@ -375,6 +375,39 @@
       "number": 13,
       "short": "Ashby",
       "blurb": "Charlie Ashby is 31 in 1934. A slight, quick-handed fixer from Bristol who has spent eight years on the Port Said waterfront finding, borrowing and otherwise acquiring things for people who did not ask where they came from."
+    },
+    {
+      "slug": "eli-mosher",
+      "name": "Elijah “Eli” Mosher",
+      "role": "Prospector and Excavation Hand",
+      "tagline": "Somebody’s got to dig. Why not me?",
+      "portrait": "assets/characters/eli-mosher/portrait.jpg",
+      "photos": [
+        {
+          "src": "assets/characters/eli-mosher/photo-1.jpg",
+          "title": "At the Windlass — Oak Island, 1931"
+        },
+        {
+          "src": "assets/characters/eli-mosher/photo-2.jpg",
+          "title": "Off the Boat — Alexandria, 1934"
+        }
+      ],
+      "documents": [
+        {
+          "src": "assets/characters/eli-mosher/doc-1.jpg",
+          "title": "A Letter of Reference — Chester, Undated"
+        },
+        {
+          "src": "assets/characters/eli-mosher/doc-2.jpg",
+          "title": "A Favour Between Friends — Boston, June 1934"
+        }
+      ],
+      "backstory": "assets/characters/eli-mosher/backstory.txt",
+      "assessment": "assets/characters/eli-mosher/recruitment.txt",
+      "sheet": "assets/characters/eli-mosher/sheet.pdf",
+      "number": 14,
+      "short": "Mosher",
+      "blurb": "Eli Mosher is 19 in 1934. A tall, sunburnt Nova Scotian from the fishing town of Chester and the son of a Mounted Police sergeant, who has been digging for treasure since he was thirteen. Last year he went down a flooding shaft on a rope to bring out the man who paid for the dig, and came up grinning."
     }
   ],
   "_help": "Edit role (job title) and blurb (brief description) for each character. 'sheet' can be an image or PDF path. Roles here are provisional guesses from the file names."

@@ -1487,7 +1487,9 @@
     return m.rn || m.rt ? { n: m.rn || '', t: m.rt || '' } : null;
   }
   const vehicles = () => window.vehList(partyOf(state), state && state.vehicles, rideOfSlug);
-  const vehWho = (id, lb) => partyOf(state).filter((x) => x.st && x.st.o === id && x.st.s === lb).map((x) => { const c = chars.find((y) => y.slug === x.slug) || {}; return { name: x.name || x.slug, first: firstName(x), img: c.portrait || '', slug: x.slug }; });
+  const npcTxt = (nm) => { const t = String(nm || 'N').trim(), d = t.match(/\d+$/); return (t.charAt(0) || 'N').toUpperCase() + (d ? d[0] : ''); };
+  const vehWho = (id, lb) => partyOf(state).filter((x) => x.st && x.st.o === id && x.st.s === lb).map((x) => { const c = chars.find((y) => y.slug === x.slug) || {}; return { name: x.name || x.slug, first: firstName(x), img: c.portrait || '', slug: x.slug }; })
+    .concat((Array.isArray(state && state.npcs) ? state.npcs : []).filter((n) => n && n.st && n.st.o === id && n.st.s === lb).map((n) => ({ name: String(n.name || 'NPC'), first: String(n.name || 'NPC'), img: '', slug: '', txt: npcTxt(n.name) })));
   /* The dice an occupant would roll for Attribute + Skill (with their Conditions), or null when their sheet is not known */
   function seatPool(slug, att, sk) {
     const st = stats[slug], m = partyOf(state).find((x) => x.slug === slug); if (!st || !m) return null;

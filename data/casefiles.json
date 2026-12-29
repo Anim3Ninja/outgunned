@@ -7,37 +7,41 @@
     },
     {
       "title": "Who's Who",
-      "items": [
-        {
-          "title": "Sir Reginald Harcourt",
-          "kind": "img",
-          "src": "assets/casefiles/whoswho/harcourt.jpg"
-        },
-        {
-          "title": "Dr Ulrich Vogel",
-          "kind": "img",
-          "src": "assets/casefiles/whoswho/vogel.jpg"
-        },
-        {
-          "title": "Miss Marsh",
-          "kind": "img",
-          "src": "assets/casefiles/whoswho/marsh.jpg"
-        },
-        {
-          "title": "Miss Penelope Fairchild",
-          "kind": "img",
-          "src": "assets/casefiles/whoswho/penny.jpg"
-        },
-        {
-          "title": "Mahmoud the Reis",
-          "kind": "img",
-          "src": "assets/casefiles/whoswho/mahmoud.jpg"
-        }
-      ]
+      "items": []
     },
     {
       "title": "Places",
       "items": []
     }
-  ]
+  ],
+  "_whoswho_hidden": {
+    "_help": "Hidden on 29 Dec 2026 so the cabinet does not show NPCs the party has not met. To show one, move its entry back into the Who's Who drawer's items above.",
+    "items": [
+      {
+        "title": "Sir Reginald Harcourt",
+        "kind": "img",
+        "src": "assets/casefiles/whoswho/harcourt.jpg"
+      },
+      {
+        "title": "Dr Ulrich Vogel",
+        "kind": "img",
+        "src": "assets/casefiles/whoswho/vogel.jpg"
+      },
+      {
+        "title": "Miss Marsh",
+        "kind": "img",
+        "src": "assets/casefiles/whoswho/marsh.jpg"
+      },
+      {
+        "title": "Miss Penelope Fairchild",
+        "kind": "img",
+        "src": "assets/casefiles/whoswho/penny.jpg"
+      },
+      {
+        "title": "Mahmoud the Reis",
+        "kind": "img",
+        "src": "assets/casefiles/whoswho/mahmoud.jpg"
+      }
+    ]
+  }
 }
