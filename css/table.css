@@ -502,3 +502,7 @@ button.vp-s.on:hover { background: #2b1a0e; border-color: #ffb199; }
 .tb-gal img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border: 1px solid rgba(201,163,74,.4); border-radius: 2px; background: #2a180c; }
 @media (max-width: 1150px) { .tb-wgrid.c3 { grid-template-columns: minmax(280px, 1fr) minmax(320px, 1fr); } .tb-wgrid.c3 .tb-wc:last-child { grid-column: 1 / -1; } }
 @media (max-width: 760px) { .tb-wgrid.c3, .tb-wgrid.c2 { grid-template-columns: 1fr; } .tb-wc { max-height: none; overflow: visible; } .tb-wide .tb-pops { display: none; } }
+
+/* the button in the board's header that opens the wide version */
+.tb-pops a.tb-widebtn { display: inline-block; box-sizing: border-box; min-height: 36px; line-height: 22px; padding: 6px 12px; margin: 0; text-decoration: none; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #f0d487; background: rgba(58,36,18,.85); border: 1px solid #c9a34a; border-radius: 3px; white-space: nowrap; }
+.tb-pops a.tb-widebtn:hover, .tb-pops a.tb-widebtn:focus-visible { background: rgba(86,54,26,.95); color: #fff1c6; }

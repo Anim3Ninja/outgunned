@@ -1775,7 +1775,7 @@
     if (WIDE) { renderWide(); return; }
     const strip = (!mem && unread()) ? `<div class="tb-sec tb-msgstrip"><button type="button" class="tb-dirbtn" data-tab="${esc(me)}" data-a="gomsg">\u2709 A message from the Director</button></div>` : '';
     const content = phaseBanner(state) + (mem ? characterBlock(state, mem) : `${strip}${noticeBlock(state)}${whereBlock(state)}${heatBlock(state)}${chaseBlock(state.chase)}${chaseBlock(state.chase2)}${journalBlock(state)}${partyBlock(state)}${vehiclesBlock(state)}`);
-    panel.innerHTML = `<div class="tb-head"><span>The table board</span><span class="tb-headr"><span class="tb-pops"><a href="wide.html" target="tbw-all" title="The whole board spread across a big screen, or across several windows">wide view \u2197</a></span>${pauseBtn()}<button class="tb-x" type="button" aria-label="Close the board">\u00d7</button></span></div>${pauseBlock()}
+    panel.innerHTML = `<div class="tb-head"><span>The table board</span><span class="tb-headr"><span class="tb-pops"><a class="tb-widebtn" href="wide.html" target="tbw-all" title="Open the whole board spread across a big screen, or across several windows">Wide view \u2922</a></span>${pauseBtn()}<button class="tb-x" type="button" aria-label="Close the board">\u00d7</button></span></div>${pauseBlock()}
       <div class="tb-split">${tabsBar(state)}<div class="tb-main">${content}</div></div>
       <div class="tb-foot"><span class="${failed ? 'tb-err' : ''}">${failed ? 'Connection lost. Showing the last news.' : esc(when(state))}</span><button type="button" data-a="refresh">refresh</button></div>
       <div class="tb-dirbar"><button type="button" class="tb-dirbtn" data-a="director">Director</button></div>`;
