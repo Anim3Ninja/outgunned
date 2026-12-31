@@ -246,7 +246,12 @@ details.snb > summary { cursor: pointer; font-size: 14px; color: #f4e6bf; min-he
 
 /* wide mode: the tabs side by side, each column scrolling on its own */
 #app.wide { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
-#app.wide .tabs { display: none; }
+#app.wide nav.tabs:not(.wtabs) { display: none; }
+.wtabs { display: none; }
+#app.wide .wtabs { display: flex; gap: 6px; padding: 8px 0 0; border-bottom: 1px solid var(--brass); }
+.wtabs button { font-size: 17px; letter-spacing: .08em; padding: 8px 24px; min-height: 44px; border-radius: 4px 4px 0 0; border-bottom: 0; }
+.wtabs button[aria-pressed="true"] { background: #3a2412; border-color: var(--brass); color: #fff1c6; }
+#app.wide #view.dwide[data-w="story"] { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 #app.wide #view.dwide { flex: 1; min-height: 0; max-width: none; margin: 0; width: 100%; padding: 10px 12px; display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 14px; overflow: hidden; }
 .dwc { min-height: 0; overflow-y: auto; padding: 0 6px 60px 0; border-right: 1px solid rgba(201,163,74,.15); scrollbar-width: thin; scrollbar-color: #6b4a2a transparent; }
 .dwc:last-child { border-right: 0; }

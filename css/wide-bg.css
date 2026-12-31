@@ -25,3 +25,6 @@ body.desk-bg .tb-wide .tb-head > span:first-child { background: rgba(14,7,3,.82)
 body.desk-bg .tb-wide .tb-pops { background: rgba(14,7,3,.82); padding: 4px 10px; border-radius: 3px; }
 body.desk-bg .tb-wide .tb-rail { text-shadow: 0 0 3px #000, 0 0 7px #000, 0 0 12px #000; }
 body.desk-bg #app.wide #wideBtn, body.desk-bg #app.wide #lockBtn { background: rgba(14,7,3,.85); }
+body.desk-bg #app.wide .wtabs { border-bottom-color: rgba(214,176,98,.6); }
+body.desk-bg .wtabs button { background: rgba(14,7,3,.85); }
+body.desk-bg .wtabs button[aria-pressed="true"] { background: #3a2412; }

@@ -36,9 +36,11 @@
      'dirWide' keeps the Director's choice ('narrow' = one tab at a time); ?wide=0 forces narrow for that visit. */
   const WQ = (location.search.match(/[?&]wide=(\d)/) || [])[1];
   let WPREF = WQ === '0' ? 'narrow' : (store.get('dirWide', null) === 'narrow' ? 'narrow' : 'auto');
-  const wideCols = () => (WPREF === 'narrow' ? 0 : window.innerWidth >= 1400 ? 4 : window.innerWidth >= 1000 ? 3 : 0);
+  const wideCols = () => (WPREF === 'narrow' ? 0 : window.innerWidth >= 1000 ? 3 : 0);
+  let wtab = store.get('dirWTab', 'run');   // which wide page is open: run | players | story
+  if (!['run', 'players', 'story'].includes(wtab)) wtab = 'run';
   const wideOK = () => window.innerWidth >= 1000;
-  const shows = (t) => (wideCols() ? t !== 'sounds' : tab === t);   // is this tab's content on screen right now?
+  const shows = (t) => (wideCols() ? WGROUPS[wtab].some((g) => g[1].some((k) => k.split(':')[0] === t)) : tab === t);   // is this tab's content on screen right now?
   const saved = store.get(LS, null);
   S = (saved && saved.state) || { heat: { n: 4, points: 0, earned: [] }, party: [], chase: null, scene: null, notices: [], playerEdit: false, msgOn: false };
   DIR = (saved && saved.dir) || { scene: 1, done: [], specials: 0, spTurn: -1 };
@@ -217,7 +219,7 @@
   const lastFrom = (arr) => { const a = (arr || []).filter((x) => x.f === 'p'); return a.length ? a[a.length - 1].id : ''; };
   const isNew = (slug) => lastFrom(INBOX[slug]) && lastFrom(INBOX[slug]) !== seenMap()[slug];
   const newCount = () => (S.party || []).filter((m) => isNew(m.slug)).length;
-  function tabBadge() { const b = document.querySelector('[data-tab="messages"]'); if (b) { const n = newCount(); b.textContent = n ? 'Messages (' + n + ')' : 'Messages'; } }
+  function tabBadge() { const n = newCount(), b = document.querySelector('[data-tab="messages"]'); if (b) b.textContent = n ? 'Messages (' + n + ')' : 'Messages'; const w = document.querySelector('[data-wt="players"]'); if (w) w.textContent = n ? 'Players (' + n + ')' : 'Players'; }
   function markSeen(slug) { const m = seenMap(); m[slug] = lastFrom(INBOX[slug]); store.set(MSGSEEN, m); tabBadge(); }
   const wire = (t) => esc(telegramize(String(t || '')));
   function telegramize(text) {
@@ -1123,17 +1125,22 @@
     if (keep) window.scrollTo(0, y);
   }
   /* Wide layout: the tabs grouped into columns that each scroll on their own; Sounds sit under the last column. */
-  const WG4 = [['Scene', ['scenes', 'table']], ['Run it', ['chase', 'heat', 'party']], ['Players', ['messages', 'ready']], ['Story', ['story']]];
-  const WG3 = [['Scene', ['scenes', 'table', 'heat']], ['Run it', ['chase', 'party', 'story']], ['Players', ['messages', 'ready']]];
+  /* Wide mode is split into three pages, each with its related panels side by side. */
+  const WGROUPS = {   // 'view' is the whole tab; 'view:Heading|Heading' is just those headed sections of it
+    run: [['Scenes', ['scenes']], ['Where we are and Heat', ['table:Where we are|Notices to the table|On the board now', 'heat']], ['Chase', ['chase']]],
+    players: [['Party and sheets', ['party:Who is at the table', 'table:Players\u2019 own sheets|The Key|Experiences and Advancement']], ['Messages', ['messages']], ['Ready check', ['ready']]],
+    story: [['Story notes', ['story']], ['Sounds and back-up', ['sounds', 'party:Back up']]],
+  };
+  const sect = (html, names) => html.split(/(?=<h2[ >])/).filter((c) => names.includes((c.match(/^<h2[^>]*>([^<]*)/) || [])[1])).join('');
   function renderWide(nc) {
     const v = $('#view'), host = $('#soundsHost'), app = $('#app');
-    const G = nc >= 4 ? WG4 : WG3;
+    const G = WGROUPS[wtab];
     const was = {}; v.querySelectorAll('.dwc').forEach((c) => { was[c.dataset.k] = c.scrollTop; });
     const fns = { scenes: viewScenes, table: viewTable, messages: viewMessages, ready: viewReady, heat: viewHeat, story: viewStory, chase: viewChase, party: viewParty };
-    const safe = (k) => { try { return fns[k](); } catch (err) { return '<p class="note">This panel could not be drawn just now.</p>'; } };   // one broken panel must not blank the others
-    app.appendChild(host);   // keep the sounds panel safe while the columns are rebuilt
-    app.classList.add('wide'); v.hidden = false; v.classList.add('dwide'); v.style.setProperty('--cols', G.length);
-    v.innerHTML = G.map((g, i) => `<section class="dwc" data-k="${g[1].join('-')}"><h1 class="dwh">${g[0]}</h1>${g[1].map((k) => `<div class="dws" data-v="${k}">${safe(k)}</div>`).join('')}${i === G.length - 1 ? '<div class="dws" data-v="sounds"><h2>Sounds</h2><div id="dwSounds"></div></div>' : ''}</section>`).join('');
+    const safe = (k) => { try { const [n, only] = k.split(':'); const h = fns[n](); return only ? sect(h, only.split('|')) : h; } catch (err) { return '<p class="note">This panel could not be drawn just now.</p>'; } };   // one broken panel must not blank the others
+    app.appendChild(host); host.hidden = true;   // keep the sounds panel safe while the columns are rebuilt
+    app.classList.add('wide'); v.hidden = false; v.classList.add('dwide'); v.dataset.w = wtab; v.style.setProperty('--cols', G.length);
+    v.innerHTML = G.map((g, i) => `<section class="dwc" data-k="${wtab}-${i}"><h1 class="dwh">${g[0]}</h1>${g[1].map((k) => (k === 'sounds' ? '<div class="dws" data-v="sounds"><div id="dwSounds"></div></div>' : `<div class="dws" data-v="${k.split(':')[0]}">${safe(k)}</div>`)).join('')}</section>`).join('');
     const slot = $('#dwSounds'); if (slot) { slot.appendChild(host); host.hidden = false; }
     v.querySelectorAll('.dwc').forEach((c) => { if (was[c.dataset.k]) c.scrollTop = was[c.dataset.k]; });
   }
@@ -1142,6 +1149,7 @@
     b.hidden = !wideOK();
     b.textContent = wideCols() ? 'Narrow view' : 'Wide view';
     b.title = wideCols() ? 'One tab at a time, like the side panel' : 'All the tabs side by side across the window';
+    document.querySelectorAll('[data-wt]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.wt === wtab)));
   }
   let wideT = 0, wideLast = -1;
   window.addEventListener('resize', () => { clearTimeout(wideT); wideT = setTimeout(() => { const n = wideCols(); if (n !== wideLast && M && KEY) { wideLast = n; render(true); } else wideBtn(); }, 150); });
@@ -1428,6 +1436,8 @@
   }
   $('#app').addEventListener('click', (e) => {
     const t = e.target.closest('[role=tab]');
+    const wt = e.target.closest('[data-wt]');
+    if (wt) { wtab = wt.dataset.wt; store.set('dirWTab', wtab); render(); if (shows('ready')) { takeReady(); takeDiscord(true); } return; }
     if (e.target.closest('#wideBtn')) { WPREF = wideCols() ? 'narrow' : 'auto'; store.set('dirWide', WPREF); wideLast = wideCols(); render(); if (shows('ready')) { takeReady(); takeDiscord(true); } return; }
     if (wideCols() && e.target.closest('[data-v="messages"]')) (S.party || []).forEach((m) => { if (isNew(m.slug)) markSeen(m.slug); });   // looked at in the Players column
     if (t) { tab = t.dataset.tab; document.querySelectorAll('[role=tab]').forEach((x) => x.setAttribute('aria-selected', String(x === t))); render(); if (tab === 'ready') { takeReady(); takeDiscord(true); } return; }
