@@ -6,6 +6,9 @@
   const CO = window.CaseOffice || {};
   const esc = CO.esc || ((s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   const PAGE = document.body.classList.contains('board-page');   // board.html: the board on its own page (also used in the Chrome extension)
+  const WIDE = PAGE && document.body.classList.contains('board-wide');   // wide.html: the whole board spread across a big screen, or across several windows
+  const VIEWS = (() => { try { const v = (new URLSearchParams(location.search).get('view') || 'all').toLowerCase().split(',').map((x) => x.trim()); return new Set(v.filter((x) => ['all', 'table', 'me', 'dossier'].includes(x)).length ? v : ['all']); } catch (e) { return new Set(['all']); } })();
+  const showCol = (k) => VIEWS.has('all') || VIEWS.has(k);
   const bar = document.querySelector('.toolbar');
   if (!bar && !PAGE) return;
 
@@ -31,6 +34,7 @@
   panel.setAttribute('role', 'region'); panel.setAttribute('aria-label', 'The table board');
   if (shelf) panel.classList.add('tb-center');
   if (PAGE) panel.classList.add('tb-page');
+  if (WIDE) panel.classList.add('tb-wide');
   document.body.appendChild(panel);
   /* What counts as news for the bookshelf glow: a new notice, a chase starting or ending, the Key moving. Ticking Grit or taking a seat does not. */
   let lastNews = null;
@@ -334,7 +338,7 @@
   const CONDS = ['Tired', 'Hurt', 'Nervous', 'Like a Fool', 'Distracted', 'Scared', 'Broken', 'Relaxed', 'Poisoned', 'Stunned', 'Frozen', 'Weak'];
   const partyOf = (s) => (Array.isArray(s && s.party) ? s.party : []);
 
-  function tabsBar(s) {
+  function tabsBar(s, noTable) {
     const p = partyOf(s); if (!p.length) return '';
     const drvs = [s.chase, s.chase2].filter((x) => x && x.kind === 'speed' && !x.outcome && !x.noride).map((x) => String(x.driver || '')).filter(Boolean), drvOf = (n) => drvs.includes(n);
     const items = p.map((m) => {
@@ -346,7 +350,7 @@
       const face = ch.portrait ? `<img src="${esc(ch.portrait)}" alt="">` : `<span class="ini">${esc(String(m.name || m.slug).slice(0, 1))}</span>`;
       return `<div class="tb-avw"><button type="button" role="tab" data-tab="${esc(m.slug)}" aria-selected="${tabSel === m.slug}" aria-label="${esc(tip)}" title="${esc(tip)}" class="tb-av ${mine ? 'me' : ''}">${face}<i class="c tl">${grit}</i><i class="c tr">${luck}</i>${nc ? `<i class="c bl">${nc}</i>` : ''}${br ? `<i class="c br ${msg ? 'msg' : ''}">${br}</i>` : ''}</button><span class="tb-avn">${esc(ch.short || m.name || m.slug)}</span></div>`;
     }).join('');
-    return `<nav class="tb-rail" role="tablist" aria-label="The party"><div class="tb-avw"><button type="button" role="tab" data-tab="table" aria-selected="${tabSel === 'table'}" aria-label="The table" title="The table" class="tb-av tbl"><span class="ini">\u2756</span></button><span class="tb-avn">Table</span></div>${items}<div class="tb-avw"><button type="button" class="tb-av dir ${me === DIRME ? 'me' : ''}" data-a="director" aria-label="${me === DIRME ? 'Director (you are playing as the Director)' : 'Director (asks for the Director code)'}" title="${me === DIRME ? 'Director (you are playing as the Director)' : 'Director (asks for the Director code)'}"><img alt="" src="assets/extension/director-icon.jpg"></button><span class="tb-avn">Director</span></div></nav>`;
+    return `<nav class="tb-rail" role="tablist" aria-label="The party">${noTable ? '' : `<div class="tb-avw"><button type="button" role="tab" data-tab="table" aria-selected="${tabSel === 'table'}" aria-label="The table" title="The table" class="tb-av tbl"><span class="ini">\u2756</span></button><span class="tb-avn">Table</span></div>`}${items}<div class="tb-avw"><button type="button" class="tb-av dir ${me === DIRME ? 'me' : ''}" data-a="director" aria-label="${me === DIRME ? 'Director (you are playing as the Director)' : 'Director (asks for the Director code)'}" title="${me === DIRME ? 'Director (you are playing as the Director)' : 'Director (asks for the Director code)'}"><img alt="" src="assets/extension/director-icon.jpg"></button><span class="tb-avn">Director</span></div></nav>`;
   }
 
 
@@ -1768,12 +1772,81 @@
     if (tabSel !== 'table' && !mem) tabSel = 'table';
     if (mem && mem.slug === me && panelOpen) markRead();
     syncMark();
+    if (WIDE) { renderWide(); return; }
     const strip = (!mem && unread()) ? `<div class="tb-sec tb-msgstrip"><button type="button" class="tb-dirbtn" data-tab="${esc(me)}" data-a="gomsg">\u2709 A message from the Director</button></div>` : '';
     const content = phaseBanner(state) + (mem ? characterBlock(state, mem) : `${strip}${noticeBlock(state)}${whereBlock(state)}${heatBlock(state)}${chaseBlock(state.chase)}${chaseBlock(state.chase2)}${journalBlock(state)}${partyBlock(state)}${vehiclesBlock(state)}`);
-    panel.innerHTML = `<div class="tb-head"><span>The table board</span><span class="tb-headr">${pauseBtn()}<button class="tb-x" type="button" aria-label="Close the board">\u00d7</button></span></div>${pauseBlock()}
+    panel.innerHTML = `<div class="tb-head"><span>The table board</span><span class="tb-headr">${PAGE ? '<span class="tb-pops"><a href="wide.html" target="tbw-all" title="The whole board spread across a big screen, or across several windows">wide view \u2197</a></span>' : ''}${pauseBtn()}<button class="tb-x" type="button" aria-label="Close the board">\u00d7</button></span></div>${pauseBlock()}
       <div class="tb-split">${tabsBar(state)}<div class="tb-main">${content}</div></div>
       <div class="tb-foot"><span class="${failed ? 'tb-err' : ''}">${failed ? 'Connection lost. Showing the last news.' : esc(when(state))}</span><button type="button" data-a="refresh">refresh</button></div>
       <div class="tb-dirbar"><button type="button" class="tb-dirbtn" data-a="director">Director</button></div>`;
+  }
+
+  /* ===== wide.html: the same board, spread out. Three columns: the table (Heat, chase, notices, party), the player's own page, and the player's dossier.
+     ?view=table, ?view=me or ?view=dossier (or a mix, like ?view=table,me) shows only those, so each can sit in its own window on its own screen.
+     The chosen character is kept in this browser, so every window shows the same player. ===== */
+  const dossier = {};      // slug -> { b: backstory text, a: assessment text } once read
+  const dossierBusy = {};
+  function loadDossier(ch) {
+    if (!ch || !ch.slug || dossier[ch.slug] || dossierBusy[ch.slug]) return;
+    dossierBusy[ch.slug] = true;
+    const get = (u) => u ? fetch(u, { cache: 'no-cache' }).then((r) => r.ok ? r.text() : '').then((x) => /^\s*<(!doctype|html)/i.test(x) ? '' : x.replace(/^\ufeff/, '').replace(/\r\n?/g, '\n')).catch(() => '') : Promise.resolve('');
+    Promise.all([get(ch.backstory), get(ch.assessment)]).then(([b, a]) => { dossier[ch.slug] = { b, a }; delete dossierBusy[ch.slug]; if (!typing()) render(); else setTimeout(render, 4000); });
+  }
+  const inlineMd = (s) => esc(s).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\*([^*\n]+)\*/g, '<i>$1</i>');
+  function textHtml(raw) {
+    const lines = String(raw || '').split('\n'); let h = '', para = [], list = [];
+    const flushP = () => { if (para.length) { h += `<p>${para.map(inlineMd).join('<br>')}</p>`; para = []; } };
+    const flushL = () => { if (list.length) { h += `<ul class="tb-dl">${list.join('')}</ul>`; list = []; } };
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i], tl = l.trim();
+      if (!tl) { flushP(); flushL(); continue; }
+      let m;
+      if ((m = /^#{1,4}\s+(.*)$/.exec(tl))) { flushP(); flushL(); h += `<h4>${inlineMd(m[1])}</h4>`; }
+      else if ((m = /^-\s+\[(X|x|~| )\]\s*(.*)$/.exec(tl))) { flushP(); list.push(`<li class="${m[1] === ' ' ? 'no' : m[1] === '~' ? 'part' : 'yes'}">${inlineMd(m[2])}</li>`); }
+      else if ((m = /^-\s+(.*)$/.exec(tl))) { flushP(); list.push(`<li>${inlineMd(m[1])}</li>`); }
+      else if (/^\*Handwritten[^*]*\*$/i.test(tl) && lines[i + 1] && lines[i + 1].trim()) { flushP(); flushL(); h += `<p class="tb-hand">${inlineMd(lines[i + 1].trim())}</p>`; i++; }
+      else if ((m = /^>\s?(.*)$/.exec(tl))) { flushP(); flushL(); h += `<p class="tb-hand">${inlineMd(m[1])}</p>`; }
+      else { flushL(); para.push(tl); }
+    }
+    flushP(); flushL(); return h;
+  }
+  function dossierBlock(m) {
+    const ch = chars.find((c) => c.slug === m.slug) || {};
+    const name = esc(ch.name || m.name || m.slug), d = dossier[m.slug];
+    if (!d) { loadDossier(ch); return `<div class="tb-sec"><div class="tb-note">Opening ${name}\u2019s file\u2026</div></div>`; }
+    const pics = (arr, kind) => Array.isArray(arr) && arr.length ? `<div class="tb-sec"><div class="tb-lab"><span>${kind}</span></div><div class="tb-gal">${arr.map((x) => `<a href="${esc(x.src)}" target="_blank" rel="noopener" title="${esc(x.title)}"><img loading="lazy" src="${esc(x.src)}" alt="${esc(x.title)}"><span>${esc(x.title)}</span></a>`).join('')}</div></div>` : '';
+    return `<div class="tb-sec tb-file"><div class="tb-lab"><span>Personnel file: ${name}</span></div>${d.b ? textHtml(d.b) : '<div class="tb-note">This part of the file is still being typed up.</div>'}</div>
+      ${d.a ? `<div class="tb-sec tb-file tb-assess"><div class="tb-lab"><span>Recruitment assessment</span></div>${textHtml(d.a)}</div>` : ''}
+      ${pics(ch.photos, 'Photographs')}${pics(ch.documents, 'Documents')}
+      ${ch.sheet ? `<div class="tb-sec"><div class="tb-note"><a href="${esc(ch.sheet)}" target="_blank" rel="noopener">Open ${name}\u2019s character sheet (PDF)</a></div></div>` : ''}`;
+  }
+  function pickerBlock(s) {
+    const party = partyOf(s);
+    if (me === DIRME) return `<div class="tb-sec"><div class="tb-note">This device is set as <b>the Director playing at the table</b>, so no character is chosen. Choose a face above to read that player\u2019s page.</div></div>`;
+    if (!party.length) return `<div class="tb-sec"><div class="tb-note">No one has taken a seat yet.</div></div>`;
+    const cards = party.map((m) => {
+      const ch = chars.find((c) => c.slug === m.slug) || {};
+      return `<div class="tb-pick"><button type="button" class="tb-pickface" data-tab="${esc(m.slug)}" role="tab" aria-label="Look at ${esc(m.name || ch.name || m.slug)}">${ch.portrait ? `<img src="${esc(ch.portrait)}" alt="">` : ''}</button><div class="tb-pickn">${esc(ch.name || m.name || m.slug)}</div><div class="tb-pickr">${esc(ch.role || '')}</div><button type="button" class="tb-dirbtn" data-a="me" data-s="${esc(m.slug)}">I am playing ${esc(ch.short || m.name || m.slug)}</button></div>`;
+    }).join('');
+    return `<div class="tb-sec"><div class="tb-lab"><span>Who are you?</span></div><div class="tb-note">Pick your character and every window of this page will show your own page and your file. Your choice is kept on this device.</div><div class="tb-picks">${cards}</div></div>`;
+  }
+  function renderWide() {
+    const party = partyOf(state);
+    const who = party.find((x) => x.slug === tabSel) || party.find((x) => x.slug === me) || null;
+    const keep = {}; panel.querySelectorAll('[data-col]').forEach((n) => { keep[n.dataset.col] = n.scrollTop; });
+    const strip = unread() ? `<div class="tb-sec tb-msgstrip"><button type="button" class="tb-dirbtn" data-tab="${esc(me)}" data-a="gomsg">\u2709 A message from the Director</button></div>` : '';
+    const cols = [];
+    if (showCol('table')) cols.push(`<section class="tb-wc" data-col="table" aria-label="The table"><div class="tb-wh">The table</div>${phaseBanner(state)}${strip}${noticeBlock(state)}${whereBlock(state)}${heatBlock(state)}${chaseBlock(state.chase)}${chaseBlock(state.chase2)}${journalBlock(state)}${partyBlock(state)}${vehiclesBlock(state)}</section>`);
+    if (showCol('me')) cols.push(`<section class="tb-wc" data-col="me" aria-label="Your page"><div class="tb-wh">${who && who.slug === me ? 'Your page' : (who ? esc((chars.find((c) => c.slug === who.slug) || {}).short || who.name || 'Character') : 'Your page')}</div>${who ? characterBlock(state, who) : pickerBlock(state)}</section>`);
+    if (showCol('dossier')) cols.push(`<section class="tb-wc" data-col="dossier" aria-label="The file"><div class="tb-wh">The file</div>${who ? dossierBlock(who) : '<div class="tb-sec"><div class="tb-note">Choose a character to open their file.</div></div>'}</section>`);
+    const all = VIEWS.has('all');
+    const pops = all ? `<span class="tb-pops">Own window: <a href="wide.html?view=table" target="tbw-table">the table</a> \u00b7 <a href="wide.html?view=me" target="tbw-me">my page</a> \u00b7 <a href="wide.html?view=dossier" target="tbw-dossier">my file</a></span>` : `<span class="tb-pops"><a href="wide.html" target="tbw-all">all columns</a></span>`;
+    panel.innerHTML = `<div class="tb-head"><span>The table board</span><span class="tb-headr">${pops}${pauseBtn()}</span></div>${pauseBlock()}
+      ${showCol('me') || showCol('dossier') ? tabsBar(state, true) : ''}
+      <div class="tb-wgrid c${cols.length}">${cols.join('')}</div>
+      <div class="tb-foot"><span class="${failed ? 'tb-err' : ''}">${failed ? 'Connection lost. Showing the last news.' : esc(when(state))}</span><button type="button" data-a="refresh">refresh</button></div>
+      <div class="tb-dirbar"><button type="button" class="tb-dirbtn" data-a="director">Director</button></div>`;
+    panel.querySelectorAll('[data-col]').forEach((n) => { if (keep[n.dataset.col]) n.scrollTop = keep[n.dataset.col]; });
   }
 
   function renderCode() {

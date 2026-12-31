@@ -470,3 +470,35 @@ button.vp-s.on:hover { background: #2b1a0e; border-color: #ffb199; }
 .tb-pausebtns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .tb-pausebtns button { background: rgba(20,10,4,.75); border: 1px solid #6b4a2a; color: #e9d9ae; border-radius: 3px; padding: 6px 12px; min-height: 40px; font: inherit; cursor: pointer; }
 .tb-pausebtns button:hover { border-color: #c9a34a; }
+
+/* wide.html: the board spread across a big screen, or across several windows (?view=table, ?view=me, ?view=dossier) */
+.tb-panel.tb-page.tb-wide { max-width: none; width: auto; margin: 0; padding: 10px 16px 14px; }
+.tb-wide .tb-head { margin-bottom: 6px; }
+.tb-pops { font-size: 11px; letter-spacing: .04em; text-transform: none; color: #bfae82; }
+.tb-pops a { color: #e6c46a; margin: 0 2px; }
+.tb-wide .tb-rail { flex-direction: row; flex-wrap: wrap; justify-content: center; width: auto; position: static; gap: 14px; margin: 2px 0 10px; }
+.tb-wgrid { display: grid; gap: 14px; align-items: start; }
+.tb-wgrid.c3 { grid-template-columns: minmax(300px, 1fr) minmax(380px, 1.3fr) minmax(300px, 1fr); }
+.tb-wgrid.c2 { grid-template-columns: minmax(320px, 1fr) minmax(320px, 1fr); }
+.tb-wgrid.c1 { grid-template-columns: minmax(300px, 760px); justify-content: center; }
+.tb-wc { max-height: calc(100vh - 190px); overflow-y: auto; padding: 0 12px 12px; border: 1px solid rgba(201,163,74,.28); border-radius: 4px; background: rgba(20,10,4,.45); scrollbar-width: thin; scrollbar-color: #6b4a2a transparent; }
+.tb-wh { position: sticky; top: 0; z-index: 2; margin: 0 -12px 4px; padding: 8px 12px 6px; background: #1d1007; border-bottom: 1px solid rgba(201,163,74,.4); font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: #e6c46a; }
+.tb-wc > .tb-sec:first-of-type { border-top: 0; }
+.tb-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 10px; }
+.tb-pick { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; padding: 8px; border: 1px solid rgba(201,163,74,.3); border-radius: 4px; background: rgba(255,240,200,.04); }
+.tb-pickface { width: 92px; height: 92px; padding: 0; border: 2px solid #c9a34a; border-radius: 50%; overflow: hidden; background: #2a180c; cursor: pointer; }
+.tb-pickface img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+.tb-pickn { font-size: 14px; color: #f4e6bf; }
+.tb-pickr { font-size: 11px; color: #bfae82; min-height: 1.3em; }
+.tb-file p { margin: 7px 0; font-family: Georgia, 'Times New Roman', serif; font-size: 14.5px; line-height: 1.55; color: #e3d3a8; }
+.tb-file h4 { margin: 14px 0 2px; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: #e6c46a; font-weight: normal; }
+.tb-file .tb-hand { font-style: italic; color: #f0d98c; border-left: 2px solid rgba(230,196,106,.6); padding-left: 10px; }
+.tb-dl { list-style: none; margin: 6px 0; padding: 0; font-family: Georgia, serif; font-size: 14px; line-height: 1.5; color: #e3d3a8; }
+.tb-dl li { position: relative; padding: 3px 0 3px 22px; }
+.tb-dl li::before { content: '\2022'; position: absolute; left: 4px; color: #bfae82; }
+.tb-dl li.yes::before { content: '\2714'; color: #8fc27a; } .tb-dl li.part::before { content: '\25D0'; color: #e6c46a; } .tb-dl li.no::before { content: '\2716'; color: #d66a52; }
+.tb-gal { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.tb-gal a { display: flex; flex-direction: column; gap: 3px; text-decoration: none; color: #cdbb8e; font-size: 11px; line-height: 1.3; }
+.tb-gal img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border: 1px solid rgba(201,163,74,.4); border-radius: 2px; background: #2a180c; }
+@media (max-width: 1150px) { .tb-wgrid.c3 { grid-template-columns: minmax(280px, 1fr) minmax(320px, 1fr); } .tb-wgrid.c3 .tb-wc:last-child { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .tb-wgrid.c3, .tb-wgrid.c2 { grid-template-columns: 1fr; } .tb-wc { max-height: none; overflow: visible; } .tb-wide .tb-pops { display: none; } }
