@@ -34,6 +34,15 @@
         "A free add-on for Chrome, Edge and Brave that keeps the Heat, any chase and the party in a side panel beside Alchemy.",
         "Download it here, with step-by-step instructions. Players on phones can use the web version instead."
       ]
+    },
+    {
+      "label": "Open the wide board",
+      "url": "wide.html",
+      "internal": true,
+      "desc": [
+        "The whole table board spread across a big screen: the table, your own page and your character's file side by side. Choose your character once and it remembers you.",
+        "Made for a second monitor or a large window. On a phone, use the normal board."
+      ]
     }
   ]
 }

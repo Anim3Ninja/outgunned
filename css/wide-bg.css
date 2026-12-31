@@ -1,0 +1,27 @@
+/* The explorer's desk behind the wide screens (player wide board and the Director's wide mode).
+   Its own desk photograph (assets/scene/wide-bg.jpg), toned to sepia; the content sits inside a frame so the lantern, compass,
+   photographs, pen and the rest show around the outside. Swap in another picture by changing the url below. */
+html:has(body.desk-bg) { background: #120a05; }
+body.desk-bg { background: transparent !important; }
+body.desk-bg::before { content: ""; position: fixed; inset: 0; z-index: -2; background: url('../assets/scene/wide-bg.jpg') center / cover no-repeat; filter: sepia(.88) saturate(.85) brightness(1) contrast(1.06); }
+body.desk-bg::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, rgba(12,6,2,.35) 0, rgba(12,6,2,.18) 55%, rgba(8,4,1,.05) 100%); }
+
+/* player wide board */
+body.desk-bg .tb-panel.tb-page.tb-wide { padding-left: clamp(12px, 8vw, 170px); padding-right: clamp(12px, 8vw, 170px); background: none; border: 0; box-shadow: none; }
+body.desk-bg .tb-wide .tb-wc { background: rgba(22,11,5,.84); border-color: rgba(214,176,98,.4); box-shadow: 0 6px 22px rgba(0,0,0,.55); }
+body.desk-bg .tb-wide .tb-wh { background: #24150a; }
+
+/* the Director's wide mode */
+body.desk-bg #app.wide { padding: 0 clamp(8px, 8vw, 170px) 6px; box-sizing: border-box; }
+body.desk-bg #app.wide .top { background: rgba(14,7,3,.35); border: 0; position: static; }
+body.desk-bg #app.wide .sync { background: rgba(14,7,3,.8); padding: 3px 8px; border-radius: 3px; flex: 0 1 auto; margin-left: auto; }
+body.desk-bg #app.wide #view.dwide { padding: 10px 0 4px; }
+body.desk-bg .dwc { background: rgba(22,11,5,.84); border: 1px solid rgba(214,176,98,.4); border-radius: 4px; padding: 0 10px 60px; box-shadow: 0 6px 22px rgba(0,0,0,.55); }
+body.desk-bg .dwh { background: #24150a; margin: 0 -10px 8px; padding: 8px 10px 6px; }
+@media (max-width: 760px) { body.desk-bg::before, body.desk-bg::after { display: none; } }
+
+/* legibility over the photographs along the top */
+body.desk-bg .tb-wide .tb-head > span:first-child { background: rgba(14,7,3,.82); padding: 4px 10px; border-radius: 3px; }
+body.desk-bg .tb-wide .tb-pops { background: rgba(14,7,3,.82); padding: 4px 10px; border-radius: 3px; }
+body.desk-bg .tb-wide .tb-rail { text-shadow: 0 0 3px #000, 0 0 7px #000, 0 0 12px #000; }
+body.desk-bg #app.wide #wideBtn, body.desk-bg #app.wide #lockBtn { background: rgba(14,7,3,.85); }

@@ -32,6 +32,13 @@
   let chars = [];          // characters.json
   let S, DIR;              // S = shared state, DIR = Director-only local state
   let tab = 'scenes';
+  /* Wide mode: on a big window the tabs are laid out side by side in columns, so everything is in view at once.
+     'dirWide' keeps the Director's choice ('narrow' = one tab at a time); ?wide=0 forces narrow for that visit. */
+  const WQ = (location.search.match(/[?&]wide=(\d)/) || [])[1];
+  let WPREF = WQ === '0' ? 'narrow' : (store.get('dirWide', null) === 'narrow' ? 'narrow' : 'auto');
+  const wideCols = () => (WPREF === 'narrow' ? 0 : window.innerWidth >= 1400 ? 4 : window.innerWidth >= 1000 ? 3 : 0);
+  const wideOK = () => window.innerWidth >= 1000;
+  const shows = (t) => (wideCols() ? t !== 'sounds' : tab === t);   // is this tab's content on screen right now?
   const saved = store.get(LS, null);
   S = (saved && saved.state) || { heat: { n: 4, points: 0, earned: [] }, party: [], chase: null, scene: null, notices: [], playerEdit: false, msgOn: false };
   DIR = (saved && saved.dir) || { scene: 1, done: [], specials: 0, spTurn: -1 };
@@ -130,7 +137,7 @@
       const j = await (await fetch(u)).json();
       if (!j || !j.ok || !j.sheets) { sheetsNote = 'The board\u2019s server has not been updated to keep character sheets yet.'; return; }
       sheetsNote = '';
-      if (JSON.stringify(j.sheets) !== JSON.stringify(SHEETS)) { SHEETS = j.sheets; const ae = document.activeElement; if ((tab === 'table' || tab === 'chase') && !(ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName))) render(true); }
+      if (JSON.stringify(j.sheets) !== JSON.stringify(SHEETS)) { SHEETS = j.sheets; const ae = document.activeElement; if ((shows('table') || shows('chase')) && !(ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName))) render(true); }
     } catch {}
   }
   setInterval(takeSheets, 12000); setTimeout(takeSheets, 2500);
@@ -244,12 +251,12 @@
       if (!j || !j.ok || !j.threads) return;
       const before = JSON.stringify(INBOX), hadNew = newCount();
       INBOX = j.threads;
-      if (tab === 'messages') (S.party || []).forEach((m) => { if (isNew(m.slug)) markSeen(m.slug); });
+      if (!wideCols() && tab === 'messages') (S.party || []).forEach((m) => { if (isNew(m.slug)) markSeen(m.slug); });
       if (JSON.stringify(INBOX) === before) return;
       if (newCount() > hadNew) { const m = S.party.find((x) => isNew(x.slug)); toast('\u2709 A message from ' + (m ? m.name : 'a player') + '.'); }
       tabBadge();
       const ae = document.activeElement;
-      if (tab === 'messages' && !(ae && /^(TEXTAREA|SELECT)$/.test(ae.tagName))) render(true);
+      if (shows('messages') && !(ae && /^(TEXTAREA|SELECT)$/.test(ae.tagName))) render(true);
     } catch {}
   }
   setInterval(takeInbox, 5000); setTimeout(takeInbox, 1200);
@@ -377,8 +384,8 @@
       <h2>Discord</h2><div class="card">${dh}<div class="row"><button type="button" data-a="rd-refresh">Refresh</button></div></div>`;
   }
   async function takeReady() {
-    if (tab !== 'ready') PREVR = null;
-    if (tab !== 'ready' || !cfg.url || !M || document.hidden) return;
+    if (!shows('ready')) PREVR = null;
+    if (!shows('ready') || !cfg.url || !M || document.hidden) return;
     try {
       const u = cfg.url + (cfg.url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(cfg.tableWord || '') + '&token=' + encodeURIComponent(M.token) + '&ready=1&_=' + Date.now();
       const j = await (await fetch(u)).json();
@@ -386,7 +393,7 @@
     } catch {}
   }
   async function takeDiscord(force) {
-    if (tab !== 'ready' || !dcfg.guildId || document.hidden) return;
+    if (!shows('ready') || !dcfg.guildId || document.hidden) return;
     if (!force && Date.now() - dwT < 30000) return;
     dwT = Date.now();
     try {
@@ -398,7 +405,7 @@
       } else if (j && Number(j.code) === 50004) DW = { ok: false, off: true };
       else DW = { ok: false, error: 'Discord did not answer (' + r.status + ').' };
     } catch { DW = { ok: false, error: 'Could not reach Discord from this page.' }; }
-    const ae = document.activeElement; if (tab === 'ready' && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))) render(true);
+    const ae = document.activeElement; if (shows('ready') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))) render(true);
   }
   setInterval(() => { takeReady(); takeDiscord(false); }, 10000);
   function rdAction(btn) {
@@ -1104,13 +1111,40 @@
   function render(keep) {
     if (!M || !KEY) return;   // nothing is drawn until the Director code has opened the manifest
     $('#hN').textContent = S.heat.n;
-    const v = $('#view');
-    if (tab === 'sounds') { v.hidden = true; $('#soundsHost').hidden = false; return; }
-    $('#soundsHost').hidden = true; v.hidden = false;
+    const v = $('#view'), host = $('#soundsHost'), app = $('#app'), nc = wideCols();
+    wideBtn(); document.body.classList.toggle('desk-bg', nc > 0);
+    if (nc) { renderWide(nc); return; }
+    app.classList.remove('wide'); v.classList.remove('dwide'); v.style.removeProperty('--cols');
+    if (host.parentNode !== app) app.appendChild(host);   // sounds go back under the single view
+    if (tab === 'sounds') { v.hidden = true; host.hidden = false; return; }
+    host.hidden = true; v.hidden = false;
     const y = keep ? window.scrollY : 0;
     v.innerHTML = tab === 'scenes' ? viewScenes() : tab === 'table' ? viewTable() : tab === 'messages' ? viewMessages() : tab === 'ready' ? viewReady() : tab === 'heat' ? viewHeat() : tab === 'story' ? viewStory() : tab === 'chase' ? viewChase() : viewParty();
     if (keep) window.scrollTo(0, y);
   }
+  /* Wide layout: the tabs grouped into columns that each scroll on their own; Sounds sit under the last column. */
+  const WG4 = [['Scene', ['scenes', 'table']], ['Run it', ['chase', 'heat', 'party']], ['Players', ['messages', 'ready']], ['Story', ['story']]];
+  const WG3 = [['Scene', ['scenes', 'table', 'heat']], ['Run it', ['chase', 'party', 'story']], ['Players', ['messages', 'ready']]];
+  function renderWide(nc) {
+    const v = $('#view'), host = $('#soundsHost'), app = $('#app');
+    const G = nc >= 4 ? WG4 : WG3;
+    const was = {}; v.querySelectorAll('.dwc').forEach((c) => { was[c.dataset.k] = c.scrollTop; });
+    const fns = { scenes: viewScenes, table: viewTable, messages: viewMessages, ready: viewReady, heat: viewHeat, story: viewStory, chase: viewChase, party: viewParty };
+    const safe = (k) => { try { return fns[k](); } catch (err) { return '<p class="note">This panel could not be drawn just now.</p>'; } };   // one broken panel must not blank the others
+    app.appendChild(host);   // keep the sounds panel safe while the columns are rebuilt
+    app.classList.add('wide'); v.hidden = false; v.classList.add('dwide'); v.style.setProperty('--cols', G.length);
+    v.innerHTML = G.map((g, i) => `<section class="dwc" data-k="${g[1].join('-')}"><h1 class="dwh">${g[0]}</h1>${g[1].map((k) => `<div class="dws" data-v="${k}">${safe(k)}</div>`).join('')}${i === G.length - 1 ? '<div class="dws" data-v="sounds"><h2>Sounds</h2><div id="dwSounds"></div></div>' : ''}</section>`).join('');
+    const slot = $('#dwSounds'); if (slot) { slot.appendChild(host); host.hidden = false; }
+    v.querySelectorAll('.dwc').forEach((c) => { if (was[c.dataset.k]) c.scrollTop = was[c.dataset.k]; });
+  }
+  function wideBtn() {
+    const b = $('#wideBtn'); if (!b) return;
+    b.hidden = !wideOK();
+    b.textContent = wideCols() ? 'Narrow view' : 'Wide view';
+    b.title = wideCols() ? 'One tab at a time, like the side panel' : 'All the tabs side by side across the window';
+  }
+  let wideT = 0, wideLast = -1;
+  window.addEventListener('resize', () => { clearTimeout(wideT); wideT = setTimeout(() => { const n = wideCols(); if (n !== wideLast && M && KEY) { wideLast = n; render(true); } else wideBtn(); }, 150); });
 
   /* ---------- actions ---------- */
   // while sharing is on, moving scenes carries the players' wording along to the new scene's
@@ -1394,6 +1428,8 @@
   }
   $('#app').addEventListener('click', (e) => {
     const t = e.target.closest('[role=tab]');
+    if (e.target.closest('#wideBtn')) { WPREF = wideCols() ? 'narrow' : 'auto'; store.set('dirWide', WPREF); wideLast = wideCols(); render(); if (shows('ready')) { takeReady(); takeDiscord(true); } return; }
+    if (wideCols() && e.target.closest('[data-v="messages"]')) (S.party || []).forEach((m) => { if (isNew(m.slug)) markSeen(m.slug); });   // looked at in the Players column
     if (t) { tab = t.dataset.tab; document.querySelectorAll('[role=tab]').forEach((x) => x.setAttribute('aria-selected', String(x === t))); render(); if (tab === 'ready') { takeReady(); takeDiscord(true); } return; }
     if (e.target.closest('#alert')) { $('#alert').hidden = true; return; }
     if (e.target.closest('#lockBtn')) { store.del(SS, sessionStorage); players.forEach((p) => p.audio.pause()); if (EMBED && window.parent !== window) { window.parent.postMessage('director-lock', location.origin); return; } location.reload(); return; }

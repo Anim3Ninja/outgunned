@@ -6,7 +6,8 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Director's screen</title>
   <link rel="preload" href="assets/fonts/special-elite-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/director.css?v=22">
+  <link rel="stylesheet" href="css/director.css?v=24">
+  <link rel="stylesheet" href="css/wide-bg.css?v=2">
 </head>
 <body>
 <main id="lock" class="lock">
@@ -29,6 +30,7 @@
       <button type="button" data-a="heat+" aria-label="Heat up">+</button>
     </div>
     <span id="sync" class="sync" role="status"></span>
+    <button type="button" id="wideBtn" class="ghost" hidden>Wide view</button>
     <button type="button" id="lockBtn" class="ghost">Lock</button>
   </header>
   <div id="alert" class="alert" role="alert" hidden></div>
@@ -49,7 +51,7 @@
 <div id="toast" class="toast" role="status" hidden></div>
 <script src="js/rules.js?v=13"></script>
 <script src="js/combat.js?v=1"></script>
-<script src="js/director.js?v=38"></script>
+<script src="js/director.js?v=40"></script>
 <script src="js/online.js?v=1" defer></script>
 </body>
 </html>
